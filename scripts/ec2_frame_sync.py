@@ -14,8 +14,8 @@ from tempfile import TemporaryDirectory
 import time
 
 from ec2_blocks import FORMAT, pack_name
-from ec2_format import (FRAMES, INTERVAL, LAYERS, SLOT_PATTERN, current_slot, keep_slot, latest_window, name_at,
-                        oldest_slot, shard_tiles, shards, slot_lock)
+from ec2_format import (FRAMES, INTERVAL, LAYERS, MAX_INDEX_BYTES, MAX_SHARD_BYTES, SLOT_PATTERN, current_slot,
+                        keep_slot, latest_window, name_at, oldest_slot, shard_tiles, shards, slot_lock)
 from ec2_format import sync_directory, time_of, utc
 
 PREFIX = "frames/"
@@ -24,7 +24,7 @@ SHA = re.compile(r"[0-9a-f]{64}")
 POOL_TRANSFER_LIMIT = 32
 EXPECTED = {name: {pack_name(r, c, layer) for r, c in shard_tiles(row, col) for layer in LAYERS}
             for row, col, name in shards()}
-SYNC_ERRORS = (OSError, ValueError, KeyError, tarfile.TarError, subprocess.SubprocessError)
+SYNC_ERRORS = (OSError, ValueError, KeyError, TypeError, tarfile.TarError, subprocess.SubprocessError)
 
 
 def run(*args, output=False):
@@ -57,8 +57,15 @@ def put(bucket, object_key, source):
     run("s3", "cp", "--only-show-errors", str(source), f"s3://{bucket}/{object_key}")
 
 
-def get(bucket, object_key, dest):
-    run("s3api", "get-object", "--bucket", bucket, "--key", object_key, str(dest))
+def get(bucket, object_key, dest, limit, *, exact=False):
+    args = ("--bucket", bucket, "--key", object_key)
+    meta = json.loads(run("s3api", "head-object", *args, output=True))
+    size = meta["ContentLength"]
+    if type(size) is not int or not 0 < size <= limit or exact and size != limit:
+        raise ValueError(f"Unexpected S3 object size in {object_key}")
+    run("s3api", "get-object", *args, "--if-match", meta["ETag"], str(dest))
+    if dest.stat().st_size != size:
+        raise ValueError(f"Incomplete S3 object {object_key}")
 
 
 def validate_index(data, slot):
@@ -124,12 +131,13 @@ def mirror(bucket, root, slot, pool):
     temporary = root / f".{slot}.mirror"
     temporary.mkdir(exist_ok=True)
     index = temporary / "index.json"
-    get(bucket, key(slot, "index.json"), index)
+    get(bucket, key(slot, "index.json"), index, MAX_INDEX_BYTES)
     data = json.loads(index.read_text())
     validate_index(data, slot)
     transport = data.pop("transport")
     if (transport.keys() != EXPECTED.keys() or
-            any(not SHA.fullmatch(item["sha256"]) or not 0 < item["bytes"] < 15 * 1024**3
+            any(type(item["bytes"]) is not int or not 0 < item["bytes"] <= MAX_SHARD_BYTES
+                or not SHA.fullmatch(item["sha256"])
                 for item in transport.values())):
         raise ValueError("Invalid transport checksums or sizes")
     remaining = sorted(item["bytes"] for name, item in transport.items() if not (temporary / name).is_dir())
@@ -148,9 +156,9 @@ def mirror(bucket, root, slot, pool):
         path = temporary / f"{name}.tar"
         path.unlink(missing_ok=True)
         try:
-            get(bucket, key(slot, path.name), path)
             item = transport[name]
-            if path.stat().st_size != item["bytes"] or digest(path) != item["sha256"]:
+            get(bucket, key(slot, path.name), path, item["bytes"], exact=True)
+            if digest(path) != item["sha256"]:
                 raise ValueError(f"Invalid shard payload in {slot}/{name}")
             extract(path, part, EXPECTED[name])
             sync_directory(part)

@@ -15,7 +15,8 @@ import zstandard as zstd
 from ec2_blocks import pack_name, write_pack
 from ec2_weather_input import MAX_CLOUD_BYTES, MAX_JMA_BYTES, read_cloud, read_jma
 
-from ec2_format import (BUCKET, FRAMES, INBOX, INPUTS, LAYERS, SLOT_PATTERN, TILE, current_slot,
+from ec2_format import (BUCKET, FRAMES, INBOX, INPUTS, LAYERS, MAX_INDEX_BYTES, MAX_SHARD_BYTES,
+                        SLOT_PATTERN, TILE, current_slot,
                         oldest_slot, require_space, retain, shard_tiles, shards, slot_lock,
                         sync_directory, time_of, utc, write_index)
 
@@ -25,10 +26,16 @@ def aws(*args):
     return json.loads(subprocess.check_output(command, timeout=180))
 
 
-def fetch(key, target):
+def fetch(key, target, limit, *, exact=False):
+    head = aws("head-object", "--key", key)
+    size = head["ContentLength"]
+    if type(size) is not int or not 0 < size <= limit or exact and size != limit:
+        raise ValueError(f"Unexpected S3 object size for {key}")
     partial = target.with_name(target.name + ".partial")
     try:
-        metadata = aws("get-object", "--key", key, str(partial))
+        metadata = aws("get-object", "--key", key, "--if-match", head["ETag"], str(partial))
+        if partial.stat().st_size != size:
+            raise ValueError(f"Incomplete S3 object {key}")
         partial.replace(target)
         return metadata
     finally:
@@ -110,13 +117,16 @@ def receive_shard(prefix, dest, item):
     if temporary.exists():
         shutil.rmtree(temporary)
     archive.unlink(missing_ok=True)
-    require_space(FRAMES, 4 * item["bytes"], concurrent_shards=4)
+    size = item["bytes"]
+    if type(size) is not int or not 0 < size <= MAX_SHARD_BYTES:
+        raise ValueError("History shard size is outside the ingestion envelope")
+    require_space(FRAMES, 4 * size, concurrent_shards=4)
     temporary.mkdir()
     try:
-        fetch(prefix + name, archive)
+        fetch(prefix + name, archive, size, exact=True)
         with archive.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        if archive.stat().st_size != item["bytes"] or digest != item["sha256"]:
+        if digest != item["sha256"]:
             raise ValueError(f"Archive checksum mismatch for {name}")
         expected = {f"{row:06d}-{col:06d}.{layer}.bin.zst": (pack_name(row, col, layer), np.dtype(info["dtype"]))
                     for row, col in shard_tiles(item["row"], item["col"]) for layer, info in LAYERS.items()}
@@ -145,7 +155,7 @@ def receive_slot(key, now):
         dest = INBOX / name
         dest.mkdir(exist_ok=True)
         path = dest / "source.json"
-        fetch(key, path)
+        fetch(key, path, MAX_INDEX_BYTES)
         data = json.loads(path.read_text())
         items = data["shards"]
         expected = {f"{shard}.tar": (row, col) for row, col, shard in shards()}

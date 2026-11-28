@@ -56,11 +56,11 @@ if [[ ! -s "$state/cloud.bin" && ! -s "$state/jma-msm.npz" ]]; then
 from datetime import datetime
 from pathlib import Path
 import sys
-from cloud_model import decode_clouds
+from ec2_weather_input import read_cloud
 
 try:
-    _, header = decode_clouds(Path(sys.argv[2]).read_bytes())
-    age = (datetime.fromisoformat(sys.argv[1]) - datetime.fromisoformat(header["observed"])).total_seconds()
+    _, observed = read_cloud(Path(sys.argv[2]))
+    age = datetime.fromisoformat(sys.argv[1]).timestamp() - observed
     raise SystemExit(0 if 0 <= age <= 4200 else 1)
 except (OSError, ValueError, KeyError):
     raise SystemExit(1)
@@ -72,13 +72,12 @@ PY
             --checksum-mode ENABLED "$scratch/jma-msm.npz" >/dev/null
         "$python" - "$slot" "$scratch/jma-msm.npz" <<'PY'
 from datetime import datetime
+from pathlib import Path
 import sys
-import numpy as np
-from regional_weather import interpolate_jma
+from ec2_weather_input import read_jma
 
 when = datetime.fromisoformat(sys.argv[1]).timestamp()
-with np.load(sys.argv[2], allow_pickle=False) as values:
-    interpolate_jma((values["stamps"], values["data"]), when)
+read_jma(Path(sys.argv[2]), when)
 PY
         mv "$scratch/jma-msm.npz" "$state/jma-msm.npz"
     fi
