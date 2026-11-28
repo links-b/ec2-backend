@@ -26,7 +26,7 @@ printf '%s  %s\n' \
     c044ee009a427898b26c0929646bfb0e0356f6762be40a140f4af41a33026208 "$stage/$wheel" \
     a8781bad05f9624edbf910b7f258cd0a4ba7d3e63b49ecc0a0ab440bf6a0a245 "$stage/ktx.tar.bz2" | sha256sum -c
 
-for kind in geometry runtime site codecs ktx; do
+for kind in geometry runtime site codecs ktx atlas-site; do
     mkdir "$stage/$kind"
 done
 tar -xf "$stage/geometry.tar" -C "$stage/geometry" --no-same-owner --no-same-permissions
@@ -51,7 +51,7 @@ ktx=$(find "$stage/ktx" -type f -path '*/bin/ktx' -print -quit)
 [ -n "$ktx" ]
 ktx_root=${ktx%/bin/ktx}
 
-/usr/bin/python3 -m zipfile -e "$stage/$wheel" "$site"
+/usr/bin/python3 -m zipfile -e "$stage/$wheel" "$stage/atlas-site"
 /usr/bin/python3 - "$manifest" <<'PY'
 import json
 from pathlib import Path
@@ -67,7 +67,7 @@ PY
 install -d -m 0755 "$root/public" "$root/tools" "$root/scripts"
 install -d -o ec2-user -g ec2-user -m 0750 "$root/inputs" "$root/output"
 install -d -o ec2-user -g ec2-user -m 0750 "$root/cache"
-for path in runtime site public/plateau tools/ktx-4.4.2; do
+for path in runtime site atlas-site public/plateau tools/ktx-4.4.2; do
     if [[ -e "$root/$path" ]]; then
         echo "Bootstrap path already exists: $path" >&2
         exit 1
@@ -75,10 +75,12 @@ for path in runtime site public/plateau tools/ktx-4.4.2; do
 done
 mv "$runtime" "$root/runtime"
 mv "$site" "$root/site"
+mv "$stage/atlas-site" "$root/atlas-site"
 mv "$geometry" "$root/public/plateau"
 mv "$ktx_root" "$root/tools/ktx-4.4.2"
 ln -s ktx-4.4.2/bin/ktx "$root/tools/ktx"
-chown -R root:root "$root/runtime" "$root/site" "$root/public" "$root/tools"
-chmod -R go-w "$root/runtime" "$root/site" "$root/public" "$root/tools"
-runuser -u ec2-user -- env PYTHONPATH="$root/site" "$root/runtime/bin/python3.11" -c 'import numpy, warp, xatlas, zstandard'
+chown -R root:root "$root/runtime" "$root/site" "$root/atlas-site" "$root/public" "$root/tools"
+chmod -R go-w "$root/runtime" "$root/site" "$root/atlas-site" "$root/public" "$root/tools"
+runuser -u ec2-user -- env PYTHONPATH="$root/atlas-site:$root/site" \
+    "$root/runtime/bin/python3.11" -c 'import numpy, warp, xatlas, zstandard'
 runuser -u ec2-user -- "$root/tools/ktx" --version

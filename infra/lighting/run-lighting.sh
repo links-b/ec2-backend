@@ -15,11 +15,11 @@ if [[ -x "$deploy_root/current/.venv/bin/python" ]]; then
     exec 8<&-
     python="$release/.venv/bin/python"
     scripts="$release/scripts"
-    export PYTHONPATH="$scripts"
+    export PYTHONPATH="$scripts:$root/atlas-site"
 else
     python="$root/runtime/bin/python3.11"
     scripts=$(readlink -f "$root/scripts")
-    export PYTHONPATH="$root/site:$scripts"
+    export PYTHONPATH="$scripts:$root/atlas-site:$root/site"
 fi
 
 # A retry retains the 13:00 JST target and its original accepted weather bytes.
