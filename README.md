@@ -16,7 +16,7 @@ PYTHONPATH=scripts uv run --no-sync python -m unittest discover -s tests
 
 EC2では `scripts/` のPythonファイルを `/srv/tokyo-compute/scripts/` に配置します。ユニットは既存のPythonランタイムと依存パッケージを `/srv/tokyo-compute/runtime` と `/srv/tokyo-compute/site` から読み込みます。PLATEAUモデルには `public/plateau/`、観測・気象入力には `inputs/` を使います。検証ユニットは `tokyo-cpu-zstd24h-audit@<終了枠UTC>.service` の形式で対応する入力フォルダを指定します。
 
-親の `taiga-poc-workspace/` では、このリポジトリを `ec2-backend/` サブモジュールとして配置します。従来のビューアとデータ収集は親の作業ディレクトリを使います。収集用の独立環境には `uv sync --locked --extra collector` を使います。親の仮想環境で共有する場合は、収集コードの依存パッケージを用意してください。収集ユニットはこの配置を前提とし、既存の `data/` に入力と状態を保持します。
+親の `taiga-poc-workspace/` では、このリポジトリを `ec2-backend/` サブモジュールとして配置します。従来のビューアとデータ収集は親の作業ディレクトリを使います。収集ユニットの仮想環境は、バックエンドのルートで `uv sync --locked --extra collector` を実行して構築します。収集ユニットはこの配置を前提とし、既存の `data/` に入力と状態を保持します。
 
 [GitHub ActionsとSSMの配備手順](docs/deploy.md)
 
