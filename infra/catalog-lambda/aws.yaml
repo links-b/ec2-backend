@@ -52,7 +52,7 @@ Rules:
       - Assert: !Equals [!Ref RegisterLambdaTarget, 'true']
         AssertDescription: Register the Lambda target before adding asset routes.
 Conditions:
-  ReserveCatalogConcurrency: !Not [!Equals [!Ref CatalogConcurrency, 0]]
+  ReserveCatalogConcurrency: !Not [!Equals [!Ref CatalogConcurrency, '0']]
   AddAssetRoutes: !Not [!Equals [!Ref AssetRouteStage, 'off']]
   AssetPilot: !Equals [!Ref AssetRouteStage, pilot]
   AddSnapshotRoute: !Not [!Equals [!Ref SnapshotRouteStage, 'off']]
