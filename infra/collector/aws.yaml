@@ -1,0 +1,148 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Egress-only source collector for the Tokyo compute fleet
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  EgressSubnet:
+    Type: AWS::EC2::Subnet::Id
+  SsmEndpointSecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+  Ami:
+    Type: AWS::EC2::Image::Id
+  InstanceType:
+    Type: String
+    Default: t3.medium
+    AllowedValues: [t3.medium, c7i.large]
+  IngestBucket:
+    Type: String
+    AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
+  DeployArtifactBucket:
+    Type: String
+    AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
+  BootstrapDigest:
+    Type: String
+    AllowedPattern: '[a-f0-9]{64}'
+Conditions:
+  Burstable: !Equals [!Ref InstanceType, t3.medium]
+Resources:
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: StageTokyoSourceInputs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  - !Sub arn:${AWS::Partition}:s3:::${IngestBucket}/incoming/weather/jma-msm.npz
+                  - !Sub arn:${AWS::Partition}:s3:::${IngestBucket}/incoming/weather/cloud.bin
+                  - !Sub arn:${AWS::Partition}:s3:::${IngestBucket}/incoming/history/*
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:${AWS::Partition}:s3:::${IngestBucket}
+                Condition:
+                  StringLike: {'s3:prefix': incoming/history/*}
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub arn:${AWS::Partition}:s3:::${IngestBucket}/incoming/bootstrap/collector/*.tar.gz
+                  - !Sub arn:${AWS::Partition}:s3:::${IngestBucket}/incoming/history/*
+                  - !Sub arn:${AWS::Partition}:s3:::${DeployArtifactBucket}/releases/collector/*
+  CollectDeploy:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: TokyoCollectorDeploy
+      DocumentType: Command
+      DocumentFormat: YAML
+      Content:
+        schemaVersion: '2.2'
+        description: Deploy a reviewed Tokyo collector release
+        parameters:
+          release:
+            type: String
+            allowedPattern: '[a-f0-9]{40}-[1-9][0-9]{0,10}-[1-9][0-9]{0,4}'
+            interpolationType: ENV_VAR
+          checksum:
+            type: String
+            allowedPattern: '[a-f0-9]{64}'
+            interpolationType: ENV_VAR
+        mainSteps:
+          - action: aws:runShellScript
+            name: deployCollector
+            inputs:
+              timeoutSeconds: '600'
+              runCommand:
+                - 'set -eu'
+                - 'exec /usr/bin/python3.11 /usr/local/libexec/tokyo-collector-deploy "$SSM_release" "$SSM_checksum"'
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Role]
+  EgressOnly:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Tokyo weather and HF source collector, HTTPS egress only
+      VpcId: !Ref VpcId
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+  SsmFromCollector:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref SsmEndpointSecurityGroup
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      SourceSecurityGroupId: !GetAtt EgressOnly.GroupId
+  Collector:
+    Type: AWS::EC2::Instance
+    DependsOn: SsmFromCollector
+    Properties:
+      ImageId: !Ref Ami
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref Profile
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      CreditSpecification: !If [Burstable, {CPUCredits: standard}, !Ref AWS::NoValue]
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {VolumeType: gp3, VolumeSize: 24, Encrypted: true, DeleteOnTermination: true}
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: true
+          GroupSet: [!GetAtt EgressOnly.GroupId]
+          SubnetId: !Ref EgressSubnet
+      Tags:
+        - {Key: Name, Value: tokyo-source-collector}
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euo pipefail
+          export AWS_DEFAULT_REGION='${AWS::Region}'
+          bundle=/var/tmp/tokyo-source-collector.tar.gz
+          work=$(mktemp -d)
+          trap 'rm -rf "$work" "$bundle"' EXIT
+          aws s3api get-object --bucket '${IngestBucket}' --key 'incoming/bootstrap/collector/${BootstrapDigest}.tar.gz' "$bundle" >/dev/null
+          printf '%s  %s\n' '${BootstrapDigest}' "$bundle" | sha256sum --check
+          tar -xf "$bundle" -C "$work"
+          bash "$work/infra/collector/install.sh" "$work" '${IngestBucket}' '${DeployArtifactBucket}'
+Outputs:
+  InstanceId:
+    Value: !Ref Collector
+  RoleName:
+    Value: !Ref Role
+  DeployDocument:
+    Value: !Ref CollectDeploy
