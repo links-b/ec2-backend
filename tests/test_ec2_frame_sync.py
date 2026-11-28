@@ -3,7 +3,10 @@ from pathlib import Path
 import tarfile
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
+import ec2_frame_sync as transport
+from ec2_format import name_at
 from ec2_frame_sync import extract
 
 
@@ -24,3 +27,23 @@ class ShardTransportTests(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         extract(archive, root, {name})
+
+    def test_failed_newest_slot_does_not_block_another_available_slot(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            now = 180_000
+            newest, previous = name_at(now), name_at(now - 1800)
+            retries = {}
+
+            def transfer(_bucket, _root, slot, _pool):
+                if slot == newest:
+                    raise OSError("Incomplete shard")
+
+            with (
+                patch.object(transport, "current_slot", return_value=now),
+                patch.object(transport, "available", return_value={newest, previous}),
+                patch.object(transport, "mirror", side_effect=transfer) as mirror,
+            ):
+                self.assertTrue(transport.cycle("bucket", root, "mirror", None, False, retries))
+                self.assertEqual([call.args[2] for call in mirror.call_args_list], [newest, previous])
+                self.assertIn(newest, retries)

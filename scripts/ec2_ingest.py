@@ -2,7 +2,6 @@
 """Read weather inputs and verified 1 m archives through the private S3 endpoint."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -14,8 +13,8 @@ import time
 import numpy as np
 import zstandard as zstd
 
-from cloud_model import decode_clouds
 from ec2_blocks import pack_name, write_pack
+from ec2_weather_input import MAX_CLOUD_BYTES, MAX_JMA_BYTES, read_cloud, read_jma
 
 from ec2_format import (BUCKET, FRAMES, INBOX, INPUTS, LAYERS, SLOT_PATTERN, TILE, current_slot,
                         oldest_slot, require_space, retain, shard_tiles, shards, slot_lock,
@@ -38,24 +37,49 @@ def fetch(key, target):
 
 
 def stage_weather(etags):
-    for name in ("jma-msm.npz", "cloud.bin"):
-        key = "incoming/weather/" + name
-        meta = aws("head-object", "--key", key)
-        if etags.get(name) != meta["ETag"] or not (INPUTS / name).is_file():
-            revision = fetch(key, INPUTS / name)["ETag"]
-            if name == "cloud.bin":
-                _, header = decode_clouds((INPUTS / name).read_bytes())
-                observed = int(datetime.fromisoformat(header["observed"]).timestamp())
-                archive = INPUTS / "clouds"
-                archive.mkdir(exist_ok=True)
-                snapshot = archive / f"{observed}.bin"
-                if not snapshot.exists():
-                    snapshot.hardlink_to(INPUTS / name)
-                for path in archive.glob("*.bin"):
-                    if path.stem.isdecimal() and int(path.stem) < observed - 25 * 3600:
-                        path.unlink(missing_ok=True)
-            etags[name] = revision
-            print(f"WEATHER {name} modified={meta['LastModified']}", flush=True)
+    for name, limit in (("jma-msm.npz", MAX_JMA_BYTES), ("cloud.bin", MAX_CLOUD_BYTES)):
+        try:
+            stage_weather_file(etags, name, limit)
+        except (KeyError, OSError, ValueError, subprocess.SubprocessError) as error:
+            print(f"WEATHER RETRY {name}: {error}", flush=True)
+
+
+def stage_weather_file(etags, name, limit):
+    key = "incoming/weather/" + name
+    target = INPUTS / name
+    meta = aws("head-object", "--key", key)
+    revision = meta["ETag"]
+    if etags.get(name) == revision and target.is_file():
+        return
+    if not 0 < meta["ContentLength"] <= limit:
+        raise ValueError("Weather input exceeds size limit")
+    candidate = target.with_name(target.name + ".candidate")
+    observed = None
+    try:
+        aws("get-object", "--key", key, "--if-match", revision, str(candidate))
+        if candidate.stat().st_size != meta["ContentLength"]:
+            raise ValueError("Weather input size changed during download")
+        if name == "cloud.bin":
+            _, observed = read_cloud(candidate)
+            now = time.time()
+            if not now - 25 * 3600 <= observed <= now + 900:
+                raise ValueError("Cloud observation time is outside the ingestion window")
+        else:
+            read_jma(candidate, current_slot())
+        candidate.replace(target)
+    finally:
+        candidate.unlink(missing_ok=True)
+    if observed is not None:
+        archive = INPUTS / "clouds"
+        archive.mkdir(exist_ok=True)
+        snapshot = archive / f"{observed}.bin"
+        if not snapshot.exists():
+            snapshot.hardlink_to(target)
+        for path in archive.glob("*.bin"):
+            if path.stem.isdecimal() and int(path.stem) < observed - 25 * 3600:
+                path.unlink(missing_ok=True)
+    etags[name] = revision
+    print(f"WEATHER {name} modified={meta['LastModified']}", flush=True)
 
 
 def decode_shard(archive, temporary, expected):

@@ -64,6 +64,28 @@ class RegionApiTests(unittest.TestCase):
             self.assertEqual(len(slots), 48)
             self.assertEqual(slots[0], self.slot)
 
+    def test_previous_complete_window_survives_two_missing_intervals_and_an_internal_gap(self):
+        now = current_slot()
+        root = self.server.root
+        (root / self.slot / "index.json").unlink()
+        previous = now - 2 * INTERVAL
+        for stamp in range(oldest_slot(previous), previous + INTERVAL, INTERVAL):
+            slot = root / name_at(stamp)
+            slot.mkdir(exist_ok=True)
+            (slot / "index.json").write_text("{}")
+        with patch("ec2_format.current_slot", return_value=now):
+            for _ in range(2):
+                slots = json.loads(self.get("/v1/snapshots", self.header)[2])["slots_utc"]
+                self.assertEqual(len(slots), 48)
+                self.assertEqual(slots[0], name_at(previous))
+                (root / name_at(now) / "index.json").write_text("{}")
+            missing = root / name_at(now - INTERVAL)
+            missing.mkdir()
+            (missing / "index.json").write_text("{}")
+            slots = json.loads(self.get("/v1/snapshots", self.header)[2])["slots_utc"]
+            self.assertEqual(len(slots), 48)
+            self.assertEqual(slots[0], name_at(now))
+
     def test_missing_or_malformed_identity(self):
         for headers in ({}, {api.LEAF_HEADER: 'invalid'}):
             self.assertEqual(self.get('/v1/snapshots', headers)[0], 403)
