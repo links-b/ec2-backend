@@ -27,13 +27,15 @@ jq -e --arg object "$object" --arg operator "$operator" --arg collector "$collec
     "incoming/bootstrap/*", "incoming/static/map/*", "incoming/static/routing/*", "incoming/lighting-inputs/*", $ca
   ] | map($object + "/" + .) as $operator_paths |
   ["incoming/weather/*", "incoming/history/*"] | map($object + "/" + .) as $source_paths |
+  ($source_paths + [$object + "/incoming/static/lighting/*"]) as $protected_paths |
   input |
   if (.Statement | type != "array" or length == 0) then error("Expected existing bucket policy")
   else
     .Statement |= (
       map(select(.Sid as $sid | [
         "AllowCollectorPutIncoming", "DenyCollectorPutOutsideIncoming",
-        "AllowOperatorStaging", "DenyOperatorWritesOutsideStaging", "OnlyAwsCollectorPublishesSourceData"
+        "AllowOperatorStaging", "DenyOperatorWritesOutsideStaging",
+        "OnlyAwsCollectorPublishesSourceData", "DenyDirectProductionDataDeletion"
       ] | index($sid) == null)) +
       [
         {Sid: "AllowOperatorStaging", Effect: "Allow", Principal: {AWS: $operator},
@@ -42,7 +44,9 @@ jq -e --arg object "$object" --arg operator "$operator" --arg collector "$collec
          Action: write_actions, NotResource: $operator_paths},
         {Sid: "OnlyAwsCollectorPublishesSourceData", Effect: "Deny", Principal: "*",
          Action: write_actions, Resource: $source_paths,
-         Condition: {ArnNotEquals: {"aws:PrincipalArn": $collector}}}
+         Condition: {ArnNotEquals: {"aws:PrincipalArn": $collector}}},
+        {Sid: "DenyDirectProductionDataDeletion", Effect: "Deny", Principal: "*",
+         Action: ["s3:DeleteObject", "s3:DeleteObjectVersion"], Resource: $protected_paths}
       ]
     )
   end
