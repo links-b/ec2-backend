@@ -120,6 +120,12 @@ Resources:
                 Resource:
                   - !Sub 'arn:${AWS::Partition}:s3:::${BootstrapBucket}/incoming/static/map/*'
                   - !Sub 'arn:${AWS::Partition}:s3:::${BootstrapBucket}/incoming/static/routing/*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BootstrapBucket}/incoming/static/lighting/*'
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${BootstrapBucket}'
+                Condition:
+                  StringEquals: {'s3:prefix': 'incoming/static/lighting/current.json'}
               - Effect: Allow
                 Action: s3:GetObject
                 Resource: !Sub 'arn:${AWS::Partition}:s3:::${DeployArtifactBucket}/releases/*'

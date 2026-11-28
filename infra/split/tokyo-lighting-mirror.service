@@ -1,0 +1,20 @@
+[Unit]
+Description=Activate verified lighting rasters from the private ingest bucket
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv/tokyo-serve
+
+[Service]
+Type=oneshot
+Environment=AWS_DEFAULT_REGION=ap-northeast-1
+Environment=AWS_PAGER=
+EnvironmentFile=/etc/tokyo-static-ingest
+ExecStart=/usr/local/libexec/tokyo-ec2-deploy/install-static-data.py ${TOKYO_STATIC_INGEST_BUCKET} lighting --current
+TimeoutStartSec=30min
+Nice=10
+CPUWeight=20
+ProtectSystem=strict
+ReadWritePaths=/srv/tokyo-serve
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
