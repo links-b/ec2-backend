@@ -169,7 +169,8 @@ def encode_surface(slot, tile, atlas, surface, linear, valid, meta, work, encode
             raise ValueError(f"{fmt} lightmap exceeds response limit for {tile}/{surface}")
         etag = sha256(body).hexdigest()
         rows.append((tile, atlas, surface, fmt, body, etag))
-        textures[fmt] = {"path": f"/v1/lighting/texture?slot={slot}&tile={tile}&surface={surface}&format={fmt}",
+        textures[fmt] = {"path": (f"/v1/lighting/texture?slot={slot}&tile={tile}&surface={surface}&"
+                                   f"format={fmt}&revision={etag}"),
                          "bytes": len(body), "etag": etag, **extra}
     return {**meta, "textures": textures}, rows
 

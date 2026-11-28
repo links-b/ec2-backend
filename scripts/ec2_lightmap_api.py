@@ -66,7 +66,7 @@ class LightmapData:
                 return self.mesh(release, fields, headers)
             if path == "/v1/lighting/texture":
                 charge(8)
-                fields = read_query(query, {"slot", "tile", "surface", "format"})
+                fields = read_query(query, {"slot", "tile", "surface", "format", "revision"})
                 return self.texture(release, fields, headers)
         except (OSError, sqlite3.Error, ValueError) as exc:
             raise LightmapDataError(503, "lighting_data_unavailable") from exc
@@ -130,6 +130,9 @@ class LightmapData:
         fmt = fields.get("format", "ktx2")
         if fmt not in TEXTURE_TYPES:
             raise LightmapDataError(400, "invalid_lighting_format")
+        revision = fields.get("revision")
+        if revision is not None and not re.fullmatch(r"[0-9a-f]{64}", revision):
+            raise LightmapDataError(400, "invalid_lighting_revision")
         path, _ = self.slot_path(release, fields.get("slot", ""))
         with reader(path) as db:
             result = db.execute("SELECT body,etag,atlas FROM textures WHERE tile=? AND surface=? AND format=? "
@@ -137,4 +140,9 @@ class LightmapData:
         if result is None:
             raise LightmapDataError(404, "lighting_tile_not_found")
         body, etag, atlas = result
-        return immutable(body, TEXTURE_TYPES[fmt], headers, 86400, etag, [("X-Lighting-Atlas", atlas)])
+        extra = [("X-Lighting-Atlas", atlas)]
+        if revision is not None:
+            if revision != etag:
+                raise LightmapDataError(404, "lighting_texture_revision_not_found")
+            return immutable(body, TEXTURE_TYPES[fmt], headers, 86400, etag, extra)
+        return response(body, TEXTURE_TYPES[fmt], headers, 300, extra, etag)

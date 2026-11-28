@@ -188,7 +188,7 @@ def bake_lightmaps(data, geometry, lighting, *, devices, samples=64, bounces=20,
     if n == 0:
         raise ValueError("The lightmap atlases have no valid texels")
     devices = devices[:n]
-    scenes = {device: _scene(device, geometry, lighting, ground_atlas) for device in set(devices)}
+    scenes = {device: _scene(device, geometry, lighting, ground_atlas) for device in dict.fromkeys(devices)}
     if len(devices) == 1:
         device = devices[0]
         result = _dispatch(device, (0, n), scenes[device], texels, samples, bounces, seed)
@@ -196,10 +196,14 @@ def bake_lightmaps(data, geometry, lighting, *, devices, samples=64, bounces=20,
         # Share the read-only CPU BVH and compile each device kernel before dispatch.
         for device in scenes:
             wp.load_module(device=device, module=__name__)
+        # Building chart order clusters long paths. Smaller CPU tasks keep
+        # completed workers available for the remaining parts of the atlas.
+        assignments = (devices * 4)[:n] if tuple(scenes) == ("cpu",) else devices
+        count = len(assignments)
         with ThreadPoolExecutor(max_workers=len(devices)) as pool:
-            jobs = [pool.submit(_dispatch, device, (n * i // len(devices), n * (i + 1) // len(devices)),
+            jobs = [pool.submit(_dispatch, device, (n * i // count, n * (i + 1) // count),
                                 scenes[device], texels, samples, bounces, seed)
-                    for i, device in enumerate(devices)]
+                    for i, device in enumerate(assignments)]
             result = np.concatenate([job.result() for job in jobs])
     if not np.isfinite(result).all() or np.any(result < 0.):
         raise RuntimeError("Nonfinite or negative radiance in the baked textures")

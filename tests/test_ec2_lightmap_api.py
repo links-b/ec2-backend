@@ -15,6 +15,7 @@ from ec2_prepare_lightmap import glb, ground_cell
 
 TILE = "53394611"
 ATLAS = "a" * 64
+TEXTURE = "b" * 64
 SLOT = "20261128T040000Z"
 
 
@@ -35,7 +36,7 @@ class LightmapTest(unittest.TestCase):
             db.execute("CREATE TABLE tiles (tile,metadata)")
             db.execute("INSERT INTO tiles VALUES (?,?)", (TILE, '{"bounds":[139.75,35.67,139.78,35.69]}'))
             db.execute("CREATE TABLE textures (tile,atlas,surface,format,body,etag)")
-            db.execute("INSERT INTO textures VALUES (?,?,?,?,?,?)", (TILE, ATLAS, "ground", "ktx2", KTX_MAGIC, "tex"))
+            db.execute("INSERT INTO textures VALUES (?,?,?,?,?,?)", (TILE, ATLAS, "ground", "ktx2", KTX_MAGIC, TEXTURE))
         self.api = LightmapData(self.root)
         self.charges = []
 
@@ -52,12 +53,15 @@ class LightmapTest(unittest.TestCase):
         self.assertEqual(self.charges, [1, 1, 1])
 
     def test_texture_binds_the_atlas_and_is_immutable(self):
-        query = f"slot={SLOT}&tile={TILE}&surface=ground"
+        query = f"slot={SLOT}&tile={TILE}&surface=ground&revision={TEXTURE}"
         status, raw, kind, headers = self.request("texture", query)
         self.assertEqual((status, raw, kind), (200, KTX_MAGIC, "image/ktx2"))
         self.assertEqual(dict(headers)["X-Lighting-Atlas"], ATLAS)
         self.assertIn("immutable", dict(headers)["Cache-Control"])
-        self.assertEqual(self.request("texture", query, {"If-None-Match": '"tex"'})[:2], (304, b""))
+        self.assertEqual(self.request("texture", query, {"If-None-Match": f'"{TEXTURE}"'})[:2], (304, b""))
+        with self.assertRaises(LightmapDataError) as caught:
+            self.request("texture", query.replace(TEXTURE, ATLAS))
+        self.assertEqual((caught.exception.status, caught.exception.code), (404, "lighting_texture_revision_not_found"))
 
     def test_glb_uv_channels(self):
         query = f"tile={TILE}&surface=ground&atlas={ATLAS}"
