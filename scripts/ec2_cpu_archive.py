@@ -21,6 +21,7 @@ from ec2_backfill import restore_replay
 from ec2_blocks import BLOCK, dimension, pack_name, read_block, write_pack
 from ec2_cfd_archive import WindOverlay, make_overlay
 from ec2_cfd_regional import project_regional
+from ec2_weather_input import read_cloud, read_jma
 from ec2_format import (FRAMES, INPUTS, INTERVAL, LAYERS, TILE, current_slot, name_at,
                         oldest_slot, require_space, retain, shard_tiles, shards, slot_lock,
                         sync_directory, time_of, utc, write_index)
@@ -50,8 +51,7 @@ def init_geometry():
 
 
 def weather_at(stamp, cloud_file=None, weather_file=INPUTS / "jma-msm.npz"):
-    with np.load(weather_file) as data:
-        coefficients = forcing((data["stamps"], data["data"]), stamp)
+    coefficients = forcing(read_jma(weather_file, stamp), stamp)
     if cloud_file is not None:
         candidates = [cloud_file]
     else:
@@ -60,18 +60,16 @@ def weather_at(stamp, cloud_file=None, weather_file=INPUTS / "jma-msm.npz"):
         candidates = [INPUTS / "cloud.bin", *sorted(backups, reverse=True)]
     for candidate in candidates:
         try:
-            cloud = candidate.read_bytes()
-        except FileNotFoundError:
+            cloud, observed = read_cloud(candidate)
+        except (OSError, ValueError):
             continue
-        _, header = decode_clouds(cloud)
-        if 0 <= stamp - datetime.fromisoformat(header["observed"]).timestamp() <= 4200:
+        if 0 <= stamp - observed <= 4200:
             return coefficients, cloud
     return coefficients, None
 
 
 def regional_wind(stamp, coefficients, raw_weather):
-    with np.load(raw_weather) as data:
-        sample = interpolate_jma((data["stamps"], data["data"]), stamp)
+    sample = interpolate_jma(read_jma(raw_weather, stamp), stamp)
     solution = project_regional(sample, spacing_m=FORCING_STEP)
     coefficients[..., 4] = solution.vertical_m_s
     return {"method": "regional-terrain-following-pressure-projection", "horizontal_cell_m": FORCING_STEP,
@@ -209,11 +207,7 @@ def frame(stamp, workers, destination=FRAMES, cloud_file=None, archived_weather=
         if not frozen.is_file():
             source = INPUTS / "jma-msm.npz"
             if run_cfd:
-                if not raw_weather.is_file():
-                    temporary = raw_weather.with_suffix(".part")
-                    shutil.copyfile(source, temporary)
-                    temporary.replace(raw_weather)
-                source = raw_weather
+                source = freeze_jma(source, raw_weather, stamp)
             forcing_data, observation = weather_at(stamp, cloud_file, source)
             if run_cfd:
                 background = regional_wind(stamp, forcing_data, source)
@@ -264,6 +258,23 @@ def frame(stamp, workers, destination=FRAMES, cloud_file=None, archived_weather=
     raw_weather.unlink(missing_ok=True)
     started.unlink()
     print(f"COMPUTED {utc(stamp).isoformat()} seconds={elapsed:.2f} cloud={bool(cloud)}", flush=True)
+
+
+def freeze_jma(source, target, stamp):
+    if target.is_file():
+        try:
+            read_jma(target, stamp)
+            return target
+        except (OSError, ValueError):
+            target.unlink()
+    temporary = target.with_suffix(".part")
+    try:
+        shutil.copyfile(source, temporary)
+        read_jma(temporary, stamp)
+        temporary.replace(target)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return target
 
 
 

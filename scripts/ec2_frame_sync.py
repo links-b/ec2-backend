@@ -14,14 +14,17 @@ from tempfile import TemporaryDirectory
 import time
 
 from ec2_blocks import FORMAT, pack_name
-from ec2_format import FRAMES, INTERVAL, LAYERS, SLOT_PATTERN, current_slot, name_at, oldest_slot, shard_tiles, shards, slot_lock
+from ec2_format import (FRAMES, INTERVAL, LAYERS, SLOT_PATTERN, current_slot, keep_slot, latest_window, name_at,
+                        oldest_slot, shard_tiles, shards, slot_lock)
 from ec2_format import sync_directory, time_of, utc
 
 PREFIX = "frames/"
 CHUNK = 1024 ** 2
 SHA = re.compile(r"[0-9a-f]{64}")
+POOL_TRANSFER_LIMIT = 32
 EXPECTED = {name: {pack_name(r, c, layer) for r, c in shard_tiles(row, col) for layer in LAYERS}
             for row, col, name in shards()}
+SYNC_ERRORS = (OSError, ValueError, KeyError, tarfile.TarError, subprocess.SubprocessError)
 
 
 def run(*args, output=False):
@@ -33,8 +36,7 @@ def key(slot, name):
     return f"{PREFIX}{slot}/{name}"
 
 
-def active_names():
-    now = current_slot()
+def active_names(now):
     return [name_at(stamp) for stamp in range(now, oldest_slot(now) - 2 * INTERVAL, -INTERVAL)]
 
 
@@ -130,6 +132,10 @@ def mirror(bucket, root, slot, pool):
             any(not SHA.fullmatch(item["sha256"]) or not 0 < item["bytes"] < 15 * 1024**3
                 for item in transport.values())):
         raise ValueError("Invalid transport checksums or sizes")
+    remaining = sorted(item["bytes"] for name, item in transport.items() if not (temporary / name).is_dir())
+    required = sum(remaining) + sum(remaining[-POOL_TRANSFER_LIMIT:]) + 2 * 1024**3
+    if shutil.disk_usage(root).free < required:
+        raise OSError("Insufficient disk for the next complete mirrored slot")
 
     def download(name):
         final = temporary / name
@@ -164,22 +170,38 @@ def mirror(bucket, root, slot, pool):
     print(f"MIRRORED {slot}", flush=True)
 
 
-def cycle(bucket, root, mode, pool, once):
+def cycle(bucket, root, mode, pool, once, retry_after):
     ready = available(bucket)
-    names = active_names()
+    now = current_slot()
+    names = active_names(now)
+    for expired in retry_after.keys() - set(names):
+        del retry_after[expired]
     if mode == "mirror":
+        end = latest_window(root, now)
         for item in root.iterdir():
             name = item.name.removeprefix(".").removesuffix(".mirror")
-            if item.is_dir() and not item.is_symlink() and SLOT_PATTERN.fullmatch(name) and name not in names:
+            if (item.is_dir() and not item.is_symlink() and SLOT_PATTERN.fullmatch(name)
+                    and not keep_slot(time_of(name), now, end)):
                 shutil.rmtree(item)
     for slot in names:
+        if retry_after.get(slot, 0) > time.monotonic():
+            continue
         present = (root / slot / "index.json").is_file()
         if mode == "publish" and present and slot not in ready:
-            publish(bucket, root, slot, pool)
+            transfer = publish
         elif mode == "mirror" and not present and slot in ready:
-            mirror(bucket, root, slot, pool)
+            transfer = mirror
         else:
             continue
+        try:
+            transfer(bucket, root, slot, pool)
+        except SYNC_ERRORS as error:
+            if once:
+                raise
+            retry_after[slot] = time.monotonic() + 90
+            print(f"{mode.upper()} RETRY {slot}: {error}", flush=True)
+            continue
+        retry_after.pop(slot, None)
         # Rediscover newest completed work between slots during bootstrap and normal operation.
         if not once:
             return True
@@ -190,7 +212,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("publish", "mirror"))
     parser.add_argument("--root", type=Path, default=FRAMES)
-    parser.add_argument("--workers", type=int, default=8, choices=range(1, 33))
+    parser.add_argument("--workers", type=int, default=8, choices=range(1, POOL_TRANSFER_LIMIT + 1))
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args()
     bucket = os.environ["TOKYO_ARCHIVE_BUCKET"]
@@ -199,15 +221,16 @@ def main():
         for work in args.root.glob(".publish-*"):
             if work.is_dir() and not work.is_symlink():
                 shutil.rmtree(work)
+    retry_after = {}
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         while True:
             try:
-                worked = cycle(bucket, args.root, args.mode, pool, args.once)
+                worked = cycle(bucket, args.root, args.mode, pool, args.once, retry_after)
                 if args.once:
                     return
                 if worked:
                     continue
-            except (OSError, ValueError, KeyError, tarfile.TarError, subprocess.SubprocessError) as error:
+            except SYNC_ERRORS as error:
                 if args.once:
                     raise
                 print(f"{args.mode.upper()} RETRY: {error}", flush=True)

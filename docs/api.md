@@ -129,7 +129,7 @@ Return the machine-readable raster contract without loading a snapshot. It inclu
 
 ### `GET /v1/snapshots`
 
-List completed slots in descending UTC order. The normal rolling window has 48 slots, one each half-hour. During calculation or transfer of a new slot, clients can continue to use the previous completed window. The most recent listed timestamp reflects the data actually available. It can lag the device clock. Read the list before loading a time range, and use a single listed slot for all the layers being compared. Gaps are possible during an upstream outage or recovery.
+List completed slots in descending UTC order. The normal rolling window has 48 slots, one each half-hour. During calculation, transfer, or recovery of a missing slot, the API keeps serving the last complete contiguous window until a newer complete window is available. On initial provisioning before any 48-slot run is available, the response can contain fewer slots. The most recent listed timestamp can lag the device clock. Read the list before loading a time range, and use a single listed slot for all the layers being compared.
 
 A response has the following shape. The example shows two timestamps for brevity.
 
@@ -363,7 +363,7 @@ Local text retrieval ranks exact name and alias matches before prefix and substr
 
 ### `GET /v1/routes/walking`
 
-Request a mapped walking route between two WGS84 coordinates. Provide `from_lat`, `from_lon`, `to_lat` and `to_lon`. The API uses the offline OSM walking graph and shortest mapped distance. The server tries the closest eligible segments first and can choose a connected alternative within 150 m of each requested coordinate. Straight-line separation is limited to 12 km, with a 25 km path-length cap and a bounded search. Use closer waypoints to divide longer requests.
+Request a mapped walking route between two WGS84 coordinates. Provide `from_lat`, `from_lon`, `to_lat` and `to_lon`. The API uses the offline OSM walking graph and shortest mapped distance for the closest eligible segments, up to 150 m from each end. If this pair is disconnected, the server may use other nearby segments. On short routes the alternative radius per end is limited to the greater of 5 m, 35% of straight-line separation, or the distance to the closest segment, up to 150 m. Straight-line separation is limited to 12 km, with a 25 km path-length cap and a bounded search. Use closer waypoints to divide longer requests.
 
 ```http
 GET /v1/routes/walking?from_lat=35.68117&from_lon=139.76530&to_lat=35.67655&to_lon=139.75947

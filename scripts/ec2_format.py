@@ -38,9 +38,39 @@ def oldest_slot(now):
 
 
 def latest_window(root, now=None):
-    """Use the preceding slot's window while the newest slot is still being published."""
+    """Prefer the newest complete 48-slot run and keep serving it across gaps."""
     now = current_slot() if now is None else now
-    return now if (root / name_at(now) / "index.json").is_file() else now - INTERVAL
+    try:
+        folders = list(root.iterdir())
+    except FileNotFoundError:
+        return now - INTERVAL
+    ready = []
+    for folder in folders:
+        if not SLOT_PATTERN.fullmatch(folder.name) or not (folder / "index.json").is_file():
+            continue
+        try:
+            stamp = time_of(folder.name)
+        except ValueError:
+            continue
+        if stamp <= now and stamp % INTERVAL == 0:
+            ready.append(stamp)
+    if not ready:
+        return now - INTERVAL
+    newest = end = max(ready)
+    length = 0
+    previous = newest
+    for stamp in sorted(ready, reverse=True):
+        if stamp != previous - INTERVAL:
+            end, length = stamp, 0
+        length += 1
+        if length == SLOT_COUNT:
+            return end
+        previous = stamp
+    return newest
+
+
+def keep_slot(stamp, now, window_end):
+    return stamp >= oldest_slot(now - INTERVAL) or oldest_slot(window_end) <= stamp <= window_end
 
 
 def utc(stamp):
@@ -151,10 +181,11 @@ def retain(now):
     for root in (FRAMES, INBOX):
         if not root.is_dir():
             continue
+        end = latest_window(root, now) if root == FRAMES else now
         for path in root.iterdir():
             if path.is_dir() and SLOT_PATTERN.fullmatch(path.name):
                 stamp = time_of(path.name)
-                if stamp < oldest_slot(now - INTERVAL):
+                if not keep_slot(stamp, now, end):
                     try:
                         with slot_lock(stamp, blocking=False):
                             if path.exists():
