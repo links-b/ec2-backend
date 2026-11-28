@@ -20,6 +20,7 @@ from ec2_archive_audit import save_audit
 from ec2_backfill import restore_replay
 from ec2_blocks import BLOCK, dimension, pack_name, read_block, write_pack
 from ec2_cfd_archive import WindOverlay, make_overlay
+from ec2_cfd_regional import project_regional
 from ec2_format import (FRAMES, INPUTS, INTERVAL, LAYERS, TILE, current_slot, name_at,
                         oldest_slot, require_space, retain, shard_tiles, shards, slot_lock,
                         sync_directory, time_of, utc, write_index)
@@ -27,7 +28,7 @@ from gi_kernel import Atmosphere, Grid
 from mesh_scene import MESH_DIR, load_geometry
 from regional_kernel import regional_cells
 from regional_store import FORCING_STEP, NORTH, WEST
-from regional_weather import forcing
+from regional_weather import forcing, interpolate_jma
 
 MESH = CLASSES = BOUNDS = SKY = WIND = ATMOS = OUTPUT = None
 CFD = None
@@ -48,8 +49,8 @@ def init_geometry():
     BOUNDS = wp.vec4(w.min() - 12_000, n.min() - 12_000, e.max() + 12_000, s.max() + 12_000)
 
 
-def weather_at(stamp, cloud_file=None):
-    with np.load(INPUTS / "jma-msm.npz") as data:
+def weather_at(stamp, cloud_file=None, weather_file=INPUTS / "jma-msm.npz"):
+    with np.load(weather_file) as data:
         coefficients = forcing((data["stamps"], data["data"]), stamp)
     if cloud_file is not None:
         candidates = [cloud_file]
@@ -66,6 +67,17 @@ def weather_at(stamp, cloud_file=None):
         if 0 <= stamp - datetime.fromisoformat(header["observed"]).timestamp() <= 4200:
             return coefficients, cloud
     return coefficients, None
+
+
+def regional_wind(stamp, coefficients, raw_weather):
+    with np.load(raw_weather) as data:
+        sample = interpolate_jma((data["stamps"], data["data"]), stamp)
+    solution = project_regional(sample, spacing_m=FORCING_STEP)
+    coefficients[..., 4] = solution.vertical_m_s
+    return {"method": "regional-terrain-following-pressure-projection", "horizontal_cell_m": FORCING_STEP,
+            "vertical_cell_m": 25, "layers": 24, "height_m": 10, "thermal_buoyancy": False,
+            "divergence_rms_before_s-1": solution.initial_divergence_rms,
+            "divergence_rms_after_s-1": solution.final_divergence_rms}
 
 
 def prepare(stamp, tile_size, coefficients, cloud, lanes=1):
@@ -189,33 +201,49 @@ def frame(stamp, workers, destination=FRAMES, cloud_file=None, archived_weather=
         temporary.write_text(str(time.time()))
         temporary.replace(started)
     start = float(started.read_text())
+    run_cfd = cfd_workers and not any(path.glob("y*-x*"))
+    raw_weather = path / "cfd-jma.npz"
+    background = {"method": "jma-msm-diagnostic", "height_m": 10}
     if archived_weather is None:
         frozen = path / "weather.npz"
         if not frozen.is_file():
-            forcing_data, observation = weather_at(stamp, cloud_file)
+            source = INPUTS / "jma-msm.npz"
+            if run_cfd:
+                if not raw_weather.is_file():
+                    temporary = raw_weather.with_suffix(".part")
+                    shutil.copyfile(source, temporary)
+                    temporary.replace(raw_weather)
+                source = raw_weather
+            forcing_data, observation = weather_at(stamp, cloud_file, source)
+            if run_cfd:
+                background = regional_wind(stamp, forcing_data, source)
             temporary = frozen.with_suffix(".part")
             with temporary.open("wb") as file:
-                np.savez(file, forcing=forcing_data, cloud=np.frombuffer(observation or b"", dtype="u1"))
+                np.savez(file, forcing=forcing_data, cloud=np.frombuffer(observation or b"", dtype="u1"),
+                         wind_model=json.dumps(background))
             temporary.replace(frozen)
         with np.load(frozen) as data:
             weather, cloud = data["forcing"], data["cloud"].tobytes() or None
+            if "wind_model" in data:
+                background = json.loads(data["wind_model"].item())
     else:
         weather, cloud = archived_weather
     overlay_path = path / "cfd-wind.npz"
     CFD = None
-    wind_model = {"method": "jma-msm-diagnostic", "height_m": 10}
+    wind_model = background
     if overlay_path.is_file():
         CFD = WindOverlay.load(overlay_path)
-    elif cfd_workers and not any(path.glob("y*-x*")):
+    elif run_cfd:
         began = time.monotonic()
-        CFD = make_overlay(INPUTS / "jma-msm.npz", stamp, workers=cfd_workers, cache=INPUTS / "cfd-roofs")
+        source = raw_weather if raw_weather.is_file() else INPUTS / "jma-msm.npz"
+        CFD = make_overlay(source, stamp, workers=cfd_workers, cache=INPUTS / "cfd-roofs")
         CFD.save(overlay_path)
         print(f"CFD {path.name} {len(CFD.wind)}/{CFD.planned} patches seconds={time.monotonic()-began:.2f}",
               flush=True)
     if CFD is not None:
         wind_model = {"method": "nested-finite-volume-pressure-projection", "cell_m": 8, "height_m": 10,
                       "planned": CFD.planned, "solved": len(CFD.wind), "failed": len(CFD.failed),
-                      "outside": "jma-msm-diagnostic", "thermal_buoyancy": False}
+                      "outside": background["method"], "background": background, "thermal_buoyancy": False}
     prepare(stamp, TILE, weather, cloud, BATCH_TILES)
     pending = [(row, col, name) for row, col, name in shards() if not (path / name).is_dir()]
     with mp.get_context("fork").Pool(workers) as pool:
@@ -233,6 +261,7 @@ def frame(stamp, workers, destination=FRAMES, cloud_file=None, archived_weather=
     write_index(path, stamp, origin, elapsed, bool(cloud), night_reference, wind_model)
     (path / "weather.npz").unlink(missing_ok=True)
     overlay_path.unlink(missing_ok=True)
+    raw_weather.unlink(missing_ok=True)
     started.unlink()
     print(f"COMPUTED {utc(stamp).isoformat()} seconds={elapsed:.2f} cloud={bool(cloud)}", flush=True)
 
