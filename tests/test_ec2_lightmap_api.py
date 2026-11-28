@@ -1,0 +1,151 @@
+from pathlib import Path
+import gzip
+import json
+import sqlite3
+import struct
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+
+from ec2_encode_lightmap import KTX_MAGIC, PNG_MAGIC, dilated_lighting, encode_surface, png, resized_appearance
+from ec2_lightmap_api import LightmapData, LightmapDataError
+from ec2_prepare_lightmap import glb, ground_cell
+
+
+TILE = "53394611"
+ATLAS = "a" * 64
+TEXTURE = "b" * 64
+MESH_ETAG = "c" * 64
+SLOT = "20261128T040000Z"
+
+
+class LightmapTest(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "slots").mkdir()
+        points = np.asarray([[0, 0, 0], [0, 0, 1], [1, 0, 1]], dtype=np.float32)
+        faces = np.asarray([[0, 1, 2]], dtype=np.uint32)
+        uv = np.asarray([[0, 0], [0, 1], [1, 1]], dtype=np.float32)
+        self.glb = glb(points, faces, uv)
+        with sqlite3.connect(self.root / "geometry.sqlite3") as db:
+            db.execute("CREATE TABLE meshes (tile,atlas,surface,body,etag)")
+            db.execute("INSERT INTO meshes VALUES (?,?,?,?,?)", (TILE, ATLAS, "ground", gzip.compress(self.glb), MESH_ETAG))
+        with sqlite3.connect(self.root / "slots" / f"{SLOT}.sqlite3") as db:
+            db.execute("CREATE TABLE tiles (tile,metadata)")
+            db.execute("INSERT INTO tiles VALUES (?,?)", (TILE, '{"bounds":[139.75,35.67,139.78,35.69]}'))
+            db.execute("CREATE TABLE textures (tile,atlas,surface,format,body,etag)")
+            db.execute("INSERT INTO textures VALUES (?,?,?,?,?,?)", (TILE, ATLAS, "ground", "ktx2", KTX_MAGIC, TEXTURE))
+        self.api = LightmapData(self.root)
+        self.charges = []
+
+    def request(self, route, params="", headers=None):
+        return self.api.handle("/v1/lighting/" + route, params, headers or {}, self.charges.append)
+
+    def test_discovery_and_bounds(self):
+        status, raw, _, _ = self.request("slots")
+        self.assertEqual((status, json.loads(raw)), (200, {"slots_utc": [SLOT]}))
+        _, tile_json, _, _ = self.request("tiles", "slot=" + SLOT)
+        self.assertEqual(len(json.loads(tile_json)["tiles"]), 1)
+        _, tile_json, _, _ = self.request("tiles", f"slot={SLOT}&bbox=140,35,141,36")
+        self.assertEqual(json.loads(tile_json)["tiles"], [])
+        self.assertEqual(self.charges, [1, 1, 1])
+
+    def test_texture_binds_the_atlas_and_is_immutable(self):
+        query = f"slot={SLOT}&tile={TILE}&surface=ground&revision={TEXTURE}"
+        status, raw, kind, headers = self.request("texture", query)
+        self.assertEqual((status, raw, kind), (200, KTX_MAGIC, "image/ktx2"))
+        self.assertEqual(dict(headers)["X-Lighting-Atlas"], ATLAS)
+        self.assertIn("immutable", dict(headers)["Cache-Control"])
+        self.assertEqual(self.request("texture", query, {"If-None-Match": f'"{TEXTURE}"'})[:2], (304, b""))
+        with self.assertRaises(LightmapDataError) as caught:
+            self.request("texture", query.replace(TEXTURE, ATLAS))
+        self.assertEqual((caught.exception.status, caught.exception.code), (404, "lighting_texture_revision_not_found"))
+
+    def test_glb_uv_channels(self):
+        query = f"tile={TILE}&surface=ground&atlas={ATLAS}"
+        status, raw, kind, _ = self.request("mesh", query)
+        self.assertEqual((status, gzip.decompress(raw), kind), (200, self.glb, "model/gltf-binary"))
+        json_size, chunk = struct.unpack_from("<I4s", self.glb, 12)
+        self.assertEqual(chunk, b"JSON")
+        contents = json.loads(self.glb[20:20 + json_size])
+        self.assertIn("TEXCOORD_1", contents["meshes"][0]["primitives"][0]["attributes"])
+
+    def test_invalid_or_unavailable_slot(self):
+        for value, expected in (("20261128T040100Z", 400), ("20261128T050000Z", 404), ("../../1", 400)):
+            with self.subTest(value=value), self.assertRaises(LightmapDataError) as error:
+                self.request("tiles", "slot=" + value)
+            self.assertEqual(error.exception.status, expected)
+
+    def test_ground_grid_is_seamless(self):
+        _, first = ground_cell(TILE)
+        _, east = ground_cell("53394612")
+        _, north = ground_cell("53394621")
+        self.assertEqual(first[2], east[0])
+        self.assertEqual(first[3], north[1])
+
+    def test_png_and_atlas_padding(self):
+        linear = np.zeros((11, 11, 3), dtype=np.float32)
+        linear[5, 5] = [1, .5, 0]
+        valid = np.zeros((11, 11), dtype=bool)
+        valid[5, 5] = True
+        display = dilated_lighting(linear, valid)
+        self.assertEqual(display[5, 5].tolist(), [188, 156, 0])
+        self.assertEqual(display[1, 5].tolist(), [188, 156, 0])
+        self.assertEqual(display[0, 5].tolist(), [0, 0, 0])
+        self.assertTrue(png(display).startswith(PNG_MAGIC))
+
+    def test_odd_atlas_box_filter_integrates_full_uv_extent(self):
+        pixels = np.zeros((1, 5, 3), dtype=np.float32)
+        pixels[:, 2:, :] = 1
+        scaled = resized_appearance(pixels, 2, 1)
+        np.testing.assert_allclose(scaled[..., 0], [[.2, 1.]])
+        np.testing.assert_allclose(scaled.mean(axis=(0, 1)), pixels.mean(axis=(0, 1)))
+
+    def test_dense_formats_downsample_independently(self):
+        width, height = 55, 47
+        valid = np.ones((height, width), dtype=bool)
+        rng = np.random.default_rng(43)
+        radiance = rng.random((height, width, 3), dtype=np.float32)
+        meta = {"width": width, "height": height, "valid_texels": width * height}
+
+        def fake_ktx(_encoder, source, _destination, _threads, encoded_w, encoded_h):
+            self.assertEqual(struct.unpack_from(">II", source.read_bytes(), 16), (encoded_w, encoded_h))
+            return bytes(encoded_w * encoded_h // 4)
+
+        with patch("ec2_encode_lightmap.MAX_ASSET_BYTES", 1000), patch("ec2_encode_lightmap.ktx2", fake_ktx):
+            output, rows = encode_surface(SLOT, TILE, ATLAS, "building", radiance, valid, meta, self.root, "fake", 1)
+        self.assertEqual((output["width"], output["height"]), (width, height))
+        textures = output["textures"]
+        self.assertEqual((textures["ktx2"]["width"], textures["ktx2"]["height"]), (width, height))
+        self.assertLess(textures["png"]["width"], width)
+        self.assertLess(textures["png"]["height"], height)
+        _, _, _, _, encoded_png, _ = rows[1]
+        self.assertEqual(struct.unpack_from(">II", encoded_png, 16),
+                         (textures["png"]["width"], textures["png"]["height"]))
+        self.assertLessEqual(len(encoded_png), 1000)
+
+        def oversized_ktx(_encoder, _source, _destination, _threads, encoded_w, encoded_h):
+            return bytes(encoded_w * encoded_h)
+
+        with patch("ec2_encode_lightmap.MAX_ASSET_BYTES", 1000), patch("ec2_encode_lightmap.ktx2", oversized_ktx):
+            output, rows = encode_surface(SLOT, TILE, ATLAS, "building", np.zeros_like(radiance), valid, meta,
+                                          self.root, "fake", 1)
+            revised, revised_rows = encode_surface(SLOT, TILE, "c" * 64, "building", np.zeros_like(radiance),
+                                                   valid, meta, self.root, "fake", 1)
+        textures = output["textures"]
+        self.assertLess(textures["ktx2"]["width"], width)
+        self.assertLess(textures["ktx2"]["height"], height)
+        self.assertEqual((textures["png"]["width"], textures["png"]["height"]), (width, height))
+        self.assertLessEqual(len(rows[0][4]), 1000)
+        for original, changed in zip(rows, revised_rows, strict=True):
+            self.assertEqual(original[4], changed[4])
+            self.assertNotEqual(original[5], changed[5])
+        self.assertNotEqual(textures["ktx2"]["path"], revised["textures"]["ktx2"]["path"])
+
+
+if __name__ == "__main__":
+    unittest.main()

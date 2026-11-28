@@ -21,6 +21,7 @@ from ec2_blocks import BLOCK, FORMAT, point_blocks, read_points, read_window
 from ec2_format import (FRAMES, INTERVAL, LAYERS, SLOT_PATTERN, TILE, WORLD,
                         current_slot, latest_window, name_at, oldest_slot, time_of, utc)
 from ec2_geo import EARTH_RADIUS, LOCAL_CRS, cell_center, raster_cell, unproject
+from ec2_lightmap_api import ROUTES as LIGHTMAP_ROUTES, LightmapData
 from ec2_map_data import ROUTES as MAP_ROUTES, MapData, MapDataError
 from ec2_pedestrian import ROUTE_PATH, SEARCH_PATH, PedestrianData, PedestrianError
 from geo_origin import LAT, LON, RADIUS
@@ -34,7 +35,7 @@ MAX_EDGE = 1024
 MAX_IDENTITIES = 1024
 MAX_SAMPLES = 16
 RASTER_ROUTES = ('/v1/snapshots', '/v1/snapshot', '/v1/grid', '/v1/region', '/v1/samples')
-PUBLIC_ROUTES = {*RASTER_ROUTES, *MAP_ROUTES, SEARCH_PATH, ROUTE_PATH}
+PUBLIC_ROUTES = {*RASTER_ROUTES, *MAP_ROUTES, *LIGHTMAP_ROUTES, SEARCH_PATH, ROUTE_PATH}
 LAYER_DESCRIPTIONS = {
     'uv': {'meaning': 'modeled_uv_relative_to_clear_open_sky_at_same_sun_angle', 'unit': 'percent'},
     'solar': {'meaning': 'modeled_direct_shortwave_on_a_horizontal_surface', 'unit': 'W/m2'},
@@ -191,12 +192,14 @@ class Limits:
 
 
 class RegionalServer(ThreadingHTTPServer):
-    request_queue_size = 8
+    request_queue_size = 16
 
-    def __init__(self, address, root, workers, map_root=Path('map-data'), pedestrian_root=Path('pedestrian-data')):
+    def __init__(self, address, root, workers, map_root=Path('map-data'), pedestrian_root=Path('pedestrian-data'),
+                 lighting_root=Path('lighting-data')):
         self.root = root
         self.map_data = MapData(map_root)
         self.pedestrian = PedestrianData(pedestrian_root)
+        self.lightmaps = LightmapData(lighting_root)
         self.limits = Limits()
         self.worker_slots = BoundedSemaphore(workers)
         super().__init__(address, Handler)
@@ -207,7 +210,7 @@ class RegionalServer(ThreadingHTTPServer):
         return request, address
 
     def process_request(self, request, address):
-        if not self.worker_slots.acquire(blocking=False):
+        if not self.worker_slots.acquire(timeout=.020):
             try:
                 request.settimeout(0.05)
                 request.sendall(b'HTTP/1.0 503 Service Unavailable\r\nRetry-After: 1\r\n'
@@ -281,6 +284,8 @@ class Handler(BaseHTTPRequestHandler):
         identity = client_identity(self.headers)
         if path in MAP_ROUTES:
             return self.server.map_data.handle(path, query, self.headers, lambda cost: self.charge(identity, cost))
+        if path in LIGHTMAP_ROUTES:
+            return self.server.lightmaps.handle(path, query, self.headers, lambda cost: self.charge(identity, cost))
         if path in (SEARCH_PATH, ROUTE_PATH):
             if path == SEARCH_PATH:
                 self.charge(identity, 4)
@@ -398,10 +403,12 @@ def main():
     parser.add_argument('--root', type=Path, default=FRAMES)
     parser.add_argument('--map-root', type=Path, default=Path('map-data'))
     parser.add_argument('--pedestrian-root', type=Path, default=Path('pedestrian-data'))
+    parser.add_argument('--lighting-root', type=Path, default=Path('lighting-data'))
     parser.add_argument('--workers', type=int, choices=range(1, 33), default=4)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    with RegionalServer((args.bind, args.port), args.root, args.workers, args.map_root, args.pedestrian_root) as server:
+    with RegionalServer((args.bind, args.port), args.root, args.workers, args.map_root, args.pedestrian_root,
+                        args.lighting_root) as server:
         server.serve_forever()
 
 

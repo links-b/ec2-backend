@@ -1,4 +1,5 @@
 import gzip
+from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
@@ -28,10 +29,11 @@ class MapDataTest(unittest.TestCase):
                                      np.array([[0, 1, 2]], dtype="<u4"), np.array([1], dtype="u1")))
         with sqlite3.connect(self.root / "plateau/buildings.sqlite3") as db:
             db.execute("CREATE TABLE meshes (tile, lod, body, etag)")
-            db.execute("INSERT INTO meshes VALUES (?,?,?,?)", ("53394611", "full", self.mesh, "demo"))
+            self.mesh_etag = sha256(self.mesh).hexdigest()
+            db.execute("INSERT INTO meshes VALUES (?,?,?,?)", ("53394611", "full", self.mesh, self.mesh_etag))
             db.execute("CREATE TABLE plans (tile, body, etag)")
-            db.execute("INSERT INTO plans VALUES (?,?,?)",
-                       ("53394611", gzip.compress(b'{"type":"FeatureCollection","features":[]}'), "plans"))
+            plan = gzip.compress(b'{"type":"FeatureCollection","features":[]}')
+            db.execute("INSERT INTO plans VALUES (?,?,?)", ("53394611", plan, sha256(plan).hexdigest()))
         (self.root / "osm/tiles.json").write_text(json.dumps({"minzoom": 0, "maxzoom": 14}))
         self.tile = gzip.compress(b"sample mapbox tile")
         with sqlite3.connect(self.root / "osm/kanto.mbtiles") as db:
@@ -57,7 +59,8 @@ class MapDataTest(unittest.TestCase):
         contents = json.loads(decoded[20:20 + size])
         self.assertEqual(contents["accessors"][0]["count"], 3)
         self.assertEqual(contents["meshes"][0]["primitives"][0]["material"], 1)
-        status, body, _, _ = self.request("/v1/plateau/mesh", "tile=53394611", {"If-None-Match": 'W/"demo"'})
+        status, body, _, _ = self.request("/v1/plateau/mesh", "tile=53394611",
+                                          {"If-None-Match": f'W/"{self.mesh_etag}"'})
         self.assertEqual((status, body), (304, b""))
         self.assertEqual(self.charges, [1, 8, 8])
 
