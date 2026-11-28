@@ -39,7 +39,11 @@ class ShardTransportTests(unittest.TestCase):
                 if slot == newest:
                     raise OSError("Incomplete shard")
 
-            with patch.object(transport, "current_slot", return_value=now), +                    patch.object(transport, "available", return_value={newest, previous}), +                    patch.object(transport, "mirror", side_effect=transfer) as mirror:
+            with (
+                patch.object(transport, "current_slot", return_value=now),
+                patch.object(transport, "available", return_value={newest, previous}),
+                patch.object(transport, "mirror", side_effect=transfer) as mirror,
+            ):
                 self.assertTrue(transport.cycle("bucket", root, "mirror", None, False, retries))
                 self.assertEqual([call.args[2] for call in mirror.call_args_list], [newest, previous])
                 self.assertIn(newest, retries)

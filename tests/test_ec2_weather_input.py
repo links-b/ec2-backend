@@ -46,7 +46,11 @@ class WeatherInputTests(unittest.TestCase):
                 Path(arguments[-1]).write_bytes(uploaded.read_bytes())
                 return {}
 
-            with patch.object(ingest, "INPUTS", root), patch.object(ingest, "aws", side_effect=s3), +                    patch.object(ingest, "current_slot", return_value=3600):
+            with (
+                patch.object(ingest, "INPUTS", root),
+                patch.object(ingest, "aws", side_effect=s3),
+                patch.object(ingest, "current_slot", return_value=3600),
+            ):
                 with self.assertRaises(ValueError):
                     ingest.stage_weather_file(etags, target.name, MAX_JMA_BYTES)
                 self.assertEqual(read_jma(target)[0].tolist(), [1800, 3600])
