@@ -1,0 +1,6 @@
+{
+  "ID": "ExpireHistoricalStaging",
+  "Status": "Enabled",
+  "Filter": {"Prefix": "incoming/history/"},
+  "Expiration": {"Days": 2}
+}

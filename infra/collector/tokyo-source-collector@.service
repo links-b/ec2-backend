@@ -1,0 +1,23 @@
+[Unit]
+Description=Tokyo AWS source collector (%i)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=tokyo-collector
+WorkingDirectory=/var/lib/tokyo-collector
+StateDirectory=tokyo-collector
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=AWS_PAGER=
+EnvironmentFile=/etc/tokyo-collector.env
+ExecStart=/opt/tokyo-collector/current/.venv/bin/python -u /opt/tokyo-collector/current/scripts/ec2_collect.py %i
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
