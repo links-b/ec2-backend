@@ -42,11 +42,13 @@ WAF は既存の構成を使う。
    計算ロール、配布用 S3 バケットを指定する。
 2. `allow-shared-s3.sh` に S3 Gateway Endpoint ID、格子アーカイブのバケット名、
    計算ロール ARN、配信ロール ARN、GitHub リリースのバケット名、
-   初回セットアップのバケット名をその順に渡す。既存ポリシーに必要な許可を追加する。
+   初回セットアップのバケット名をその順に渡す。照明計算用 EC2 がある環境では、最後に
+   その IAM ロール ARN を渡して入力の読み取りと照明成果物の書き込みを許可する。
+   既存ポリシーに必要な許可を追加する。
 3. `build-api-bootstrap.sh` に既存の CPython ランタイムの `.tar.zst` と出力先
    `.tar.gz` を渡す。作成物を `incoming/bootstrap/serve/` にアップロードする。
    AWS 管理者が SSM 経由で取得し、SHA-256 を照合して展開してから
-   `install-api-host.sh <格子アーカイブのバケット名> <GitHub リリースのバケット名>`
+   `install-api-host.sh <格子アーカイブのバケット名> <GitHub リリースのバケット名> <取り込み用バケットのバケット名>`
    を実行する。配信機では uv をオフラインで使用する。
 4. 計算 EC2 に `tokyo-frame-publisher.service` をインストールし、
    `/etc/tokyo-frame-archive` の `TOKYO_ARCHIVE_BUCKET` に格子アーカイブの
@@ -58,16 +60,25 @@ WAF は既存の構成を使う。
    GitHub Actions は main へのマージ後、固定 SSM Document を通じて両機を更新し、
    それぞれの実行結果を検証する。AWS での操作に GitHub Secrets は不要。
 
-## 地図・歩行者データの更新
+## 地図・歩行者・日射データの更新
 
 非公開の取り込みバケットの `incoming/static/<map|routing>/<manifest-sha256>/` に
-元ファイルを置く。UTF-8 の `manifest.json` にファイルごとの `path`、`bytes`、
+元ファイルを置く。照明の成果物は `incoming/static/lighting/releases/<manifest-sha256>/` に置く。UTF-8 の `manifest.json` にファイルごとの `path`、`bytes`、
 `sha256` を `files` 配列として記録し、マニフェストを最後に送る。
 配信 EC2 の SSM 管理コマンドから
-`/usr/local/libexec/tokyo-ec2-deploy/install-static-data.py <取り込み用バケット> <map|routing> <manifest-sha256>`
+`/usr/local/libexec/tokyo-ec2-deploy/install-static-data.py <取り込み用バケット> <map|routing|lighting> <manifest-sha256>`
 を実行する。インストーラーは許可されたファイル名と全ハッシュを検証し、
-`/srv/tokyo-serve/map-data` または `/srv/tokyo-serve/pedestrian-data` を
+`/srv/tokyo-serve/map-data`、`/srv/tokyo-serve/pedestrian-data`、
+または `/srv/tokyo-serve/lighting-data` を
 アトミックに切り替える。直前のデータ版を保持し、さらに古い版は削除する。
+`lighting` は `geometry.sqlite3` と最大 50 個の `slots/<UTC>.sqlite3` を許可する。
+UTC 名は 30 分単位を使う。地物だけの世代もインストールできる。
+照明の計算 EC2 は成果物とマニフェストの送信後に
+`incoming/static/lighting/current.json` を更新する。内容は
+`{"manifest_sha256":"<64文字の小文字 SHA-256>"}`。配信側の
+`tokyo-lighting-mirror.timer` が 1 分ごとに更新を確認し、
+マニフェストと成果物を検証してから公開ポインターを切り替える。自動更新は、公開済みの
+世代より最新時刻が古い成果物を拒否する。
 
 ## 切り替えと切り戻し
 
@@ -84,3 +95,18 @@ WAF は既存の構成を使う。
    `AllowLegacyBackendIngress=true` を適用する。計算 EC2 のローカルで
    `/health` の HTTP 200 と 48 枠を確認してから `DedicatedTargetGroupArn` を
    空に戻し、ALB のターゲットヘルスチェックと公開 mTLS API を確認する。
+
+## 監視と端末証明書の運用
+
+CloudWatch の `AWS/ApplicationELB` で、配信ターゲットの `UnHealthyHostCount` と、
+ALB・配信ターゲットそれぞれの HTTP 5xx を監視する。アラームは CloudWatch 上で確認できる。
+配信の実データについては、認証済みの API 検証と配備時のローカルデータ検証を併用する。
+[ALB のメトリクス](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html)
+
+端末ごとに独立したクライアント証明書を発行し、シリアル番号を記録する。失効が必要な場合は、
+対象シリアル番号を含む発行 CA 署名済みの CRL を非公開 S3 に保存し、
+`add-trust-store-revocations` で既存の ALB Trust Store に登録する。対象端末の拒否と
+継続利用中の端末の成功を確認してから、置き換え済み CRL を
+`remove-trust-store-revocations` で外す。CA 自体を移行する場合は、新旧 CA の信頼を
+重ねてから端末を切り替える。
+[ALB mTLS の失効管理](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/configuring-mtls-with-elb.html)

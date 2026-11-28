@@ -5,7 +5,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=/srv/tokyo-serve
 bucket=$1
 deploy_bucket=$2
-[[ "$bucket" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]
+static_bucket=$3
+for name in "$bucket" "$static_bucket"; do
+  [[ "$name" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]
+done
 install -d -m 0755 "$root" "$root/scripts"
 install -d -m 0755 -o ec2-user -g ec2-user "$root/frames"
 tar -xzf "$here/runtime.tar.gz" -C "$root"
@@ -15,11 +18,16 @@ install -m 0644 "$here"/scripts/*.py "$root/scripts/"
 /usr/local/bin/uv venv --offline --python "$root/runtime/bin/python3.11" "$root/.venv"
 /usr/local/bin/uv pip sync --offline --no-index --require-hashes --find-links "$here/wheels" \
   --python "$root/.venv/bin/python" "$here/api.requirements"
+runuser -u ec2-user -- env PYTHONPATH="$root/scripts" "$root/.venv/bin/python" -c   'import ec2_region_api, ec2_frame_sync'
 install -m 0644 "$here/tokyo-regional-api.service" /etc/systemd/system/tokyo-regional-api.service
 install -m 0644 "$here/tokyo-frame-mirror.service" /etc/systemd/system/tokyo-frame-mirror.service
 printf 'TOKYO_ARCHIVE_BUCKET=%s\n' "$bucket" > /etc/tokyo-frame-archive
 chmod 0644 /etc/tokyo-frame-archive
 bash "$here/deploy/install-host.sh" "$deploy_bucket" /usr/local/bin/uv serve
 install -m 0755 "$here/install-static-data.py" /usr/local/libexec/tokyo-ec2-deploy/
-systemctl enable --now tokyo-regional-api.service tokyo-frame-mirror.service
+install -m 0644 "$here/tokyo-lighting-mirror.service" "$here/tokyo-lighting-mirror.timer" /etc/systemd/system/
+printf 'TOKYO_STATIC_INGEST_BUCKET=%s\n' "$static_bucket" > /etc/tokyo-static-ingest
+chmod 0644 /etc/tokyo-static-ingest
+systemctl daemon-reload
+systemctl enable --now tokyo-regional-api.service tokyo-frame-mirror.service tokyo-lighting-mirror.timer
 curl --fail --silent --retry 4 --retry-connrefused http://127.0.0.1:8765/health
