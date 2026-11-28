@@ -148,7 +148,7 @@ def service(output):
 
         catalog_target = icon(
             Lambda,
-            "Catalog and asset Lambda\nFive metadata routes\nPLATEAU footprints and overview meshes",
+            "Catalog and asset Lambda\nShared regional concurrency\nFive metadata routes\nPLATEAU footprints and overview meshes",
             nodeid="lambda",
         )
         logs = icon(Cloudwatch, "CloudWatch\nLambda logs", nodeid="cloudwatch")
