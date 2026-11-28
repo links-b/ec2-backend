@@ -26,20 +26,39 @@ key="releases/$release.tar.gz"
 checksum=$(sha256sum "$1" | cut -d ' ' -f1)
 aws s3api put-object --bucket "$DEPLOY_BUCKET" --key "$key" --body "$1" --if-none-match '*' >/dev/null
 parameters=$(jq -n --arg release "$release" --arg checksum "$checksum" '{release:[$release], checksum:[$checksum]}')
-command=$(aws ssm send-command --document-name "$DEPLOY_SSM_DOCUMENT" --instance-ids "$DEPLOY_INSTANCE_ID" \
+instances=("$DEPLOY_INSTANCE_ID")
+if [[ -n "${DEPLOY_SERVE_INSTANCE_ID:-}" ]]; then
+  instances+=("$DEPLOY_SERVE_INSTANCE_ID")
+fi
+command=$(aws ssm send-command --document-name "$DEPLOY_SSM_DOCUMENT" --instance-ids "${instances[@]}" \
   --parameters "$parameters" --timeout-seconds 120 --query Command.CommandId --output text)
 echo "SSM Command ID  $command"
+declare -A finished=()
 for _ in $(seq 1 78); do
-  if aws ssm get-command-invocation --command-id "$command" --instance-id "$DEPLOY_INSTANCE_ID" > "$temp/invocation" 2>"$temp/wait-error"; then
-    status=$(jq -er .Status "$temp/invocation")
-    case "$status" in
-      Success) jq -r .StandardOutputContent "$temp/invocation"; exit 0 ;;
-      Pending|InProgress|Delayed|Cancelling) ;;
-      *) jq -r '.Status, .StandardOutputContent, .StandardErrorContent' "$temp/invocation" >&2; exit 1 ;;
-    esac
-  elif ! grep -q InvocationDoesNotExist "$temp/wait-error"; then
-    cat "$temp/wait-error" >&2
-    exit 1
+  for instance in "${instances[@]}"; do
+    [[ -z "${finished[$instance]:-}" ]] || continue
+    if aws ssm get-command-invocation --command-id "$command" --instance-id "$instance" > "$temp/invocation" 2>"$temp/wait-error"; then
+      status=$(jq -er .Status "$temp/invocation")
+      case "$status" in
+        Success)
+          echo "$instance deployed"
+          jq -r .StandardOutputContent "$temp/invocation"
+          finished[$instance]=yes
+          ;;
+        Pending|InProgress|Delayed|Cancelling) ;;
+        *)
+          echo "$instance deployment failed" >&2
+          jq -r '.Status, .StandardOutputContent, .StandardErrorContent' "$temp/invocation" >&2
+          exit 1
+          ;;
+      esac
+    elif ! grep -q InvocationDoesNotExist "$temp/wait-error"; then
+      cat "$temp/wait-error" >&2
+      exit 1
+    fi
+  done
+  if (( ${#finished[@]} == ${#instances[@]} )); then
+    exit 0
   fi
   sleep 10
 done

@@ -20,18 +20,16 @@ Shield StandardはAWS側で自動適用されます。ALBはサーバー証明�
 ## AWSで用意するもの
 
 1. 同一VPCの異なるAZにある、インターネットゲートウェイへのルートを持つ2つ以上のALB用サブネットと、配信APIを実行するプライベートEC2。ALB用サブネットのうち1つをEC2と同じAZに置きます。
-2. 配信ホスト名と、同じリージョンのACMにある発行済みサーバー証明書。一般配信では所有するDNS名の証明書を使い、そのDNSをALBへ向けます。検証の `regional-api.test` では手元のクライアントが検証用サーバーCAを明示的に信頼します。
+2. 配信ホスト名と、同じリージョンのACMにある発行済みサーバー証明書。既存クライアントは証明書のホスト名 `regional-api.test` と既存のサーバーCAを使用します。配信EC2の切り替えでは現在のALBと証明書を保持します。
 3. クライアントCAの**公開**PEMバンドルを非公開S3に登録します。CAの秘密鍵は発行側で管理し、端末やCLIごとにクライアント証明書を個別に発行します。失効はALBのTrust StoreにCRLを登録して反映します。[ALBのTrust Storeと失効](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/configuring-mtls-with-elb.html)
 4. CloudFormationを操作するロールに、ELBv2、WAFv2、対象SGの作成・変更、Trust StoreのCAバンドル読み取りに必要な権限を付けます。初回にELB用サービスリンクロールが必要なアカウントでは、その作成権限も必要です。
 
 ## デプロイ
 
-EC2の保存サービスが稼働しているホストで、`ec2_region_api.py`、`ec2_blocks.py`、`ec2_format.py`、`regional_store.py` を `/srv/tokyo-compute/scripts/` に配置します。既存のPython環境にNumPyとZstandardが必要です。ユニットを配置し、ローカルのヘルスチェックを確認します。
+本番では、[計算・配信インスタンスの分離](../infra/split/README.md) に従って配信EC2を起動します。アプリの配備は GitHub Actions から AWS OIDC と SSM を経由して実行します。配信EC2のローカルでヘルスチェックを確認します。
 
 ```sh
-sudo install -m 0644 tokyo-regional-api.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now tokyo-regional-api
+systemctl is-active tokyo-frame-mirror tokyo-regional-api
 curl --fail http://127.0.0.1:8765/health
 ```
 
@@ -48,7 +46,7 @@ aws cloudformation deploy --stack-name "$stack" \
 
 EC2のAZに既存の公開サブネットがなければ、`TargetAzPublicSubnetCidr`、`TargetAvailabilityZone`、`PublicRouteTableId` を追加指定できます。スタックは未使用CIDRにALB用サブネットを作り、指定した既存の公開ルートテーブルに関連付けます。この場合は `PublicSubnets` に別AZの既存公開サブネットを1つ以上指定します。
 
-検証用スタックでは作業ホストの送信元IPv4 /32を許可します。証明書と鍵はGitの外で管理します。CLIではALBのDNS名へ接続しつつ、証明書のホスト名とチェーンを検証できます。
+既存のエンドポイントは許可済みの送信元IPv4アドレスからアクセスできます。証明書と鍵はGitの外で管理します。CLIではALBのDNS名へ接続しつつ、証明書のホスト名とチェーンを検証できます。
 
 ```sh
 curl --fail --cacert "$server_ca" --cert "$client_cert" --key "$client_key" \

@@ -15,6 +15,8 @@ from ec2_format import INTERVAL, current_slot, name_at, oldest_slot
 
 
 class RegionApiTests(unittest.TestCase):
+    WORKERS = 4
+
     def setUp(self):
         self.scratch = TemporaryDirectory()
         self.addCleanup(self.scratch.cleanup)
@@ -22,7 +24,7 @@ class RegionApiTests(unittest.TestCase):
         root = Path(self.scratch.name)
         (root / self.slot).mkdir()
         (root / self.slot / 'index.json').write_text('{}')
-        self.server = api.RegionalServer(('127.0.0.1', 0), root, workers=1)
+        self.server = api.RegionalServer(('127.0.0.1', 0), root, workers=self.WORKERS)
         worker = Thread(target=self.server.serve_forever, daemon=True)
         worker.start()
         self.addCleanup(self.server.server_close)
@@ -96,11 +98,13 @@ class RegionApiTests(unittest.TestCase):
         self.assertIn(self.slot, json.loads(self.get('/v1/snapshots', self.header)[2])['slots_utc'])
 
     def test_capacity_and_certificate_budget(self):
-        self.assertTrue(self.server.worker_slots.acquire(blocking=False))
+        for _ in range(self.WORKERS):
+            self.assertTrue(self.server.worker_slots.acquire(blocking=False))
         try:
             self.assertEqual(self.get('/health')[0], 503)
         finally:
-            self.server.worker_slots.release()
+            for _ in range(self.WORKERS):
+                self.server.worker_slots.release()
         identity = b'test'
         for _ in range(5):
             self.assertTrue(self.server.limits.take(identity, 24))

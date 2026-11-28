@@ -10,9 +10,11 @@ GitHubのロールはこのリポジトリの `main` の不変Subjectを信頼�
 
 1. `infra/deploy/aws.yaml` を `CAPABILITY_IAM` 付きで東京リージョンに配備します。既存のGitHub OIDCプロバイダーがあればARNを渡します。対象EC2のVPC・プライベートサブネット・SG・既存インスタンスロールを指定します。2つのInterface EndpointにはAWS利用料がかかります。
 2. 既存S3 Gateway Endpointのポリシーが制限付きの場合は、`bash infra/deploy/allow-s3-endpoint.sh <Endpoint ID> <ArtifactBucket> <EC2 Role ARN>` で既存の許可を保ったまま配備物の読み取りを追加します。
-3. GitHub Repository Variablesに、スタック出力から `DEPLOY_BUCKET`、`DEPLOY_ROLE_ARN`、`DEPLOY_SSM_DOCUMENT` を登録し、`DEPLOY_INSTANCE_ID` に対象EC2 IDを登録します。
+3. GitHub Repository Variablesに、スタック出力から `DEPLOY_BUCKET`、`DEPLOY_ROLE_ARN`、`DEPLOY_SSM_DOCUMENT` を登録し、`DEPLOY_INSTANCE_ID` に計算EC2 IDを登録します。計算と配信を分離した環境では、スタックの `ServeInstanceId` とリポジトリ変数 `DEPLOY_SERVE_INSTANCE_ID` に配信EC2 IDを設定します。
 4. EC2に `infra/deploy/deploy.py`、`run-service.sh`、`install-host.sh` と、Linux x86_64版の `uv` バイナリを管理者として配置し、`sudo bash install-host.sh <ArtifactBucket> <uvのパス>` を実行します。既存の `/srv/tokyo-compute/runtime/bin/python3.11` を利用します。
 5. Systems Managerで対象EC2が `Online` であることを確認し、PRを通常の手順で `main` にマージします。配備結果はActionsとSSM Run Commandで確認できます。GitHub Secretsへの長期認証情報の登録は不要です。
+
+計算と配信を分離した環境では、単一の SSM Command で同じリリースを両機に配備し、両機の成功を待ちます。ホストの役割に応じて systemd の再起動対象を選びます。初回構築と切り替え手順は [計算・配信インスタンスの分離](../infra/split/README.md) を参照してください。
 
 - [GitHubのOIDC Subject](https://docs.github.com/en/actions/reference/security/oidc)
 - [SSMのVPCエンドポイント](https://docs.aws.amazon.com/systems-manager/latest/userguide/setup-create-vpc.html)

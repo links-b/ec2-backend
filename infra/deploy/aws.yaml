@@ -5,6 +5,10 @@ Parameters:
     Type: String
   InstanceId:
     Type: AWS::EC2::Instance::Id
+  ServeInstanceId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^i-[0-9a-f]{17}$'
   VpcId:
     Type: AWS::EC2::VPC::Id
   PrivateSubnet:
@@ -19,6 +23,7 @@ Parameters:
     Default: ''
 Conditions:
   CreateProvider: !Equals [!Ref GitHubOidcProviderArn, '']
+  HasServeInstance: !Not [!Equals [!Ref ServeInstanceId, '']]
 Resources:
   Oidc:
     Type: AWS::IAM::OIDCProvider
@@ -124,6 +129,10 @@ Resources:
                 Resource:
                   - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${DeploymentCommand}'
                   - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${InstanceId}'
+                  - !If
+                    - HasServeInstance
+                    - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${ServeInstanceId}'
+                    - !Ref AWS::NoValue
               - Effect: Allow
                 Action: ssm:GetCommandInvocation
                 Resource: '*'

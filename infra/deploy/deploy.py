@@ -14,12 +14,32 @@ import time
 from urllib.request import urlopen
 
 BASE = Path('/opt/tokyo-ec2-backend')
-RUNTIME = Path('/srv/tokyo-compute/runtime/bin/python3.11')
 TOOLS = Path('/usr/local/libexec/tokyo-ec2-deploy')
 BUCKET_FILE = Path('/etc/tokyo-ec2-deploy-bucket')
+ROLE_FILE = Path('/etc/tokyo-ec2-deploy-role')
 RELEASE = re.compile(r'[0-9a-f]{40}-[1-9][0-9]{0,9}-[1-9][0-9]{0,3}')
 CHECKSUM = re.compile(r'[0-9a-f]{64}')
-SERVICES = ('tokyo-s3-weather', 'tokyo-s3-ingest', 'tokyo-cpu-archive', 'tokyo-regional-api')
+COMPUTE_SERVICES = ('tokyo-s3-weather', 'tokyo-s3-ingest', 'tokyo-cpu-archive')
+API_SERVICE = 'tokyo-regional-api'
+PUBLISHER = 'tokyo-frame-publisher'
+
+
+def host_configuration():
+    role = ROLE_FILE.read_text().strip() if ROLE_FILE.is_file() else 'combined'
+    services = COMPUTE_SERVICES
+    runtime = Path('/srv/tokyo-compute/runtime/bin/python3.11')
+    if role == 'serve':
+        return Path('/srv/tokyo-serve/runtime/bin/python3.11'), ('tokyo-frame-mirror', API_SERVICE), (
+            'ec2_region_api', 'ec2_frame_sync')
+    modules = ('ec2_cpu_archive', 'ec2_ingest')
+    if role == 'compute':
+        return runtime, (*services, PUBLISHER), (*modules, 'ec2_frame_sync')
+    if role == 'combined':
+        if Path(f'/etc/systemd/system/{PUBLISHER}.service').is_file():
+            services = (*services, PUBLISHER)
+            modules = (*modules, 'ec2_frame_sync')
+        return runtime, (*services, API_SERVICE), (*modules, 'ec2_region_api')
+    raise ValueError(f'Invalid deployment host role {role}')
 
 
 def run(*args, **kwargs):
@@ -69,25 +89,27 @@ def select(release):
     temporary.replace(pointer)
 
 
-def restart_and_check():
-    run('systemctl', 'restart', *SERVICES)
+def restart_and_check(services):
+    run('systemctl', 'restart', *services)
     for _ in range(3):
         time.sleep(3)
-        for service in SERVICES:
+        for service in services:
             run('systemctl', 'is-active', '--quiet', service)
-        with urlopen('http://127.0.0.1:8765/health', timeout=4) as response:
-            if response.status != 200:
-                raise RuntimeError('Regional API health check failed')
+        if API_SERVICE in services:
+            with urlopen('http://127.0.0.1:8765/health', timeout=4) as response:
+                if response.status != 200:
+                    raise RuntimeError('Regional API health check failed')
 
 
 def activate(release, checksum):
+    runtime, services, modules = host_configuration()
     releases = BASE / 'releases'
     release_dir = releases / release
     archive = BASE / 'download.tar.gz'
     pending = BASE / 'pending.json'
     if pending.is_file():
         select(json.loads(pending.read_text())['previous'])
-        restart_and_check()
+        restart_and_check(services)
         pending.unlink()
     previous = current()
     if previous == release:
@@ -117,23 +139,23 @@ def activate(release, checksum):
         shutil.chown(venv, user='ec2-user', group='ec2-user')
         env = {**os.environ, 'UV_CACHE_DIR': '/tmp/tokyo-ec2-uv', 'PYTHONPATH': str(release_dir / 'scripts')}
         as_user = ('runuser', '-u', 'ec2-user', '--', '/usr/bin/setpriv', '--no-new-privs', '--')
-        run(*as_user, str(TOOLS / 'uv'), 'venv', '--offline', '--python', str(RUNTIME), str(venv),
+        run(*as_user, str(TOOLS / 'uv'), 'venv', '--offline', '--python', str(runtime), str(venv),
             cwd=release_dir, env=env)
         python = venv / 'bin/python'
         run(*as_user, str(TOOLS / 'uv'), 'pip', 'sync', '--offline', '--no-index', '--link-mode', 'copy',
             '--require-hashes', '--find-links', str(release_dir / 'wheels'), '--python', str(python),
             str(release_dir / 'requirements.lock'), cwd=release_dir, env=env)
         run(*as_user, str(python), '-m', 'unittest', 'discover', '-s', 'tests', cwd=release_dir, env=env)
-        run(*as_user, str(python), '-c', 'import ec2_cpu_archive, ec2_ingest', cwd=release_dir, env=env)
+        run(*as_user, str(python), '-c', 'import ' + ', '.join(modules), cwd=release_dir, env=env)
         temporary = pending.with_suffix('.part')
         temporary.write_text(json.dumps({'previous': previous}))
         temporary.replace(pending)
         try:
             select(release)
-            restart_and_check()
+            restart_and_check(services)
         except Exception:
             select(previous)
-            restart_and_check()
+            restart_and_check(services)
             pending.unlink()
             raise
         pending.unlink()

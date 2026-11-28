@@ -1,0 +1,86 @@
+# 計算・配信インスタンスの分離
+
+```mermaid
+flowchart LR
+    Compute["計算 EC2"]
+    Archive["非公開 S3"]
+    Serve["配信 EC2"]
+    Edge["ALB・mTLS・WAF"]
+    Client["iOS / CLI"]
+    Compute -->|VPC Endpoint 経由で公開| Archive
+    Archive -->|VPC Endpoint 経由で読み取り| Serve
+    Client -->|mTLS| Edge
+    Edge -->|VPC 内の TCP 8765| Serve
+```
+
+計算 EC2 の `tokyo-frame-publisher` が、完成済みの 1 m 格子をシャードごとの
+tar として非公開 S3 の `frames/<UTC スロット>/` に送る。各 tar は既存の
+256 × 256 Zstandard ブロックを内包する。36 シャードのアップロード後に
+サイズと SHA-256 を記載した `index.json` を発行する。
+
+配信 EC2 の `tokyo-frame-mirror` は read-only IAM ロールで完成済みスロットを
+取得し、サイズ、ハッシュ、ファイル名を検証する。作業ディレクトリの rename で
+一括公開するため、API に途中のスロットは見えない。配信 EC2 は直近 24 時間と
+更新・復旧のための短い余裕分を保持する。S3 は 3 日で現行オブジェクトを期限切れにし、
+非現行版と中断したマルチパートアップロードもライフサイクルで削除する。
+
+両 EC2 のデータ転送は VPC 内の S3 Gateway Endpoint 経由の HTTPS を使い、
+EC2 間の接続用ポートは開けない。S3 は TLS と指定 VPC Endpoint を必須にし、
+計算ロールだけに `frames/` への書き込みを許可する。配信 EC2 は公開 IP を持たず、
+インバウンド TCP 8765 は既存 ALB の Security Group に限定する。ALB の mTLS・
+WAF は既存の構成を使う。
+
+配信 EC2 の初回同期では、10 枠を保持した時点で 150 GiB の gp3 のうち
+約 8.2 GiB を使用した。計測値には OS と作業データを含む。スロットの
+圧縮率は時刻と気象条件で変わるため、運用時は `df -h /srv/tokyo-serve` と
+`journalctl -u tokyo-frame-mirror` で使用量と同期状況を確認する。
+
+## 初回のセットアップ
+
+1. `api-archive.yaml` を既存 VPC のプライベートサブネットにデプロイする。
+   パラメーターには既存 ALB、SSM エンドポイント、S3 Gateway Endpoint、
+   計算ロール、配布用 S3 バケットを指定する。
+2. `allow-shared-s3.sh` に S3 Gateway Endpoint ID、格子アーカイブのバケット名、
+   計算ロール ARN、配信ロール ARN、GitHub リリースのバケット名、
+   初回セットアップのバケット名をその順に渡す。既存ポリシーに必要な許可を追加する。
+3. `build-api-bootstrap.sh` に既存の CPython ランタイムの `.tar.zst` と出力先
+   `.tar.gz` を渡す。作成物を `incoming/bootstrap/serve/` にアップロードする。
+   AWS 管理者が SSM 経由で取得し、SHA-256 を照合して展開してから
+   `install-api-host.sh <格子アーカイブのバケット名> <GitHub リリースのバケット名>`
+   を実行する。配信機では uv をオフラインで使用する。
+4. 計算 EC2 に `tokyo-frame-publisher.service` をインストールし、
+   `/etc/tokyo-frame-archive` の `TOKYO_ARCHIVE_BUCKET` に格子アーカイブの
+   バケット名を設定してサービスを有効化する。実行中のリリースには
+   `ec2_frame_sync.py` が必要。
+5. `../deploy/aws.yaml` の `ServeInstanceId` と GitHub リポジトリ変数
+   `DEPLOY_SERVE_INSTANCE_ID` に配信 EC2 の ID を設定する。
+   両機に現行の `deploy.py` と `run-service.sh` をインストールする。
+   GitHub Actions は main へのマージ後、固定 SSM Document を通じて両機を更新し、
+   それぞれの実行結果を検証する。AWS での操作に GitHub Secrets は不要。
+
+## 地図・歩行者データの更新
+
+非公開の取り込みバケットの `incoming/static/<map|routing>/<manifest-sha256>/` に
+元ファイルを置く。UTF-8 の `manifest.json` にファイルごとの `path`、`bytes`、
+`sha256` を `files` 配列として記録し、マニフェストを最後に送る。
+配信 EC2 の SSM 管理コマンドから
+`/usr/local/libexec/tokyo-ec2-deploy/install-static-data.py <取り込み用バケット> <map|routing> <manifest-sha256>`
+を実行する。インストーラーは許可されたファイル名と全ハッシュを検証し、
+`/srv/tokyo-serve/map-data` または `/srv/tokyo-serve/pedestrian-data` を
+アトミックに切り替える。直前のデータ版を保持し、さらに古い版は削除する。
+
+## 切り替えと切り戻し
+
+1. 新ターゲットグループで EC2 が `healthy` になり、配信 EC2 上の API で
+   現在の 48 枠が揃い、最新枠と最古枠の領域取得に成功することを確認する。
+2. 既存 ALB の `../regional-api/alb.yaml` へ `DedicatedTargetGroupArn` を渡して
+   mTLS の配信先を新ターゲットグループに切り替え、mTLS クライアントから検証する。
+   同じリクエストがクライアント証明書なしでは TLS 接続時に拒否されることも確認する。
+3. 確認後に、計算 EC2 の `/etc/tokyo-ec2-deploy-role` を `compute` に設定し、
+   計算機の API を停止・無効化する。ALB の `AllowLegacyBackendIngress=false` で
+   計算機への API ポートを閉じ、分離スタックの `EnablePrewarmListenerRule=false` で
+   切り替え前のヘルスチェック用ルールを撤去する。
+4. 切り戻す場合は計算機の役割を `combined` にして API を起動する。既存 ALB の
+   `AllowLegacyBackendIngress=true` を適用する。計算 EC2 のローカルで
+   `/health` の HTTP 200 と 48 枠を確認してから `DedicatedTargetGroupArn` を
+   空に戻し、ALB のターゲットヘルスチェックと公開 mTLS API を確認する。
