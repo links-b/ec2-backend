@@ -3,7 +3,10 @@ set -euo pipefail
 script=$1
 shift
 base=/srv/tokyo-compute
-release=$base/deploy/current
+release=/opt/tokyo-ec2-backend/current
+if [[ ! -L "$release" ]]; then
+  release=$base/deploy/current
+fi
 if [[ -L "$release" ]]; then
   unset PYTHONPATH
   exec "$release/.venv/bin/python" -u "$release/scripts/$script" "$@"
