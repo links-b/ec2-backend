@@ -20,6 +20,11 @@ Parameters:
     Type: String
     Default: 'off'
     AllowedValues: ['off', pilot, live]
+  CatalogMemoryMiB:
+    Type: Number
+    Default: 768
+    MinValue: 128
+    MaxValue: 2048
   CatalogConcurrency:
     Type: Number
     Default: 5
@@ -150,7 +155,7 @@ Resources:
       Handler: ec2_catalog_lambda.handler
       Architectures: [arm64]
       Role: !GetAtt CatalogRole.Arn
-      MemorySize: 256
+      MemorySize: !Ref CatalogMemoryMiB
       Timeout: 5
       ReservedConcurrentExecutions: !Ref CatalogConcurrency
       Environment:
@@ -164,6 +169,20 @@ Resources:
         ZipFile: |
           def handler(event, context):
               return {"statusCode": 503, "body": "catalog is initializing", "multiValueHeaders": {}}
+  CatalogThrottles:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Regional catalog exhausted the dedicated Lambda concurrency
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Dimensions: [{Name: FunctionName, Value: !Ref CatalogFunction}]
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
   BootstrapVersion:
     Type: AWS::Lambda::Version
     Properties:
