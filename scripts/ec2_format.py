@@ -37,6 +37,12 @@ def oldest_slot(now):
     return now - (SLOT_COUNT - 1) * INTERVAL
 
 
+def latest_window(root, now=None):
+    """Use the preceding slot's window while the newest slot is still being published."""
+    now = current_slot() if now is None else now
+    return now if (root / name_at(now) / "index.json").is_file() else now - INTERVAL
+
+
 def utc(stamp):
     return datetime.fromtimestamp(stamp, timezone.utc)
 
@@ -70,11 +76,11 @@ def sync_directory(path):
 
 
 @contextmanager
-def slot_lock(stamp):
+def slot_lock(stamp, blocking=True):
     locks = FRAMES / ".locks"
     locks.mkdir(parents=True, exist_ok=True)
     with (locks / str(stamp // INTERVAL % SLOT_COUNT)).open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        fcntl.flock(lock, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
         yield
 
 
@@ -145,7 +151,10 @@ def retain(now):
         for path in root.iterdir():
             if path.is_dir() and SLOT_PATTERN.fullmatch(path.name):
                 stamp = time_of(path.name)
-                if stamp < oldest_slot(now):
-                    with slot_lock(stamp):
-                        if path.exists():
-                            shutil.rmtree(path)
+                if stamp < oldest_slot(now - INTERVAL):
+                    try:
+                        with slot_lock(stamp, blocking=False):
+                            if path.exists():
+                                shutil.rmtree(path)
+                    except BlockingIOError:
+                        continue

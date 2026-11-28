@@ -18,7 +18,7 @@ import zstandard as zstd
 
 from ec2_blocks import BLOCK, FORMAT, read_window
 from ec2_format import (FRAMES, INTERVAL, LAYERS, SLOT_PATTERN, TILE, WORLD,
-                        current_slot, name_at, oldest_slot, time_of)
+                        current_slot, latest_window, name_at, oldest_slot, time_of)
 from regional_store import NORTH, WEST
 
 LEAF_HEADER = 'X-Amzn-Mtls-Clientcert-Leaf'
@@ -36,8 +36,8 @@ class RequestError(Exception):
 
 
 def completed_slots(root):
-    now = current_slot()
-    return [name_at(stamp) for stamp in range(now, oldest_slot(now) - INTERVAL, -INTERVAL)
+    end = latest_window(root)
+    return [name_at(stamp) for stamp in range(end, oldest_slot(end) - INTERVAL, -INTERVAL)
             if (root / name_at(stamp) / 'index.json').is_file()]
 
 
@@ -60,7 +60,7 @@ class Region:
     blocks: int
 
     @classmethod
-    def parse(cls, query):
+    def parse(cls, query, window_end=None):
         names = ('slot', 'layer', 'row', 'col', 'height', 'width')
         try:
             pairs = parse_qsl(query, strict_parsing=True, keep_blank_values=True, max_num_fields=len(names))
@@ -79,8 +79,8 @@ class Region:
                 raise ValueError
         except ValueError as exc:
             raise RequestError(400, 'invalid_region') from exc
-        now = current_slot()
-        if not oldest_slot(now) <= stamp <= now:
+        end = current_slot() if window_end is None else window_end
+        if not oldest_slot(end) <= stamp <= end:
             raise RequestError(404, 'snapshot_unavailable')
         blocks = block_span(row, height) * block_span(col, width)
         if (max(height, width) > MAX_EDGE or blocks > MAX_BLOCKS
@@ -226,7 +226,7 @@ class Handler(BaseHTTPRequestHandler):
                     'raster_shape': [WORLD, WORLD], 'layers': LAYERS, 'slots_utc': completed_slots(self.server.root)}
             return 200, json.dumps(data).encode(), 'application/json', []
         try:
-            region = Region.parse(query)
+            region = Region.parse(query, latest_window(self.server.root))
         except RequestError:
             self.charge(identity, 1)
             raise

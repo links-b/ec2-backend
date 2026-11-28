@@ -52,7 +52,7 @@ def stage_weather(etags):
                 if not snapshot.exists():
                     snapshot.hardlink_to(INPUTS / name)
                 for path in archive.glob("*.bin"):
-                    if path.stem.isdecimal() and int(path.stem) < observed - 3 * 3600:
+                    if path.stem.isdecimal() and int(path.stem) < observed - 25 * 3600:
                         path.unlink(missing_ok=True)
             etags[name] = revision
             print(f"WEATHER {name} modified={meta['LastModified']}", flush=True)
