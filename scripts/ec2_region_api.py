@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
 import math
+import os
 from pathlib import Path
 import re
 from threading import BoundedSemaphore, Lock
@@ -131,9 +132,11 @@ def client_identity(headers):
 
 class Limits:
     """Charge real source blocks, with a global ceiling and bounded per-certificate state."""
-    def __init__(self):
+    def __init__(self, global_rate=20, global_burst=1200):
         self.clients = OrderedDict()
-        self.global_bucket = (1200, time.monotonic())
+        self.global_rate = global_rate
+        self.global_burst = global_burst
+        self.global_bucket = (global_burst, time.monotonic())
         self.lock = Lock()
 
     def take(self, identity, cost):
@@ -146,7 +149,7 @@ class Limits:
             credits, seen = self.clients.get(identity, (120, now))
             global_credits, global_seen = self.global_bucket
             credits = min(120, credits + (now - seen) * 2)
-            global_credits = min(1200, global_credits + (now - global_seen) * 20)
+            global_credits = min(self.global_burst, global_credits + (now - global_seen) * self.global_rate)
             if min(credits, global_credits) < cost:
                 return False
             self.clients[identity] = (credits - cost, now)
@@ -156,16 +159,17 @@ class Limits:
 
 
 class RegionalServer(ThreadingHTTPServer):
-    request_queue_size = 16
-
     def __init__(self, address, root, workers, map_root=Path('map-data'), pedestrian_root=Path('pedestrian-data'),
-                 lighting_root=Path('lighting-data')):
+                 lighting_root=Path('lighting-data'), *, admission_timeout=0.020, backlog=16,
+                 global_rate=20, global_burst=1200):
+        self.request_queue_size = backlog
+        self.admission_timeout = admission_timeout
         self.root = root
         self.map_data = MapData(map_root)
         self.pedestrian = PedestrianData(pedestrian_root)
         self.lightmaps = LightmapData(lighting_root)
         self.readiness = DataReadiness(root, map_root, pedestrian_root, lighting_root)
-        self.limits = Limits()
+        self.limits = Limits(global_rate, global_burst)
         self.worker_slots = BoundedSemaphore(workers)
         super().__init__(address, Handler)
 
@@ -175,7 +179,7 @@ class RegionalServer(ThreadingHTTPServer):
         return request, address
 
     def process_request(self, request, address):
-        if not self.worker_slots.acquire(timeout=.020):
+        if not self.worker_slots.acquire(timeout=self.admission_timeout):
             try:
                 request.settimeout(0.05)
                 request.sendall(b'HTTP/1.0 503 Service Unavailable\r\nRetry-After: 1\r\n'
@@ -372,9 +376,24 @@ def main():
     parser.add_argument('--lighting-root', type=Path, default=Path('lighting-data'))
     parser.add_argument('--workers', type=int, choices=range(1, 33), default=4)
     args = parser.parse_args()
+    try:
+        workers = int(os.environ.get('TOKYO_API_WORKERS', args.workers))
+        admission_ms = int(os.environ.get('TOKYO_API_ADMISSION_MS', '20'))
+        backlog = int(os.environ.get('TOKYO_API_ACCEPT_BACKLOG', '16'))
+        global_rate = int(os.environ.get('TOKYO_API_GLOBAL_CREDITS_PER_SECOND', '20'))
+        global_burst = int(os.environ.get('TOKYO_API_GLOBAL_BURST', '1200'))
+    except ValueError:
+        parser.error('API admission and work-budget settings require integers')
+    if not (1 <= workers <= 32 and 0 <= admission_ms <= 250 and 1 <= backlog <= 256):
+        parser.error('API admission settings are outside their supported range')
+    if global_rate <= 0 or global_burst <= 0:
+        parser.error('API global rate and burst must be positive')
     logging.basicConfig(level=logging.INFO)
-    with RegionalServer((args.bind, args.port), args.root, args.workers, args.map_root, args.pedestrian_root,
-                        args.lighting_root) as server:
+    LOG.info('admission workers=%s wait_ms=%s backlog=%s rate=%s burst=%s',
+             workers, admission_ms, backlog, global_rate, global_burst)
+    with RegionalServer((args.bind, args.port), args.root, workers, args.map_root, args.pedestrian_root,
+                        args.lighting_root, admission_timeout=admission_ms / 1000, backlog=backlog,
+                        global_rate=global_rate, global_burst=global_burst) as server:
         server.serve_forever()
 
 

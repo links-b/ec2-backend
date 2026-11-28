@@ -126,3 +126,11 @@ ALB・配信ターゲットそれぞれの HTTP 5xx を監視する。アラー�
 `remove-trust-store-revocations` で外す。CA 自体を移行する場合は、新旧 CA の信頼を
 重ねてから端末を切り替える。
 [ALB mTLS の失効管理](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/configuring-mtls-with-elb.html)
+
+専用配信 EC2 では、systemd の `TOKYO_API_WORKERS`、`TOKYO_API_ADMISSION_MS`、
+`TOKYO_API_ACCEPT_BACKLOG` で受け入れ枠を調整する。初期値は同時処理 8 件、
+空き待ちの上限 80 ms、TCP backlog 64 件。
+全体予算は `TOKYO_API_GLOBAL_CREDITS_PER_SECOND` を毎秒 90 クレジット、
+`TOKYO_API_GLOBAL_BURST` を 1,800 に設定する。証明書ごとの 120 クレジットの
+上限と毎分 120 クレジットの補充も併用する。未設定の単体実行には毎秒 20、
+バースト 1,200 の既定値を適用する。

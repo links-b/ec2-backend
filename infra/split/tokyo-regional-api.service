@@ -7,6 +7,11 @@ Type=simple
 DynamicUser=yes
 WorkingDirectory=/srv/tokyo-serve
 Environment=OPENBLAS_NUM_THREADS=1
+Environment=TOKYO_API_WORKERS=8
+Environment=TOKYO_API_ADMISSION_MS=80
+Environment=TOKYO_API_ACCEPT_BACKLOG=64
+Environment=TOKYO_API_GLOBAL_CREDITS_PER_SECOND=90
+Environment=TOKYO_API_GLOBAL_BURST=1800
 ExecStart=/srv/tokyo-serve/.venv/bin/python -u /srv/tokyo-serve/scripts/ec2_region_api.py --bind 0.0.0.0 --root /srv/tokyo-serve/frames --workers 4
 Restart=on-failure
 RestartSec=3
