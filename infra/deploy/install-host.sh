@@ -6,7 +6,7 @@ uv_binary=$2
 [[ "$bucket" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]
 here=$(cd "$(dirname "$0")" && pwd)
 tools=/usr/local/libexec/tokyo-ec2-deploy
-install -d -m 0755 "$tools" /srv/tokyo-compute/deploy
+install -d -m 0755 "$tools" /opt/tokyo-ec2-backend
 install -m 0755 "$here/deploy.py" "$here/run-service.sh" "$tools/"
 install -m 0755 "$uv_binary" "$tools/uv"
 "$tools/uv" --version

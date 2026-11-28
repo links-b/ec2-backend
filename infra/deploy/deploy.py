@@ -1,7 +1,7 @@
-#!/srv/tokyo-compute/runtime/bin/python3.11
+#!/usr/bin/python3
 """Activate one GitHub release requested by the fixed SSM Document."""
 import fcntl
-from hashlib import file_digest
+from hashlib import sha256
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -13,8 +13,8 @@ import tarfile
 import time
 from urllib.request import urlopen
 
-BASE = Path('/srv/tokyo-compute/deploy')
-RUNTIME = BASE.parent / 'runtime/bin/python3.11'
+BASE = Path('/opt/tokyo-ec2-backend')
+RUNTIME = Path('/srv/tokyo-compute/runtime/bin/python3.11')
 TOOLS = Path('/usr/local/libexec/tokyo-ec2-deploy')
 BUCKET_FILE = Path('/etc/tokyo-ec2-deploy-bucket')
 RELEASE = re.compile(r'[0-9a-f]{40}-[1-9][0-9]{0,9}-[1-9][0-9]{0,3}')
@@ -95,6 +95,8 @@ def activate(release, checksum):
         return
     if previous and tuple(map(int, release.split('-')[1:])) <= tuple(map(int, previous.split('-')[1:])):
         raise ValueError('Refusing to activate an older GitHub run')
+    if shutil.disk_usage(BASE).free < 2 * 1024**3:
+        raise OSError('Insufficient space for a new release and the rollback copy')
     archive.unlink(missing_ok=True)
     if release_dir.exists():
         shutil.rmtree(release_dir)
@@ -103,7 +105,10 @@ def activate(release, checksum):
         run('aws', 's3api', 'get-object', '--bucket', bucket, '--key',
             f'releases/{release}.tar.gz', str(archive), stdout=subprocess.DEVNULL)
         with archive.open('rb') as stream:
-            if file_digest(stream, 'sha256').hexdigest() != checksum:
+            digest = sha256()
+            for chunk in iter(lambda: stream.read(1024**2), b''):
+                digest.update(chunk)
+            if digest.hexdigest() != checksum:
                 raise ValueError('Artifact checksum mismatch')
         release_dir.mkdir(mode=0o755)
         unpack(archive, release_dir)
@@ -111,7 +116,7 @@ def activate(release, checksum):
         venv.mkdir()
         shutil.chown(venv, user='ec2-user', group='ec2-user')
         env = {**os.environ, 'UV_CACHE_DIR': '/tmp/tokyo-ec2-uv', 'PYTHONPATH': str(release_dir / 'scripts')}
-        as_user = ('runuser', '-u', 'ec2-user', '--')
+        as_user = ('runuser', '-u', 'ec2-user', '--', '/usr/bin/setpriv', '--no-new-privs', '--')
         run(*as_user, str(TOOLS / 'uv'), 'venv', '--offline', '--python', str(RUNTIME), str(venv),
             cwd=release_dir, env=env)
         python = venv / 'bin/python'

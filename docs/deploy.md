@@ -4,7 +4,7 @@ PRで `uv.lock` を使ってテストし、`main` 更新後にテスト済みの
 
 GitHubのロールはこのリポジトリの `main` の不変Subjectを信頼し、専用S3バケットへの配備物の書き込みと、指定EC2・専用SSM Documentへの `SendCommand` を許可します。結果ポーリングのため、東京リージョンの `ssm:GetCommandInvocation` も許可します。EC2はインスタンスロールでS3から配備物を読み、SHA-256を検証します。SSMへの接続にはVPC内の `ssm` と `ssmmessages` のInterface Endpoint、配備物の読み込みには既存のS3 Gateway Endpointを使います。
 
-依存パッケージはGitHub上でAL2023 x86_64・CPython 3.11互換のwheelにして渡します。EC2では `uv` がハッシュで検証し、オフラインの仮想環境にインストールします。新しい版でテストを通してからsystemdを切り替え、サービスまたはAPIのヘルスチェックが失敗すると直前の版に戻します。過去の格子データ、観測入力、PLATEAU、ALB設定は配備物の外にあります。
+依存パッケージはGitHub上でAL2023 x86_64・CPython 3.11互換のwheelにして渡します。EC2では `uv` がハッシュで検証し、オフラインの仮想環境にインストールします。配備管理コードはOSのPythonで実行し、リリースはroot管理の `/opt/tokyo-ec2-backend` に置きます。新しい版のテストは非特権ユーザーと `no-new-privs` で実行してからsystemdを切り替え、サービスまたはAPIのヘルスチェックが失敗すると直前の版に戻します。過去の格子データ、観測入力、PLATEAU、ALB設定は配備物の外にあります。
 
 ## 初回だけ必要な設定
 
