@@ -20,12 +20,6 @@ CHECK_INTERVAL = 30
 KTX2_MAGIC = b'\xabKTX 20\xbb\r\n\x1a\n'
 
 
-def completed_slots(root):
-    end = latest_window(root)
-    return [name_at(stamp) for stamp in range(end, oldest_slot(end) - INTERVAL, -INTERVAL)
-            if (root / name_at(stamp) / 'index.json').is_file()]
-
-
 def check_raster(root):
     now = current_slot()
     end = latest_window(root, now)

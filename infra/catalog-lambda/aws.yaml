@@ -16,13 +16,29 @@ Parameters:
     Type: String
     Default: 'off'
     AllowedValues: ['off', pilot, live]
+  SnapshotRouteStage:
+    Type: String
+    Default: 'off'
+    AllowedValues: ['off', pilot, live]
+  CatalogConcurrency:
+    Type: Number
+    Default: 5
+    MinValue: 1
+    MaxValue: 100
 Rules:
   RouteNeedsRegisteredTarget:
     RuleCondition: !Not [!Equals [!Ref RouteStage, 'off']]
     Assertions:
       - Assert: !Equals [!Ref RegisterLambdaTarget, 'true']
         AssertDescription: Register the Lambda target before adding a listener rule.
+  SnapshotsNeedRegisteredTarget:
+    RuleCondition: !Not [!Equals [!Ref SnapshotRouteStage, 'off']]
+    Assertions:
+      - Assert: !Equals [!Ref RegisterLambdaTarget, 'true']
+        AssertDescription: Register the Lambda target before adding a listener rule.
 Conditions:
+  AddSnapshotRoute: !Not [!Equals [!Ref SnapshotRouteStage, 'off']]
+  SnapshotPilot: !Equals [!Ref SnapshotRouteStage, pilot]
   RegisterTarget: !Equals [!Ref RegisterLambdaTarget, 'true']
   AddRoute: !Not [!Equals [!Ref RouteStage, 'off']]
   Pilot: !Equals [!Ref RouteStage, pilot]
@@ -45,6 +61,10 @@ Resources:
         Rules:
           - Id: RetainRecentCatalogVersions
             Prefix: catalogs/v1/current.json
+            Status: Enabled
+            NoncurrentVersionExpiration: {NoncurrentDays: 7}
+          - Id: RetainRecentSnapshotCatalogVersions
+            Prefix: snapshots/v1/current.json
             Status: Enabled
             NoncurrentVersionExpiration: {NoncurrentDays: 7}
   CatalogBucketPolicy:
@@ -79,7 +99,9 @@ Resources:
             Effect: Deny
             Principal: '*'
             Action: [s3:DeleteObject, s3:DeleteObjectVersion]
-            Resource: !Sub '${CatalogBucket.Arn}/catalogs/v1/current.json'
+            Resource:
+              - !Sub '${CatalogBucket.Arn}/catalogs/v1/current.json'
+              - !Sub '${CatalogBucket.Arn}/snapshots/v1/current.json'
   ServingCatalogPublisher:
     Type: AWS::IAM::Policy
     Properties:
@@ -90,7 +112,9 @@ Resources:
         Statement:
           - Effect: Allow
             Action: s3:PutObject
-            Resource: !Sub '${CatalogBucket.Arn}/catalogs/v1/current.json'
+            Resource:
+              - !Sub '${CatalogBucket.Arn}/catalogs/v1/current.json'
+              - !Sub '${CatalogBucket.Arn}/snapshots/v1/current.json'
   CatalogLogs:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -112,7 +136,9 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: s3:GetObject
-                Resource: !Sub '${CatalogBucket.Arn}/catalogs/v1/current.json'
+                Resource:
+                  - !Sub '${CatalogBucket.Arn}/catalogs/v1/current.json'
+                  - !Sub '${CatalogBucket.Arn}/snapshots/v1/current.json'
               - Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
                 Resource: !GetAtt CatalogLogs.Arn
@@ -126,7 +152,7 @@ Resources:
       Role: !GetAtt CatalogRole.Arn
       MemorySize: 256
       Timeout: 5
-      ReservedConcurrentExecutions: 5
+      ReservedConcurrentExecutions: !Ref CatalogConcurrency
       Environment:
         Variables:
           CATALOG_BUCKET: !Ref CatalogBucket
@@ -183,6 +209,28 @@ Resources:
           - Field: http-header
             HttpHeaderConfig:
               HttpHeaderName: X-Regional-Catalog-Pilot
+              Values: ['lambda-v1']
+          - !Ref AWS::NoValue
+      Actions:
+        - Type: forward
+          TargetGroupArn: !Ref CatalogTarget
+  SnapshotRoute:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Condition: AddSnapshotRoute
+    DependsOn: CatalogInvocation
+    Properties:
+      ListenerArn: !Ref ListenerArn
+      Priority: 11
+      Conditions:
+        - Field: http-request-method
+          HttpRequestMethodConfig: {Values: [GET]}
+        - Field: path-pattern
+          PathPatternConfig: {Values: [/v1/snapshots, /v1/snapshot]}
+        - !If
+          - SnapshotPilot
+          - Field: http-header
+            HttpHeaderConfig:
+              HttpHeaderName: X-Regional-Snapshot-Pilot
               Values: ['lambda-v1']
           - !Ref AWS::NoValue
       Actions:

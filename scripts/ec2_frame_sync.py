@@ -17,6 +17,7 @@ from ec2_blocks import FORMAT, pack_name
 from ec2_format import (FRAMES, INTERVAL, LAYERS, MAX_INDEX_BYTES, MAX_SHARD_BYTES, SLOT_PATTERN, current_slot,
                         keep_slot, latest_window, name_at, oldest_slot, shard_tiles, shards, slot_lock)
 from ec2_format import sync_directory, time_of, utc
+from ec2_publish_snapshot_catalog import publish as publish_snapshot_catalog
 
 PREFIX = "frames/"
 CHUNK = 1024 ** 2
@@ -230,12 +231,20 @@ def main():
             if work.is_dir() and not work.is_symlink():
                 shutil.rmtree(work)
     retry_after = {}
+    catalog_config = Path("/etc/tokyo-map-catalog-bucket")
+    previous_catalog = None
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         while True:
             try:
                 worked = cycle(bucket, args.root, args.mode, pool, args.once, retry_after)
                 if args.once:
                     return
+                if args.mode == "mirror" and catalog_config.is_file():
+                    try:
+                        previous_catalog = publish_snapshot_catalog(catalog_config.read_text().strip(), args.root,
+                                                                    previous_catalog)
+                    except SYNC_ERRORS:
+                        print("SNAPSHOT CATALOG RETRY: publication unavailable", flush=True)
                 if worked:
                     continue
             except SYNC_ERRORS as error:

@@ -11,11 +11,15 @@ import re
 import time
 from urllib.parse import unquote_plus
 
+from ec2_format import INTERVAL, SLOT_COUNT, SLOT_PATTERN, current_slot, time_of
 from ec2_grid import grid_metadata
 from ec2_map_data import SHA256, MapDataError, encode_json, overlaps, parse_bbox, response
 from ec2_request_identity import LEAF_HEADER, leaf_fingerprint
+from ec2_snapshot_catalog import KEY as SNAPSHOT_KEY, listing
 
-ROUTES = frozenset(("/v1/grid", "/v1/osm/tiles", "/v1/plateau/tiles"))
+MAP_ROUTES = frozenset(("/v1/grid", "/v1/osm/tiles", "/v1/plateau/tiles"))
+SNAPSHOT_ROUTES = frozenset(("/v1/snapshots", "/v1/snapshot"))
+ROUTES = MAP_ROUTES | SNAPSHOT_ROUTES
 DEFAULT_KEY = "catalogs/v1/current.json"
 MAX_CATALOG_BYTES = 2 * 1024**2
 MAX_RESPONSE_BYTES = 950_000
@@ -26,17 +30,15 @@ _catalog = None
 _client = None
 
 
-def read_catalog():
-    global _client, _catalog
-    key = os.environ.get("CATALOG_KEY", DEFAULT_KEY)
+def read_object(key):
+    global _client
     bucket = os.environ["CATALOG_BUCKET"]
-    now = time.monotonic()
-    if _catalog is not None and _catalog[:2] == (bucket, key) and now < _catalog[2]:
-        return _catalog[3]
     try:
         if _client is None:
             import boto3
-            _client = boto3.client("s3")
+            from botocore.config import Config
+            _client = boto3.client("s3", config=Config(connect_timeout=1, read_timeout=2,
+                                                      retries={"total_max_attempts": 1}))
         source = _client.get_object(Bucket=bucket, Key=key, ChecksumMode="ENABLED")
         with closing(source["Body"]) as body:
             size = source["ContentLength"]
@@ -46,16 +48,71 @@ def read_catalog():
             if len(payload) != size or b64encode(sha256(payload).digest()).decode() != source.get("ChecksumSHA256"):
                 raise ValueError("Incomplete catalog")
     except Exception as exc:
-        # Only the managed SDK and the bounded S3 read are in this failure boundary.
         LOG.warning("catalog S3 read failed")
+        raise MapDataError(503, "catalog_unavailable") from exc
+    return json.loads(payload)
+
+
+def read_catalog():
+    global _catalog
+    key = os.environ.get("CATALOG_KEY", DEFAULT_KEY)
+    bucket = os.environ["CATALOG_BUCKET"]
+    now = time.monotonic()
+    if _catalog is not None and _catalog[:2] == (bucket, key) and now < _catalog[2]:
+        return _catalog[3]
+    try:
+        data = read_object(key)
+    except MapDataError as exc:
         raise MapDataError(503, "map_data_unavailable") from exc
-    data = json.loads(payload)
     if (data["schema"] != 1 or not SHA256.fullmatch(data["map_manifest_sha256"])
             or not isinstance(data["plateau"]["tiles"], list) or len(data["plateau"]["tiles"]) > 4096
             or not isinstance(data["osm"], dict)):
         raise ValueError("Invalid catalog envelope")
     _catalog = (bucket, key, now + CATALOG_CACHE_S, data)
     return data
+
+
+_snapshot = None
+
+
+def read_snapshots():
+    global _snapshot
+    bucket = os.environ["CATALOG_BUCKET"]
+    now = time.monotonic()
+    if _snapshot is not None and _snapshot[0] == bucket and now < _snapshot[1]:
+        return _snapshot[2]
+    try:
+        data = read_object(SNAPSHOT_KEY)
+        slots = data["slots"]
+        times = [time_of(slot) for slot in slots]
+        if (data["schema"] != 1 or len(times) != SLOT_COUNT
+                or times[0] > current_slot() or times[0] < current_slot() - 2 * INTERVAL
+                or times[0] % INTERVAL or any(new - old != INTERVAL for new, old in zip(times, times[1:]))
+                or any(not isinstance(item, dict) or item.get("slot_utc") != slot for slot, item in slots.items())):
+            raise ValueError("Invalid snapshot catalog")
+    except (KeyError, TypeError, ValueError, MapDataError) as exc:
+        raise MapDataError(503, "snapshot_catalog_unavailable") from exc
+    _snapshot = (bucket, now + 3, slots)
+    return slots
+
+
+def snapshot_result(event, path):
+    if path == "/v1/snapshots":
+        if event.get("queryStringParameters") or event.get("multiValueQueryStringParameters"):
+            raise MapDataError(400, "unexpected_query")
+        return result(200, json.dumps(listing(list(read_snapshots()))).encode())
+    try:
+        slot = query_fields(event, path, {"slot"})["slot"]
+        if not SLOT_PATTERN.fullmatch(slot) or time_of(slot) % INTERVAL:
+            raise ValueError("Invalid slot")
+    except (KeyError, ValueError, MapDataError) as exc:
+        if isinstance(exc, MapDataError) and exc.status == 414:
+            raise
+        raise MapDataError(400, "invalid_snapshot") from exc
+    try:
+        return result(200, json.dumps(read_snapshots()[slot]).encode())
+    except KeyError as exc:
+        raise MapDataError(404, "snapshot_unavailable") from exc
 
 
 def trusted_target(event):
@@ -126,6 +183,8 @@ def process(event):
         leaf_fingerprint(headers.get(LEAF_HEADER.lower(), []))
     except ValueError as exc:
         raise MapDataError(403, str(exc)) from exc
+    if path in SNAPSHOT_ROUTES:
+        return snapshot_result(event, path)
     if path == "/v1/grid":
         if event.get("queryStringParameters") or event.get("multiValueQueryStringParameters"):
             raise MapDataError(400, "unexpected_query")
