@@ -6,7 +6,7 @@ from ec2_blocks import point_blocks, read_points
 from ec2_format import INTERVAL, LAYERS, SLOT_PATTERN, WORLD, time_of, utc
 from ec2_geo import raster_cell
 from ec2_pedestrian import PedestrianError, distance
-from ec2_snapshot_catalog import completed_slots
+from ec2_snapshot_catalog import completed_slots, in_rollover_grace
 from solar import solar_position
 
 
@@ -90,17 +90,23 @@ class RouteEnvironment:
         self.charge = charge
 
     def slot(self, requested):
+        stamp = None
         if requested is not None:
             try:
-                if not SLOT_PATTERN.fullmatch(requested) or time_of(requested) % INTERVAL:
+                if not SLOT_PATTERN.fullmatch(requested):
+                    raise ValueError
+                stamp = time_of(requested)
+                if stamp % INTERVAL:
                     raise ValueError
             except ValueError as exc:
                 raise PedestrianError(400, "invalid_snapshot") from exc
         visible = completed_slots(self.root)
-        selected = (visible[0] if visible else None) if requested is None else requested
-        if selected not in visible:
-            raise PedestrianError(404, "snapshot_unavailable")
-        return selected
+        if visible:
+            if requested is None:
+                return visible[0]
+            if requested in visible or in_rollover_grace(self.root, stamp, time_of(visible[0])):
+                return requested
+        raise PedestrianError(404, "snapshot_unavailable")
 
     def select(self, graph, start, end, baseline, profile, slot):
         x = (start[0] + end[0]) / 2

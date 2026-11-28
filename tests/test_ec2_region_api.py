@@ -1,5 +1,6 @@
 from http.client import HTTPConnection
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -12,6 +13,7 @@ import zstandard as zstd
 
 import ec2_region_api as api
 from ec2_format import INTERVAL, current_slot, name_at, oldest_slot
+from ec2_snapshot_catalog import SLOT_ROLLOVER_GRACE_S
 
 
 class RegionApiTests(unittest.TestCase):
@@ -93,18 +95,46 @@ class RegionApiTests(unittest.TestCase):
             slot = root / name_at(stamp)
             slot.mkdir(exist_ok=True)
             (slot / "index.json").write_text("{}")
-        with patch("ec2_format.current_slot", return_value=now):
-            slots = json.loads(self.get("/v1/snapshots", self.header)[2])["slots_utc"]
-            self.assertEqual(len(slots), 48)
-            self.assertEqual(slots[0], name_at(now - INTERVAL))
-            with patch.object(api, "read_window", return_value=np.ones((1, 1), dtype="<i2")):
-                query = f"/v1/region?slot={slots[-1]}&layer=wind&row=0&col=0&height=1&width=1"
-                self.assertEqual(self.get(query, self.header)[0], 200)
-                (root / self.slot / "index.json").write_text("{}")
-                self.assertEqual(self.get(query, self.header)[0], 404)
-            slots = json.loads(self.get("/v1/snapshots", self.header)[2])["slots_utc"]
-            self.assertEqual(len(slots), 48)
-            self.assertEqual(slots[0], self.slot)
+        earlier = root / name_at(oldest_slot(now - INTERVAL) - INTERVAL)
+        earlier.mkdir()
+        (earlier / "index.json").write_text("{}")
+        activated = now + 10
+        with patch("ec2_format.current_slot", return_value=now), patch.object(api.time, "time") as clock:
+            clock.return_value = activated
+            old = json.loads(self.get("/v1/snapshots", self.header)[2])["slots_utc"]
+            self.assertEqual(len(old), 48)
+            self.assertEqual(old[0], name_at(now - INTERVAL))
+            region = f"/v1/region?slot={old[-1]}&layer=wind&row=0&col=0&height=1&width=1"
+            samples = f"/v1/samples?slot={old[-1]}&points=139.767130,35.681240"
+            newest = root / self.slot / "index.json"
+            with patch.object(api, "read_window", return_value=np.ones((1, 1), dtype="<i2")), patch.object(
+                api, "read_points", return_value=[{"uv": 1, "solar": 2, "wind": 3}]
+            ):
+                self.assertEqual(self.get(region, self.header)[0], 200)
+                newest.write_text("{}")
+                os.utime(newest, (activated, activated))
+
+                listed = json.loads(self.get("/v1/snapshots", self.header)[2])["slots_utc"]
+                self.assertEqual(len(listed), 48)
+                self.assertEqual(listed[0], self.slot)
+                self.assertNotIn(old[-1], listed)
+                self.assertEqual(self.get(f"/v1/snapshot?slot={old[-1]}", self.header)[0], 404)
+
+                clock.return_value = activated + SLOT_ROLLOVER_GRACE_S - 1
+                self.assertEqual(self.get(region, self.header)[0], 200)
+                self.assertEqual(self.get(samples, self.header)[0], 200)
+                self.assertEqual(self.get(region.replace(old[-1], earlier.name), self.header)[0], 404)
+
+                clock.return_value = activated + SLOT_ROLLOVER_GRACE_S
+                self.assertEqual(self.get(region, self.header)[0], 404)
+                self.assertEqual(self.get(samples, self.header)[0], 404)
+
+                clock.return_value = activated - 1
+                self.assertEqual(self.get(region, self.header)[0], 404)
+                clock.return_value = activated + 1
+                (root / old[-1] / "index.json").unlink()
+                self.assertEqual(self.get(region, self.header)[0], 404)
+                self.assertEqual(self.get(samples, self.header)[0], 404)
 
     def test_previous_complete_window_survives_two_missing_intervals_and_an_internal_gap(self):
         now = current_slot()

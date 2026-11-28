@@ -25,7 +25,7 @@ from ec2_lightmap_api import ROUTES as LIGHTMAP_ROUTES, LightmapData
 from ec2_map_data import ROUTES as MAP_ROUTES, MapData, MapDataError
 from ec2_pedestrian import ROUTE_PATH, SEARCH_PATH, PedestrianData, PedestrianError
 from ec2_readiness import DataReadiness
-from ec2_snapshot_catalog import completed_slots, listing, provenance
+from ec2_snapshot_catalog import completed_slots, in_rollover_grace, listing, provenance
 from ec2_request_identity import LEAF_HEADER, leaf_fingerprint
 from ec2_route_environment import RouteEnvironment
 from solar import solar_position
@@ -62,13 +62,13 @@ def parameters(query, accepted):
     return args
 
 
-def parse_slot(value, end):
+def parse_slot(value, end, *, rollover_root=None):
     if not SLOT_PATTERN.fullmatch(value):
         raise ValueError('Invalid slot syntax')
     stamp = time_of(value)
     if stamp % INTERVAL:
         raise ValueError('Invalid slot alignment')
-    if not oldest_slot(end) <= stamp <= end:
+    if not oldest_slot(end) <= stamp <= end and not in_rollover_grace(rollover_root, stamp, end):
         raise RequestError(404, 'snapshot_unavailable')
     return stamp
 
@@ -93,7 +93,7 @@ class Region:
     blocks: int
 
     @classmethod
-    def parse(cls, query, window_end=None):
+    def parse(cls, query, window_end=None, *, rollover_root=None):
         basic = {'slot', 'layer', 'height', 'width'}
         try:
             args = parameters(query, basic | {'row', 'col', 'lat', 'lon'})
@@ -112,7 +112,8 @@ class Region:
                 row, col = row - height // 2, col - width // 2
             if min(row, col) < 0 or min(height, width) < 1 or max(row + height, col + width) > WORLD:
                 raise ValueError
-            stamp = parse_slot(args['slot'], current_slot() if window_end is None else window_end)
+            end = current_slot() if window_end is None else window_end
+            stamp = parse_slot(args['slot'], end, rollover_root=rollover_root)
         except RequestError:
             raise
         except ValueError as exc:
@@ -287,7 +288,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/v1/samples':
             return self.samples(query, identity)
         try:
-            region = Region.parse(query, latest_window(self.server.root))
+            root = self.server.root
+            region = Region.parse(query, latest_window(root), rollover_root=root)
         except RequestError:
             self.charge(identity, 1)
             raise
@@ -340,7 +342,8 @@ class Handler(BaseHTTPRequestHandler):
             if any(min(row, col) < 0 or max(row, col) >= WORLD for row, col in cells):
                 raise ValueError
             if 'slot' in args:
-                slot = name_at(parse_slot(args['slot'], latest_window(self.server.root)))
+                root = self.server.root
+                slot = name_at(parse_slot(args['slot'], latest_window(root), rollover_root=root))
             else:
                 slots = completed_slots(self.server.root)
                 if not slots:
