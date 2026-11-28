@@ -1,0 +1,33 @@
+name: Source collector
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy the AWS source collector
+    if: vars.DEPLOY_COLLECTOR_ROLE_ARN != '' && vars.DEPLOY_COLLECTOR_INSTANCE_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    concurrency:
+      group: tokyo-aws-source-collector
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DEPLOY_BUCKET: ${{ vars.DEPLOY_BUCKET }}
+      DEPLOY_COLLECTOR_ROLE_ARN: ${{ vars.DEPLOY_COLLECTOR_ROLE_ARN }}
+      DEPLOY_COLLECTOR_INSTANCE_ID: ${{ vars.DEPLOY_COLLECTOR_INSTANCE_ID }}
+      AWS_DEFAULT_REGION: ap-northeast-1
+      AWS_PAGER: ''
+    steps:
+      - name: Check out release commit
+        run: |
+          git init .
+          git fetch --no-tags --depth=1 "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
+          git checkout --detach "$GITHUB_SHA"
+      - name: Package and deploy reviewed source
+        run: bash infra/collector/publish.sh
