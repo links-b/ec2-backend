@@ -10,7 +10,7 @@ from unittest.mock import patch
 import numpy as np
 
 from ec2_encode_lightmap import KTX_MAGIC, PNG_MAGIC, dilated_lighting, encode_surface, png, resized_appearance
-from ec2_lightmap_api import LightmapData, LightmapDataError
+from ec2_lightmap_api import LightmapData, LightmapDataError, tile_metadata
 from ec2_prepare_lightmap import glb, ground_cell
 
 
@@ -22,6 +22,14 @@ SLOT = "20261128T040000Z"
 
 
 class LightmapTest(unittest.TestCase):
+    def test_legacy_texture_dimensions_from_its_surface(self):
+        tile = {"surfaces": {"ground": {"width": 256, "height": 256, "textures": {
+            "ktx2": {"bytes": 30_000}, "png": {"width": 128, "height": 100}
+        }}}}
+        textures = tile_metadata(json.dumps(tile))["surfaces"]["ground"]["textures"]
+        self.assertEqual((textures["ktx2"]["width"], textures["ktx2"]["height"]), (256, 256))
+        self.assertEqual((textures["png"]["width"], textures["png"]["height"]), (128, 100))
+
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
