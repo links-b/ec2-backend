@@ -82,8 +82,9 @@ UTC 名は 30 分単位を使う。地物だけの世代もインストールで
 
 ## 切り替えと切り戻し
 
-1. 新ターゲットグループで EC2 が `healthy` になり、配信 EC2 上の API で
-   現在の 48 枠が揃い、最新枠と最古枠の領域取得に成功することを確認する。
+1. 配信 EC2 上で `/health` と `/ready` が HTTP 200 を返すことと、
+   ターゲットが `healthy` であることを確認する。データ準備中の新規環境では
+   `ServeHealthCheckPath=/health` で起動し、データを検証してから `/ready` に切り替える。
 2. 既存 ALB の `../regional-api/alb.yaml` へ `DedicatedTargetGroupArn` を渡して
    mTLS の配信先を新ターゲットグループに切り替え、mTLS クライアントから検証する。
    同じリクエストがクライアント証明書なしでは TLS 接続時に拒否されることも確認する。
@@ -91,16 +92,24 @@ UTC 名は 30 分単位を使う。地物だけの世代もインストールで
    計算機の API を停止・無効化する。ALB の `AllowLegacyBackendIngress=false` で
    計算機への API ポートを閉じ、分離スタックの `EnablePrewarmListenerRule=false` で
    切り替え前のヘルスチェック用ルールを撤去する。
-4. 切り戻す場合は計算機の役割を `combined` にして API を起動する。既存 ALB の
-   `AllowLegacyBackendIngress=true` を適用する。計算 EC2 のローカルで
-   `/health` の HTTP 200 と 48 枠を確認してから `DedicatedTargetGroupArn` を
-   空に戻し、ALB のターゲットヘルスチェックと公開 mTLS API を確認する。
+4. 計算機への切り戻しは、災害時にラスターだけを配信する縮退運転。地図、徒歩経路、
+   GI テクスチャは配信 EC2 に置かれている。縮退運転に移る場合は計算機の役割を
+   `combined` にして API を起動し、既存 ALB の `AllowLegacyBackendIngress=true`
+   を適用する。計算 EC2 のローカルで `/health` の HTTP 200 と 48 枠を確認し、
+   `DedicatedTargetGroupArn` を空に戻す。公開 mTLS API でラスターの取得も確認する。
 
 ## 監視と端末証明書の運用
 
 CloudWatch の `AWS/ApplicationELB` で、配信ターゲットの `UnHealthyHostCount` と、
 ALB・配信ターゲットそれぞれの HTTP 5xx を監視する。アラームは CloudWatch 上で確認できる。
-配信の実データについては、認証済みの API 検証と配備時のローカルデータ検証を併用する。
+配信ターゲットグループは内部の `/ready` を 10 秒間隔で確認する。
+`/ready` は、最新の正常枠が現在より 2 枠以内にある連続 48 枠、PLATEAU・OSM、
+徒歩経路インデックス、最新公開 GI 枠のテクスチャと形状を小さく読み取り、
+結果を 30 秒間再利用する。`/health` はプロセスとラスター保存先の稼働確認に使う。
+公開リスナーは両パスを転送しない。ターゲットが 1 台の場合、ALB は全ターゲットが
+異常でも転送を継続する。CloudWatch と認証済み API で障害を検知し、必要に応じて
+ラスター限定の縮退運転に切り替える。
+[ALB のヘルスチェックとフェイルオープン](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html)
 [ALB のメトリクス](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html)
 
 端末ごとに独立したクライアント証明書を発行し、シリアル番号を記録する。失効が必要な場合は、

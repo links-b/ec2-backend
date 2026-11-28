@@ -6,6 +6,10 @@ Parameters:
   ApiImageId: {Type: 'AWS::EC2::Image::Id'}
   ApiInstanceType: {Type: String, Default: c7i.large}
   ApiVolumeGiB: {Type: Number, Default: 150}
+  ServeHealthCheckPath:
+    Type: String
+    Default: /ready
+    AllowedValues: [/ready, /health]
   AlbListenerArn: {Type: String}
   EnablePrewarmListenerRule:
     Type: String
@@ -206,7 +210,7 @@ Resources:
       TargetType: instance
       Targets:
         - Id: !Ref ServeInstance
-      HealthCheckPath: /health
+      HealthCheckPath: !Ref ServeHealthCheckPath
       HealthCheckIntervalSeconds: 10
       HealthyThresholdCount: 2
       UnhealthyThresholdCount: 3

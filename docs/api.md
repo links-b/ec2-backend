@@ -74,7 +74,7 @@ The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An 
 | `429` | Pause request generation and retry with backoff. |
 | `503` | Treat the service or product as temporarily unavailable. A busy response can have an empty body. |
 
-TLS failures such as an untrusted server certificate or missing client identity may have no HTTP response. Keep `/health` outside the client workflow. It serves the internal target-group health check.
+TLS failures such as an untrusted server certificate or missing client identity may have no HTTP response. The ALB listener exposes the documented `/v1/` routes. The private target uses `/health` for liveness and `/ready` for data readiness.
 
 ## Coordinate systems
 

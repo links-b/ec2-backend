@@ -15,7 +15,7 @@ Shield StandardはAWS側で自動適用されます。ALBはサーバー証明�
 - `row` と `col` は左上から南・東に数えた0始まりの整数です。配信APIは既存格子の行列座標を使います。緯度経度から格子への変換については [データセットの座標仕様](regional-dataset-1m.md) を参照してください。
 - 応答の `Content-Type` は `application/zstd` です。展開後はヘッダーのない行優先配列です。`X-Raster-Height`、`X-Raster-Width`、`X-Raster-Dtype`、`X-Raster-Nodata` が配列を記述します。風と日射はリトルエンディアンの符号付き16ビット、紫外線は符号なし8ビットです。
 - 1回の読み出しは最大24ソースブロック、軸ごとに1,024セル、展開後2 MiBです。ALBから受け取ったクライアント証明書の識別子ごとに毎分120ブロック、全体で毎分1,200ブロックを定常上限とします。最大同時処理は4件、OSのlisten backlog設定値は8です。制限を超えた場合は413、429または503を返します。
-- `/health` はターゲットグループの内部ヘルスチェックです。ALBの公開リスナーでは `GET /v1/snapshots` と `GET /v1/region` を転送します。
+- `/health` は内部の稼働確認、`/ready` は配信ターゲットグループのデータ準備確認です。ALB の公開リスナーは `/v1/*` を転送します。
 
 ## AWSで用意するもの
 
@@ -31,6 +31,7 @@ Shield StandardはAWS側で自動適用されます。ALBはサーバー証明�
 ```sh
 systemctl is-active tokyo-frame-mirror tokyo-regional-api
 curl --fail http://127.0.0.1:8765/health
+curl --fail http://127.0.0.1:8765/ready
 ```
 
 EC2の既存SGは8765/TCPの広い許可がないものを指定します。CloudFormationはALBのSGからの8765/TCPだけを追加します。以下の変数には実環境の値を指定します。スタック名はTrust Store名に使うため32文字以内です。
