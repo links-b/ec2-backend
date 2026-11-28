@@ -12,8 +12,11 @@ class PublicWalkingAccessTests(unittest.TestCase):
         self.assertEqual(allows_walking({"highway": "trunk", "access": "yes"}), 0)
 
     def test_directional_tags_and_fixed_conveyor_direction(self):
+        self.assertEqual(allows_walking({"highway": "residential", "oneway": "yes"}), 3)
         cases = (
-            ({"oneway": "yes"}, 3),
+            ({"oneway": "yes"}, 1),
+            ({"oneway": "yes", "oneway:foot": "no"}, 3),
+            ({"oneway:foot": "reversible"}, 0),
             ({"access:forward": "no"}, 2),
             ({"foot": "no", "foot:forward": "yes"}, 1),
             ({"access:backward": "no", "foot": "designated"}, 3),

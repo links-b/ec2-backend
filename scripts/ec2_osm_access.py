@@ -16,6 +16,7 @@ BLOCKED = {
 INDOOR = {"yes", "room", "area", "corridor"}
 INACCESSIBLE_BARRIER = {"wall", "fence", "hedge", "retaining_wall"}
 FORWARD_VALUES = {"yes", "1", "true"}
+FIXED_DIRECTIONS = FORWARD_VALUES | {"-1"}
 CONDITION_VALUES = re.compile(r"(?:^|;)\s*([a-z0-9_-]+)\s*@")
 
 
@@ -28,7 +29,7 @@ def direction_mask(value):
         return 1
     if value == "-1":
         return 2
-    return 3
+    return 0 if value in {"alternating", "reversible"} else 3
 
 
 def carriageway_access(tags, road):
@@ -59,15 +60,17 @@ def allows_walking(tags):
             or tags.get("footway") == "crossing" and tags.get("crossing") == "no"):
         return 0
     default = road not in NONPUBLIC_BY_DEFAULT and carriageway_access(tags, road)
-    mask = direction_mask(tags.get("oneway:foot"))
-    for restriction in condition_values(tags, "oneway:foot"):
+    key = "oneway" if road == "steps" and tags.get("oneway:foot") is None else "oneway:foot"
+    direction = tags.get(key)
+    mask = direction_mask(direction)
+    for restriction in condition_values(tags, key) | condition_values(tags, "oneway:foot"):
         mask &= direction_mask(restriction)
     conveying = tags.get("conveying")
     if conveying == "forward":
         mask &= 1
     elif conveying == "backward":
         mask &= 2
-    elif conveying in {"yes", "reversible"} and tags.get("oneway:foot") not in FORWARD_VALUES | {"-1"}:
+    elif conveying in {"yes", "reversible"} and direction not in FIXED_DIRECTIONS:
         return 0
     return ((mask & 1) if directional_access(tags, "forward", default) else 0) | (
         (mask & 2) if directional_access(tags, "backward", default) else 0)
