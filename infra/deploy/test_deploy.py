@@ -1,10 +1,12 @@
+import fcntl
 from io import BytesIO
 from pathlib import Path
 import tarfile
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from deploy import unpack
+from deploy import acquire_deploy_lock, unpack
 
 
 class ArtifactTests(unittest.TestCase):
@@ -30,3 +32,16 @@ class ArtifactTests(unittest.TestCase):
                     else:
                         with self.assertRaises(ValueError):
                             unpack(archive, root)
+
+
+
+class LockTests(unittest.TestCase):
+    def test_queue_skips_a_busy_lock_but_deploy_waits_for_it(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'lock'
+            with path.open('a') as owner, path.open('a') as contender:
+                fcntl.flock(owner, fcntl.LOCK_EX)
+                self.assertFalse(acquire_deploy_lock(contender, 0))
+                with patch('deploy.time.sleep', side_effect=lambda _: fcntl.flock(owner, fcntl.LOCK_UN)) as pause:
+                    self.assertTrue(acquire_deploy_lock(contender, 1))
+                    pause.assert_called_once()
