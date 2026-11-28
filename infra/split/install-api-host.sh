@@ -36,8 +36,10 @@ if [[ -n "$catalog_bucket" ]]; then
   mv -T /etc/.tokyo-map-catalog-bucket.next /etc/tokyo-map-catalog-bucket
 fi
 install -m 0644 "$here/tokyo-lighting-mirror.service" "$here/tokyo-lighting-mirror.timer" /etc/systemd/system/
+install -m 0644 "$here/tokyo-map-catalog-sync.service" "$here/tokyo-map-catalog-sync.timer" /etc/systemd/system/
 printf 'TOKYO_STATIC_INGEST_BUCKET=%s\n' "$static_bucket" > /etc/tokyo-static-ingest
 chmod 0644 /etc/tokyo-static-ingest
 systemctl daemon-reload
-systemctl enable --now tokyo-regional-api.service tokyo-frame-mirror.service tokyo-lighting-mirror.timer
+systemctl enable --now tokyo-regional-api.service tokyo-frame-mirror.service tokyo-lighting-mirror.timer \
+  tokyo-map-catalog-sync.timer
 curl --fail --silent --retry 4 --retry-connrefused http://127.0.0.1:8765/health

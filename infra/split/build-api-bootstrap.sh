@@ -10,7 +10,8 @@ mkdir -p "$tmp/scripts" "$tmp/wheels" "$tmp/deploy"
 cp scripts/*.py "$tmp/scripts/"
 cp infra/split/install-api-host.sh infra/split/install-static-data.py infra/split/publish_map_catalog.py \
   infra/split/tokyo-regional-api.service infra/split/tokyo-frame-mirror.service \
-  infra/split/tokyo-lighting-mirror.service infra/split/tokyo-lighting-mirror.timer "$tmp/"
+  infra/split/tokyo-lighting-mirror.service infra/split/tokyo-lighting-mirror.timer \
+  infra/split/tokyo-map-catalog-sync.service infra/split/tokyo-map-catalog-sync.timer "$tmp/"
 cp infra/deploy/deploy.py infra/deploy/run-service.sh infra/deploy/install-host.sh "$tmp/deploy/"
 if [[ -f infra/deploy/check-serve-data.py ]]; then
   cp infra/deploy/check-serve-data.py "$tmp/deploy/"
