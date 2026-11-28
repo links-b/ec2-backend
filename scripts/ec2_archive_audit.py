@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 
 from ec2_blocks import FORMAT
-from ec2_format import FRAMES, INTERVAL, SLOT_BYTES, SLOT_COUNT, current_slot, name_at, oldest_slot, sync_directory
+from ec2_format import FRAMES, INTERVAL, SLOT_BYTES, SLOT_COUNT, current_slot, latest_window, name_at, oldest_slot, sync_directory
 
 TWO_TIB = 2 * 1024 ** 4
 
@@ -56,7 +56,7 @@ def main():
     parser.add_argument("--root", type=Path, default=FRAMES)
     parser.add_argument("--end", type=datetime.fromisoformat)
     args = parser.parse_args()
-    end = current_slot(args.end.timestamp() if args.end else None)
+    end = current_slot(args.end.timestamp()) if args.end else latest_window(args.root)
     print(json.dumps(audit(args.root, end), indent=2))
 
 

@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Publish immutable, complete raster frames to private S3, or mirror them for serving."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor, wait
+from hashlib import file_digest
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tarfile
+from tempfile import TemporaryDirectory
+import time
+
+from ec2_blocks import FORMAT, pack_name
+from ec2_format import FRAMES, INTERVAL, LAYERS, SLOT_PATTERN, current_slot, name_at, oldest_slot, shard_tiles, shards, slot_lock
+from ec2_format import sync_directory, time_of, utc
+
+PREFIX = "frames/"
+CHUNK = 1024 ** 2
+SHA = re.compile(r"[0-9a-f]{64}")
+EXPECTED = {name: {pack_name(r, c, layer) for r, c in shard_tiles(row, col) for layer in LAYERS}
+            for row, col, name in shards()}
+
+
+def run(*args, output=False):
+    return subprocess.run(["aws", "--no-cli-pager", *args], check=True, timeout=600,
+                          stdout=subprocess.PIPE if output else subprocess.DEVNULL).stdout
+
+
+def key(slot, name):
+    return f"{PREFIX}{slot}/{name}"
+
+
+def active_names():
+    now = current_slot()
+    return [name_at(stamp) for stamp in range(now, oldest_slot(now) - 2 * INTERVAL, -INTERVAL)]
+
+
+def available(bucket):
+    listing = json.loads(run("s3api", "list-objects-v2", "--bucket", bucket, "--prefix", PREFIX,
+                             "--query", "Contents[?ends_with(Key, '/index.json')].Key",
+                             "--output", "json", output=True))
+    return {match[1] for entry in listing or ()
+            if (match := re.fullmatch(r"frames/(\d{8}T\d{6}Z)/index\.json", entry))}
+
+
+def digest(path):
+    with path.open("rb") as file:
+        return file_digest(file, "sha256").hexdigest()
+
+
+def put(bucket, object_key, source):
+    run("s3", "cp", "--only-show-errors", str(source), f"s3://{bucket}/{object_key}")
+
+
+def get(bucket, object_key, dest):
+    run("s3api", "get-object", "--bucket", bucket, "--key", object_key, str(dest))
+
+
+def validate_index(data, slot):
+    if (data["format"] != FORMAT or name_at(time_of(slot)) != slot or
+            data["timestamp_utc"] != utc(time_of(slot)).isoformat() or
+            {item["name"] for item in data["shards"]} != EXPECTED.keys() or
+            len(data["shards"]) != len(EXPECTED)):
+        raise ValueError("Unexpected archive index")
+
+
+def publish(bucket, root, slot, pool):
+    with slot_lock(time_of(slot)):
+        index = root / slot / "index.json"
+        if not index.is_file():
+            return
+        data = json.loads(index.read_text())
+        validate_index(data, slot)
+        with TemporaryDirectory(prefix=".publish-", dir=root) as scratch:
+            temporary = Path(scratch)
+
+            def upload(name):
+                path = temporary / f"{name}.tar"
+                with tarfile.open(path, "w") as archive:
+                    for filename in sorted(EXPECTED[name]):
+                        archive.add(root / slot / name / filename, arcname=filename)
+                entry = {"bytes": path.stat().st_size, "sha256": digest(path)}
+                put(bucket, key(slot, path.name), path)
+                path.unlink()
+                return name, entry
+
+            # Wait for all workers before disposing of their shared scratch directory.
+            jobs = [pool.submit(upload, name) for name in EXPECTED]
+            collect(jobs)
+            data["transport"] = dict(job.result() for job in jobs)
+            staged = temporary / "index.json"
+            staged.write_text(json.dumps(data))
+            run("s3api", "put-object", "--bucket", bucket, "--key", key(slot, staged.name),
+                "--body", str(staged))
+    print(f"PUBLISHED {slot}", flush=True)
+
+
+def collect(jobs):
+    wait(jobs)
+    for job in jobs:
+        job.result()
+
+
+def extract(archive, target, expected):
+    with tarfile.open(archive, "r:") as source:
+        members = source.getmembers()
+        if (len(members) != len(expected) or {entry.name for entry in members} != expected or
+                any(not entry.isfile() for entry in members)):
+            raise ValueError("Unexpected shard entries")
+        for entry in members:
+            with source.extractfile(entry) as data, (target / entry.name).open("wb") as dest:
+                shutil.copyfileobj(data, dest, CHUNK)
+
+
+def mirror(bucket, root, slot, pool):
+    target = root / slot
+    temporary = root / f".{slot}.mirror"
+    temporary.mkdir(exist_ok=True)
+    index = temporary / "index.json"
+    get(bucket, key(slot, "index.json"), index)
+    data = json.loads(index.read_text())
+    validate_index(data, slot)
+    transport = data.pop("transport")
+    if (transport.keys() != EXPECTED.keys() or
+            any(not SHA.fullmatch(item["sha256"]) or not 0 < item["bytes"] < 15 * 1024**3
+                for item in transport.values())):
+        raise ValueError("Invalid transport checksums or sizes")
+
+    def download(name):
+        final = temporary / name
+        if final.is_dir():
+            return
+        part = temporary / f".{name}.part"
+        if part.exists():
+            shutil.rmtree(part)
+        part.mkdir()
+        path = temporary / f"{name}.tar"
+        path.unlink(missing_ok=True)
+        try:
+            get(bucket, key(slot, path.name), path)
+            item = transport[name]
+            if path.stat().st_size != item["bytes"] or digest(path) != item["sha256"]:
+                raise ValueError(f"Invalid shard payload in {slot}/{name}")
+            extract(path, part, EXPECTED[name])
+            part.replace(final)
+        finally:
+            path.unlink(missing_ok=True)
+
+    jobs = [pool.submit(download, name) for name in EXPECTED]
+    collect(jobs)
+    index.write_text(json.dumps(data))
+    sync_directory(temporary)
+    temporary.replace(target)
+    sync_directory(root)
+    print(f"MIRRORED {slot}", flush=True)
+
+
+def cycle(bucket, root, mode, pool, once):
+    ready = available(bucket)
+    names = active_names()
+    if mode == "mirror":
+        for item in root.iterdir():
+            name = item.name.removeprefix(".").removesuffix(".mirror")
+            if item.is_dir() and not item.is_symlink() and SLOT_PATTERN.fullmatch(name) and name not in names:
+                shutil.rmtree(item)
+    for slot in names:
+        present = (root / slot / "index.json").is_file()
+        if mode == "publish" and present and slot not in ready:
+            publish(bucket, root, slot, pool)
+        elif mode == "mirror" and not present and slot in ready:
+            mirror(bucket, root, slot, pool)
+        else:
+            continue
+        # Rediscover newest completed work between slots during bootstrap and normal operation.
+        if not once:
+            return True
+    return False
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("publish", "mirror"))
+    parser.add_argument("--root", type=Path, default=FRAMES)
+    parser.add_argument("--workers", type=int, default=8, choices=range(1, 33))
+    parser.add_argument("--once", action="store_true")
+    args = parser.parse_args()
+    bucket = os.environ["TOKYO_ARCHIVE_BUCKET"]
+    args.root.mkdir(parents=True, exist_ok=True)
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        while True:
+            try:
+                worked = cycle(bucket, args.root, args.mode, pool, args.once)
+                if args.once:
+                    return
+                if worked:
+                    continue
+            except (OSError, ValueError, KeyError, tarfile.TarError, subprocess.SubprocessError) as error:
+                if args.once:
+                    raise
+                print(f"{args.mode.upper()} RETRY: {error}", flush=True)
+            time.sleep(20)
+
+
+if __name__ == "__main__":
+    main()

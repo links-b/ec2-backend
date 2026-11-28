@@ -17,6 +17,7 @@ import zstandard as zstd
 
 from cloud_model import decode_clouds
 from ec2_archive_audit import save_audit
+from ec2_backfill import restore_replay
 from ec2_blocks import BLOCK, dimension, pack_name, read_block, write_pack
 from ec2_format import (FRAMES, INPUTS, INTERVAL, LAYERS, TILE, current_slot, name_at,
                         oldest_slot, require_space, retain, shard_tiles, shards, slot_lock,
@@ -170,7 +171,7 @@ def write_group(pool, group, path, night_reference):
     return len(tiles)
 
 
-def frame(stamp, workers, destination=FRAMES, cloud_file=None, archived_weather=None, night_reference=None):
+def frame(stamp, workers, destination=FRAMES, cloud_file=None, archived_weather=None, night_reference=None, stop_at=None):
     path = destination / name_at(stamp)
     path.mkdir(parents=True, exist_ok=True)
     if (path / "index.json").is_file():
@@ -197,7 +198,9 @@ def frame(stamp, workers, destination=FRAMES, cloud_file=None, archived_weather=
     pending = [(row, col, name) for row, col, name in shards() if not (path / name).is_dir()]
     with mp.get_context("fork").Pool(workers) as pool:
         for group in batches(pending, SHARD_GROUP):
-            if destination == FRAMES and stamp < oldest_slot(current_slot()):
+            if stop_at is not None and time.time() >= stop_at:
+                return
+            if destination == FRAMES and stamp < oldest_slot(current_slot() - INTERVAL):
                 return
             t0 = time.monotonic()
             tiles = write_group(pool, group, path, night_reference)
@@ -281,6 +284,24 @@ def benchmark(stamp, workers, edge, cloud_file):
                           write_s=round(written-computed, 3), bytes=compressed_size)), flush=True)
 
 
+def repair_history(now, workers):
+    deadline = now + INTERVAL - 15
+    for stamp in range(now - INTERVAL, oldest_slot(now) - INTERVAL, -INTERVAL):
+        if time.time() >= deadline:
+            return
+        if (FRAMES / name_at(stamp) / "index.json").is_file():
+            continue
+        try:
+            with slot_lock(stamp, blocking=False):
+                if not restore_replay(stamp):
+                    frame(stamp, workers, stop_at=deadline)
+            return
+        except BlockingIOError:
+            continue
+        except (OSError, ValueError) as error:
+            print(f"BACKFILL WAIT {utc(stamp).isoformat()} {error}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=64)
@@ -330,6 +351,7 @@ def main():
                 frame(stamp, args.workers)
                 if not completed and (FRAMES / name_at(stamp) / "index.json").is_file():
                     save_audit(FRAMES, stamp)
+            repair_history(stamp, args.workers)
         except (OSError, ValueError) as error:
             print(f"WAIT {utc(stamp).isoformat()} {error}", flush=True)
             time.sleep(30)

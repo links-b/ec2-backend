@@ -11,7 +11,7 @@ import numpy as np
 import zstandard as zstd
 
 import ec2_region_api as api
-from ec2_format import current_slot, name_at
+from ec2_format import INTERVAL, current_slot, name_at, oldest_slot
 
 
 class RegionApiTests(unittest.TestCase):
@@ -40,6 +40,27 @@ class RegionApiTests(unittest.TestCase):
 
     def region(self, params='row=9999&col=9999&height=2&width=2'):
         return f'/v1/region?slot={self.slot}&layer=wind&{params}'
+
+    def test_previous_48_slots_are_visible_while_next_slot_is_incomplete(self):
+        now = current_slot()
+        root = self.server.root
+        (root / self.slot / "index.json").unlink()
+        for stamp in range(oldest_slot(now - INTERVAL), now, INTERVAL):
+            slot = root / name_at(stamp)
+            slot.mkdir(exist_ok=True)
+            (slot / "index.json").write_text("{}")
+        with patch("ec2_format.current_slot", return_value=now):
+            slots = json.loads(self.get("/v1/snapshots", self.header)[2])["slots_utc"]
+            self.assertEqual(len(slots), 48)
+            self.assertEqual(slots[0], name_at(now - INTERVAL))
+            with patch.object(api, "read_window", return_value=np.ones((1, 1), dtype="<i2")):
+                query = f"/v1/region?slot={slots[-1]}&layer=wind&row=0&col=0&height=1&width=1"
+                self.assertEqual(self.get(query, self.header)[0], 200)
+                (root / self.slot / "index.json").write_text("{}")
+                self.assertEqual(self.get(query, self.header)[0], 404)
+            slots = json.loads(self.get("/v1/snapshots", self.header)[2])["slots_utc"]
+            self.assertEqual(len(slots), 48)
+            self.assertEqual(slots[0], self.slot)
 
     def test_missing_or_malformed_identity(self):
         for headers in ({}, {api.LEAF_HEADER: 'invalid'}):

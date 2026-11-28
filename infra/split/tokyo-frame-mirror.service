@@ -1,0 +1,20 @@
+[Unit]
+Description=Mirror complete Tokyo raster frames from private S3 for the API
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv/tokyo-serve
+
+[Service]
+Type=simple
+User=ec2-user
+WorkingDirectory=/srv/tokyo-serve
+Environment=AWS_DEFAULT_REGION=ap-northeast-1
+Environment=AWS_PAGER=
+EnvironmentFile=/etc/tokyo-frame-archive
+ExecStart=/srv/tokyo-serve/.venv/bin/python -u /srv/tokyo-serve/scripts/ec2_frame_sync.py mirror
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
