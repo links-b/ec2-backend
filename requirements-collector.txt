@@ -1,0 +1,3 @@
+-r requirements.txt
+huggingface-hub==2.5.0
+satpy[ahi_hsd]==0.60.0

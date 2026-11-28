@@ -1,0 +1,20 @@
+[Unit]
+Description=Read-only regional raster API behind the mTLS ALB
+RequiresMountsFor=/srv/tokyo-compute
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/srv/tokyo-compute
+Environment=PYTHONPATH=/srv/tokyo-compute/site
+Environment=OPENBLAS_NUM_THREADS=1
+ExecStart=/srv/tokyo-compute/runtime/bin/python3.11 -u /srv/tokyo-compute/scripts/ec2_region_api.py --bind 0.0.0.0 --root /srv/tokyo-compute/frames
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

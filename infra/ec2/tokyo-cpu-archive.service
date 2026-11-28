@@ -1,0 +1,21 @@
+[Unit]
+Description=Tokyo simulation 30-minute Zstandard 1 m CPU archive
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv/tokyo-compute
+
+[Service]
+Type=simple
+User=ec2-user
+WorkingDirectory=/srv/tokyo-compute
+Environment=PYTHONPATH=/srv/tokyo-compute/site
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=AWS_DEFAULT_REGION=ap-northeast-1
+Environment=AWS_PAGER=
+ExecStart=/srv/tokyo-compute/runtime/bin/python3.11 -u /srv/tokyo-compute/scripts/ec2_cpu_archive.py --workers 128
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

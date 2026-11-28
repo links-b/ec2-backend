@@ -1,0 +1,14 @@
+[Unit]
+Description=Tokyo EC2 private S3 collector (history)
+
+[Service]
+Type=simple
+WorkingDirectory=%h/taiga-poc-workspace
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=AWS_PAGER=
+ExecStart=%h/taiga-poc-workspace/.venv/bin/python -u %h/taiga-poc-workspace/ec2-backend/scripts/ec2_collect.py history
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=default.target

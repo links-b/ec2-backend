@@ -1,0 +1,91 @@
+from http.client import HTTPConnection
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+import unittest
+from unittest.mock import patch
+from urllib.parse import quote
+
+import numpy as np
+import zstandard as zstd
+
+import ec2_region_api as api
+from ec2_format import current_slot, name_at
+
+
+class RegionApiTests(unittest.TestCase):
+    def setUp(self):
+        self.scratch = TemporaryDirectory()
+        self.addCleanup(self.scratch.cleanup)
+        self.slot = name_at(current_slot())
+        root = Path(self.scratch.name)
+        (root / self.slot).mkdir()
+        (root / self.slot / 'index.json').write_text('{}')
+        self.server = api.RegionalServer(('127.0.0.1', 0), root, workers=1)
+        worker = Thread(target=self.server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.header = {api.LEAF_HEADER: quote('-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----')}
+
+    def get(self, path, headers=None):
+        connection = HTTPConnection('127.0.0.1', self.server.server_port, timeout=2)
+        try:
+            connection.request('GET', path, headers=headers or {})
+            response = connection.getresponse()
+            return response.status, dict(response.getheaders()), response.read()
+        finally:
+            connection.close()
+
+    def region(self, params='row=9999&col=9999&height=2&width=2'):
+        return f'/v1/region?slot={self.slot}&layer=wind&{params}'
+
+    def test_missing_or_malformed_identity(self):
+        for headers in ({}, {api.LEAF_HEADER: 'invalid'}):
+            self.assertEqual(self.get('/v1/snapshots', headers)[0], 403)
+
+    def test_duplicate_identity(self):
+        connection = HTTPConnection('127.0.0.1', self.server.server_port, timeout=2)
+        try:
+            connection.putrequest('GET', '/v1/snapshots')
+            connection.putheader(api.LEAF_HEADER, self.header[api.LEAF_HEADER])
+            connection.putheader(api.LEAF_HEADER, self.header[api.LEAF_HEADER])
+            connection.endheaders()
+            self.assertEqual(connection.getresponse().status, 403)
+        finally:
+            connection.close()
+
+    def test_rejects_invalid_and_oversized_without_reading_storage(self):
+        with patch.object(api, 'read_window') as read:
+            for params in ('row=-1&col=1&height=1&width=1', 'row=1&col=1&height=1&width=1&row=2',
+                           'row=299999&col=0&height=2&width=1'):
+                self.assertEqual(self.get(self.region(params), self.header)[0], 400)
+            self.assertEqual(self.get(self.region('row=1&col=1&height=1024&width=1024'), self.header)[0], 413)
+            read.assert_not_called()
+
+    def test_exact_signed_window_and_real_block_cost(self):
+        cells = np.array([[-32768, 1234], [0, -1]], dtype='<i2')
+        with patch.object(api, 'read_window', return_value=cells), patch.object(self.server.limits, 'take', return_value=True) as take:
+            status, headers, payload = self.get(self.region(), self.header)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers['X-Raster-Dtype'], '<i2')
+        self.assertEqual(zstd.ZstdDecompressor().decompress(payload), cells.tobytes())
+        self.assertEqual(take.call_args.args[1], 4)
+        self.assertIn(self.slot, json.loads(self.get('/v1/snapshots', self.header)[2])['slots_utc'])
+
+    def test_capacity_and_certificate_budget(self):
+        self.assertTrue(self.server.worker_slots.acquire(blocking=False))
+        try:
+            self.assertEqual(self.get('/health')[0], 503)
+        finally:
+            self.server.worker_slots.release()
+        identity = b'test'
+        for _ in range(5):
+            self.assertTrue(self.server.limits.take(identity, 24))
+        self.assertFalse(self.server.limits.take(identity, 24))
+        self.assertTrue(self.server.limits.take(b'other', 24))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,15 @@
+/.venv/
+/data/
+/public/plateau/
+/inputs/
+/frames/
+/history-inbox/
+/validation/
+/runtime/
+/site/
+__pycache__/
+*.pyc
+*.key
+*.pem
+*.p12
+.env

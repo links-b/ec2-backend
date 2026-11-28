@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Read weather inputs and verified 1 m archives through the private S3 endpoint."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tarfile
+import time
+
+import numpy as np
+import zstandard as zstd
+
+from cloud_model import decode_clouds
+from ec2_blocks import pack_name, write_pack
+
+from ec2_format import (BUCKET, FRAMES, INBOX, INPUTS, LAYERS, SLOT_PATTERN, TILE, current_slot,
+                        oldest_slot, require_space, retain, shard_tiles, shards, slot_lock,
+                        sync_directory, time_of, utc, write_index)
+
+
+def aws(*args):
+    command = ["aws", "s3api", *args, "--bucket", BUCKET, "--output", "json"]
+    return json.loads(subprocess.check_output(command, timeout=180))
+
+
+def fetch(key, target):
+    partial = target.with_name(target.name + ".partial")
+    try:
+        metadata = aws("get-object", "--key", key, str(partial))
+        partial.replace(target)
+        return metadata
+    finally:
+        partial.unlink(missing_ok=True)
+
+
+def stage_weather(etags):
+    for name in ("jma-msm.npz", "cloud.bin"):
+        key = "incoming/weather/" + name
+        meta = aws("head-object", "--key", key)
+        if etags.get(name) != meta["ETag"] or not (INPUTS / name).is_file():
+            revision = fetch(key, INPUTS / name)["ETag"]
+            if name == "cloud.bin":
+                _, header = decode_clouds((INPUTS / name).read_bytes())
+                observed = int(datetime.fromisoformat(header["observed"]).timestamp())
+                archive = INPUTS / "clouds"
+                archive.mkdir(exist_ok=True)
+                snapshot = archive / f"{observed}.bin"
+                if not snapshot.exists():
+                    snapshot.hardlink_to(INPUTS / name)
+                for path in archive.glob("*.bin"):
+                    if path.stem.isdecimal() and int(path.stem) < observed - 3 * 3600:
+                        path.unlink(missing_ok=True)
+            etags[name] = revision
+            print(f"WEATHER {name} modified={meta['LastModified']}", flush=True)
+
+
+def decode_shard(archive, temporary, expected):
+    remaining = expected.copy()
+    decoder = zstd.ZstdDecompressor()
+    with tarfile.open(archive, "r:") as tar:
+        for member in tar:
+            if not member.isfile() or member.name not in remaining:
+                raise ValueError(f"Unexpected archive member: {member.name}")
+            name, dtype = remaining.pop(member.name)
+            size = TILE ** 2 * dtype.itemsize
+            with tar.extractfile(member) as compressed, decoder.stream_reader(
+                    compressed, read_across_frames=True) as raw:
+                pixels = raw.read(size)
+                if len(pixels) != size or raw.read(1):
+                    raise ValueError(f"Unexpected decoded tile size: {name}")
+            write_pack(temporary / name, np.frombuffer(pixels, dtype=dtype).reshape(TILE, TILE))
+    if remaining:
+        raise ValueError("Missing raw tiles in historical shard")
+
+
+def receive_shard(prefix, dest, item):
+    name = item["name"]
+    target = dest / name.removesuffix(".tar")
+    if target.is_dir():
+        return
+    archive = dest / name
+    temporary = target.with_suffix(".part")
+    if temporary.exists():
+        shutil.rmtree(temporary)
+    archive.unlink(missing_ok=True)
+    require_space(FRAMES, 4 * item["bytes"], concurrent_shards=4)
+    temporary.mkdir()
+    try:
+        fetch(prefix + name, archive)
+        with archive.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if archive.stat().st_size != item["bytes"] or digest != item["sha256"]:
+            raise ValueError(f"Archive checksum mismatch for {name}")
+        expected = {f"{row:06d}-{col:06d}.{layer}.bin.zst": (pack_name(row, col, layer), np.dtype(info["dtype"]))
+                    for row, col in shard_tiles(item["row"], item["col"]) for layer, info in LAYERS.items()}
+        decode_shard(archive, temporary, expected)
+        sync_directory(temporary)
+        temporary.replace(target)
+        sync_directory(dest)
+    finally:
+        archive.unlink(missing_ok=True)
+
+
+def receive_slot(key, now):
+    name = key.split("/")[-2]
+    if not SLOT_PATTERN.fullmatch(name):
+        return
+    stamp = time_of(name)
+    if stamp != current_slot(stamp) or not oldest_slot(now) <= stamp < now:
+        return
+    with slot_lock(stamp):
+        now = current_slot()
+        if stamp < oldest_slot(now):
+            return
+        final = FRAMES / name
+        if (final / "index.json").is_file():
+            return
+        dest = INBOX / name
+        dest.mkdir(exist_ok=True)
+        path = dest / "source.json"
+        fetch(key, path)
+        data = json.loads(path.read_text())
+        items = data["shards"]
+        expected = {f"{shard}.tar": (row, col) for row, col, shard in shards()}
+        if len(items) != len(expected) or {v["name"]: (v["row"], v["col"]) for v in items} != expected:
+            raise ValueError("Invalid archive manifest")
+        if utc(stamp).isoformat() != data["timestamp_utc"]:
+            raise ValueError("Archive manifest timestamp mismatch")
+        if final.exists():
+            shutil.rmtree(final)
+        prefix = key.rsplit("/", 1)[0] + "/"
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for start in range(0, len(items), 4):
+                if stamp < oldest_slot(current_slot()):
+                    return
+                tasks = [pool.submit(receive_shard, prefix, dest, item) for item in items[start:start + 4]]
+                for task in tasks:
+                    task.result()
+        path.unlink()
+        write_index(dest, stamp, "huggingface-1m")
+        dest.replace(final)
+        sync_directory(FRAMES)
+        print(f"IMPORTED {data['timestamp_utc']} shards={len(items)} source=huggingface-1m", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=("weather", "history"), default="history")
+    args = parser.parse_args()
+    for path in (INPUTS, INBOX, FRAMES):
+        path.mkdir(exist_ok=True)
+    etags = {}
+    while True:
+        try:
+            if args.mode == "weather":
+                stage_weather(etags)
+            else:
+                listing = aws("list-objects-v2", "--prefix", "incoming/history/")
+                now = current_slot()
+                retain(now)
+                for item in listing.get("Contents", []):
+                    key = item["Key"]
+                    if key.endswith("/index.json"):
+                        receive_slot(key, now)
+        except (KeyError, OSError, ValueError, subprocess.SubprocessError, tarfile.TarError, zstd.ZstdError) as error:
+            print(f"{args.mode.upper()} RETRY: {error}", flush=True)
+        time.sleep(60)
+
+
+if __name__ == "__main__":
+    main()
