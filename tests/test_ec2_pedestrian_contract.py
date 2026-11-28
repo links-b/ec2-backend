@@ -9,7 +9,7 @@ from random import Random
 import runpy
 import sys
 from tempfile import TemporaryDirectory
-from threading import Event
+from threading import Event, Lock
 from types import ModuleType
 import unittest
 from unittest.mock import patch
@@ -254,32 +254,50 @@ class WalkingRouteContractTest(unittest.TestCase):
                     pedestrian.route(raw)
                 self.assertEqual(raised.exception.status, 400)
 
-    def test_concurrent_walking_request_cannot_start_a_second_graph_search(self):
+    def test_walking_search_admits_two_runs_and_three_waiters(self):
         pedestrian = self.make_street()
         graph = pedestrian.dataset(routing=True)[-1]
-        entered = Event()
-        finished = Event()
+        admission = pedestrian.route_worker
+        admission.wait_s = 1  # Keep the fixture deterministic under a contended CI runner.
+        admitted, do_finish, two_running = Event(), Event(), Event()
+        counter = Lock()
+        counts = Counter()
         request = query(point(1, 0), point(79, 0))
         real_route = graph.route
+        real_admit = admission.outstanding.acquire
+
+        def observe_admission(*, blocking):
+            granted = real_admit(blocking=blocking)
+            if granted:
+                with counter:
+                    counts["admitted"] += 1
+                    if counts["admitted"] == 5:
+                        admitted.set()
+            return granted
 
         def held_route(start, end):
-            entered.set()
-            if not finished.wait(5):
-                raise TimeoutError("test did not release first route")
+            with counter:
+                counts["running"] += 1
+                if counts["running"] == 2:
+                    two_running.set()
+            if not do_finish.wait(5):
+                raise TimeoutError("test did not release graph search")
             return real_route(start, end)
 
-        with patch.object(graph, "route", side_effect=held_route) as planner, ThreadPoolExecutor(2) as pool:
-            first = pool.submit(pedestrian.route, request)
+        with patch.object(admission.outstanding, "acquire", side_effect=observe_admission), \
+             patch.object(graph, "route", side_effect=held_route) as planner, ThreadPoolExecutor(5) as pool:
+            waiting = [pool.submit(pedestrian.route, request) for _ in range(5)]
             try:
-                self.assertTrue(entered.wait(5))
-                second = pool.submit(pedestrian.route, request)
+                self.assertTrue(two_running.wait(5))
+                self.assertTrue(admitted.wait(5))
                 with self.assertRaisesRegex(PedestrianError, "^walking_route_busy$") as raised:
-                    second.result(timeout=5)
+                    pedestrian.route(request)
                 self.assertEqual(raised.exception.status, 503)
-                self.assertEqual(planner.call_count, 1)
+                self.assertEqual(planner.call_count, 2)
             finally:
-                finished.set()
-            self.assertEqual(first.result(timeout=5)["features"][0]["properties"]["distance_m"], 78.0)
+                do_finish.set()
+            for result in waiting:
+                self.assertEqual(result.result(timeout=5)["features"][0]["properties"]["distance_m"], 78.0)
 
     def test_failed_search_releases_walking_worker(self):
         pedestrian = self.make_street()

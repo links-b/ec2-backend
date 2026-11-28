@@ -69,12 +69,15 @@ rollover the catalog can lag raster activation by the mirror polling interval
 and a three-second Lambda cache. Clients should refresh the list after a 404
 on a slot that aged out.
 
-`CatalogConcurrency` reserves capacity on the shared function. Size it within
-the region's unreserved-pool constraints and watch `Throttles` and p95 duration.
+`CatalogConcurrency` sets an optional reservation. Zero uses the regional
+unreserved pool, which made 110 concurrency units available during the November
+29 Tokyo load test. AWS accounts share this pool across unreserved functions.
+To isolate more capacity later, request account quota headroom before moving
+the function back to a reservation. Monitor `Throttles` and p95 duration.
 `CatalogMemoryMiB` sets both memory and CPU allocation. Apply a change to the
 stack before re-running the protected deployment, which verifies the selected
 configuration and pins it in the next immutable version. The stack adds a
-two-of-three-minute alarm on reserved-concurrency throttles.
+two-of-three-minute alarm on function throttles.
 
 ## PLATEAU footprint and overview payloads
 
@@ -92,3 +95,7 @@ raw payload, encoding, ETag, and 304 responses with direct EC2 results.
 Use `live` after parity and `off` to return both requests to EC2.
 The listener leaves full PLATEAU meshes and larger raster or lighting
 payloads on the streaming EC2 API.
+
+The bucket policy protects committed pack keys and their versions from direct
+deletion. S3 retains the current generation and expires noncurrent versions
+through lifecycle policy. Review references before retiring a published pack.

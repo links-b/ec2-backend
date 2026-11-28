@@ -381,13 +381,34 @@ A successful `application/geo+json` response is a GeoJSON `FeatureCollection` wi
 | `estimated_duration_s` | Moving time estimate at 1.3 m/s, in seconds. Crossings, stops and personal pace can change actual time. |
 | `start_snap_m`, `end_snap_m` | Distance from each requested position to the snapped route endpoint. |
 
-Show the snap offsets when they affect the handoff to the route. Connectors from the requested coordinates to the graph are outside route distance and geometry. `404 walking_route_not_found` means no connected path was found within limits. `422 outside_osm_coverage`, `no_walkable_segment`, `route_span_too_large` and `route_search_limit` identify cases where the coordinates or search bounds need adjustment. `503 osm_data_unavailable` applies if the offline dataset is unavailable. Retry `503 walking_route_busy` after the response's indicated delay.
+Show the snap offsets when they affect the handoff to the route. Connectors from the requested coordinates to the graph are outside route distance and geometry. `404 walking_route_not_found` means no connected path was found within limits. `422 outside_osm_coverage`, `no_walkable_segment`, `route_span_too_large` and `route_search_limit` identify cases where the coordinates or search bounds need adjustment. `503 osm_data_unavailable` applies if the offline dataset is unavailable. Each API host runs at most two ordinary walking searches and queues up to three more for 220 ms. Retry `503 walking_route_busy` after the response's indicated delay.
 
-The route objective is mapped walking distance. Environmental, pet exposure and accessibility overlays can use other data sampled along the returned geometry. [GeoJSON coordinate order](https://www.rfc-editor.org/rfc/rfc7946.html)
+#### Environmental route profiles
+
+Add `profile=shade` to prefer lower modeled direct solar exposure during daylight, or `profile=shade_wind` to also prefer lower absolute vertical air speed. Both use the same walking graph and snapped endpoints as the default `profile=walking`. Supply `slot` from `GET /v1/snapshots` or omit it for the latest activated local frame. The same slot applies to the entire comparison. The environmental profiles support 1.5 km straight-line separation. Divide longer trips with waypoints.
+
+```http
+GET /v1/routes/walking?from_lat=35.68117&from_lon=139.76530&to_lat=35.67655&to_lon=139.75947&profile=shade&slot=20261128T030000Z
+```
+
+The planner compares the shortest mapped route with up to three alternatives. Each alternative can add up to 35% plus 15 m to that shortest route. The path search has a time and node budget. Each API host admits one environmental route at a time, through a separate admission slot from ordinary walking routes. Retry a busy response after the indicated delay. An alternative with less exposure can win when the saving outweighs its added distance. The planner samples the 1 m raster at intervals up to 8 m along each candidate, merges identical cells, and reads at most 24 source blocks per layer. The request costs 12 walking credits plus one per source block per layer read. For each active objective, the shortest route and every compared alternative need at least 80% valid samples. The scoring formula uses distance multiplied by one plus 1.4 times the average solar penalty and 0.35 times the average wind penalty. A per-point solar penalty is direct solar divided by 1,000 W/m², capped at one. The wind penalty uses absolute vertical wind divided by 500 mm/s, capped at one. A missing cell adds the maximum penalty for that objective. The shortest route remains available when meaningful comparisons cannot be made. Use invalid-profile and slot errors `400 invalid_walking_profile`, `400 invalid_snapshot`, and `404 snapshot_unavailable` as documented above.
+
+The response echoes the requested `profile` and includes `features[0].properties.environment` for the two environmental profiles.
+
+| Field | Meaning |
+| --- | --- |
+| `slot_utc`, `daylight`, `sun_elevation_deg` | Selected frame and modeled solar elevation near the midpoint of the requested endpoints. At night, solar is ineligible as an objective and relative UV and low-direct-sun share are null. |
+| `sampling_model`, `sample_spacing_m`, `wind_height_agl_m` | Ground-projected sampling, maximum sample spacing, and modeled wind height of 10 m above ground. |
+| `shortest_distance_m`, `selected_alternative` | Baseline along-graph distance and whether a different path won. |
+| `candidate_count_evaluated`, `candidate_search_limited` | Number of routes sampled, including the baseline, and whether candidate generation or sampling reached a bound. |
+| `objectives_compared`, `selection_state` | Active objectives `solar` and/or `wind`, and whether they could be compared. States are `compared`, `no_daylight`, `insufficient_data`, `no_comparable_alternative`, and `sample_budget_exceeded`. |
+| `metrics`, `shortest_metrics` | Sample count, per-layer `coverage_fraction`, mean direct solar in W/m², mean relative UV in percent, signed and absolute mean vertical wind in mm/s, and fraction of valid daylight samples at or below 50 W/m². Means use valid observations only. `metrics` can be null when the baseline exceeds the sampling budget. `shortest_metrics` appears only after a comparison. |
+
+These metrics describe the mapped line projected onto the modeled surface. Graph vertices do not include elevation or sidewalk level, so a bridge, tunnel, indoor path or elevated walk can differ materially from the raster at its longitude and latitude. Missing cells remain missing in the descriptive statistics. Low direct sunlight can come from buildings or clouds. It does not measure absolute UV dose, pavement temperature, horizontal wind, or personal comfort. [GeoJSON coordinate order](https://www.rfc-editor.org/rfc/rfc7946.html)
 
 ## Displaying route conditions
 
-1. Search for a place or choose map coordinates, then fetch the pedestrian route. Render its GeoJSON line on your map and show OSM attribution. Label the result as a modeled route along mapped paths.
+1. Search for a place or choose map coordinates, then fetch the pedestrian route. Use the environmental profile when comparing mapped paths. Render its GeoJSON line on your map and show OSM attribution. Label the result as a modeled route along mapped paths.
 2. Pin the latest completed slot, or show the user's chosen historical slot. Sample coordinates along the route at practical intervals for the viewing scale. Densify between vertices along each route segment and keep the sample order. Point batches reduce requests compared with loading complete rasters. Use the full regional raster for a visible-area overlay.
 3. Display relative UV and direct sun as separate overlays. For route comparisons, keep all candidates on the same timestamp and show the amount of route with missing data. Low direct irradiance is a useful exposure indicator. If labeling it as shade, explain that the value also responds to cloud attenuation, and distinguish daylight conditions from darkness using the sign of `sun_elevation_deg`.
 4. Label the wind overlay as upward or downward air motion at 10 m. Use zero as the center of a diverging scale. This product provides no pedestrian-level wind chill, cooling effect, or apparent temperature.
