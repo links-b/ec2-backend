@@ -9,6 +9,7 @@ trap 'find "$tmp" -depth -delete' EXIT
 mkdir -p "$tmp/scripts" "$tmp/wheels" "$tmp/deploy"
 cp scripts/*.py "$tmp/scripts/"
 cp infra/split/install-api-host.sh infra/split/install-static-data.py infra/split/publish_map_catalog.py \
+  infra/split/publish_plateau_assets.py \
   infra/split/tokyo-regional-api.service infra/split/tokyo-frame-mirror.service \
   infra/split/tokyo-lighting-mirror.service infra/split/tokyo-lighting-mirror.timer \
   infra/split/tokyo-map-catalog-sync.service infra/split/tokyo-map-catalog-sync.timer "$tmp/"

@@ -15,7 +15,8 @@ import sys
 from tempfile import TemporaryDirectory
 import time
 
-from publish_map_catalog import configured_bucket, export_release, publish
+from publish_map_catalog import catalog_assets_enabled, configured_bucket, export_release, publish
+from publish_plateau_assets import preflight_assets
 
 ROOT = Path("/srv/tokyo-serve")
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -134,9 +135,10 @@ def activate(bucket, kind, checksum, releases, automatic=False):
     stage = releases / f".{checksum}.staging"
     public = ROOT / public_name
     catalog_bucket = configured_bucket() if kind == "map" else None
+    assets_enabled = bool(catalog_bucket and catalog_assets_enabled())
     if public.is_symlink() and public.resolve() == final:
         if catalog_bucket:
-            publish(catalog_bucket, ROOT, checksum)
+            publish(catalog_bucket, ROOT, checksum, assets_enabled=assets_enabled)
         print(f"{kind} already active {checksum}")
         return
     old = public.resolve() if public.is_symlink() else None
@@ -195,13 +197,15 @@ def activate(bucket, kind, checksum, releases, automatic=False):
         print("Ignoring lighting pointer older than the installed generation")
         return
     catalog = export_release(final) if catalog_bucket else None
+    if assets_enabled:
+        preflight_assets(final)
     link = public.with_suffix(".next")
     link.unlink(missing_ok=True)
     link.symlink_to(final.relative_to(ROOT))
     link.replace(public)
     if catalog_bucket:
         try:
-            publish(catalog_bucket, ROOT, checksum, catalog)
+            publish(catalog_bucket, ROOT, checksum, catalog, assets_enabled=assets_enabled)
         except (OSError, subprocess.SubprocessError):
             print(f"Map generation {checksum} is active locally; catalog publication is pending", file=sys.stderr)
             raise
