@@ -29,3 +29,11 @@ Use SSM to check `journalctl -u tokyo-source-collector@weather` and `journalctl 
 ## Routine software releases
 
 A protected main merge starts the `Source collector` GitHub workflow. Its separate OIDC role publishes to `releases/collector/` and sends `TokyoCollectorDeploy` to the exact collector EC2. The document installs locked Python packages, validates imports under the collector UID and activates the release symlink. An activation failure restores the prior version. Operator identities are needed for initial CloudFormation and S3 lifecycle changes.
+
+## Source writer permissions
+
+Run [restrict-ingest-bucket.sh](restrict-ingest-bucket.sh) from the deployment operator environment with the ingest bucket, workshop role ARN, collector role ARN, and the exact active ALB client CA object key. Obtain the collector role from the `tokyo-source-collector` stack's `RoleName` output and the CA key from the ALB stack's `ClientCaKey` parameter.
+
+The script merges changes into the current bucket policy and verifies the result. Preserve bucket-policy updates by running a single operator update at a time. The collector role alone can write or abort multipart uploads to `incoming/weather/` and `incoming/history/`. The workshop role stages bootstrap files, OSM and PLATEAU map inputs, routing files, lighting worker inputs, and the exact active CA object. The lighting output policy keeps its own role and private endpoint requirements.
+
+Verify a subsequent weather publication and private compute intake through the systemd journals. An attempt from the operator role to write to either source prefix must return `AccessDenied`.
