@@ -113,6 +113,8 @@ def extract(archive, target, expected):
         for entry in members:
             with source.extractfile(entry) as data, (target / entry.name).open("wb") as dest:
                 shutil.copyfileobj(data, dest, CHUNK)
+                dest.flush()
+                os.fsync(dest.fileno())
 
 
 def mirror(bucket, root, slot, pool):
@@ -145,13 +147,17 @@ def mirror(bucket, root, slot, pool):
             if path.stat().st_size != item["bytes"] or digest(path) != item["sha256"]:
                 raise ValueError(f"Invalid shard payload in {slot}/{name}")
             extract(path, part, EXPECTED[name])
+            sync_directory(part)
             part.replace(final)
         finally:
             path.unlink(missing_ok=True)
 
     jobs = [pool.submit(download, name) for name in EXPECTED]
     collect(jobs)
-    index.write_text(json.dumps(data))
+    with index.open("w") as output:
+        json.dump(data, output)
+        output.flush()
+        os.fsync(output.fileno())
     sync_directory(temporary)
     temporary.replace(target)
     sync_directory(root)
@@ -189,6 +195,10 @@ def main():
     args = parser.parse_args()
     bucket = os.environ["TOKYO_ARCHIVE_BUCKET"]
     args.root.mkdir(parents=True, exist_ok=True)
+    if args.mode == "publish":
+        for work in args.root.glob(".publish-*"):
+            if work.is_dir() and not work.is_symlink():
+                shutil.rmtree(work)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         while True:
             try:
