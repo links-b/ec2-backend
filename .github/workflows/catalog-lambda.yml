@@ -1,0 +1,35 @@
+name: Regional catalog Lambda
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: ${{ vars.CATALOG_DEPLOY_ROLE_ARN != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: tokyo-catalog-lambda-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_DEFAULT_REGION: ap-northeast-1
+      AWS_PAGER: ''
+      CATALOG_DEPLOY_ROLE_ARN: ${{ vars.CATALOG_DEPLOY_ROLE_ARN }}
+      CATALOG_FUNCTION_NAME: ${{ vars.CATALOG_FUNCTION_NAME }}
+      CATALOG_TARGET_GROUP_ARN: ${{ vars.CATALOG_TARGET_GROUP_ARN }}
+    steps:
+      - name: Check out protected main release
+        run: |
+          git init .
+          git fetch --no-tags --depth=1 "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
+          git checkout --detach "$GITHUB_SHA"
+      - name: Test regional catalog Lambda contract
+        run: PYTHONPATH=scripts python3 -m unittest discover -s tests -p test_ec2_catalog_lambda.py
+      - name: Build and smoke-test the candidate before activating
+        run: |
+          bash infra/catalog-lambda/build.sh "$RUNNER_TEMP/catalog.zip"
+          bash infra/catalog-lambda/publish.sh "$RUNNER_TEMP/catalog.zip"

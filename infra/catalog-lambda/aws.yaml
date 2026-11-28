@@ -1,0 +1,218 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Read-only regional map catalogs on the existing mTLS API listener
+Parameters:
+  ListenerArn: {Type: String}
+  ServingPublisherRoleName: {Type: String}
+  ServingS3EndpointId: {Type: String}
+  GitHubOidcProviderArn: {Type: String}
+  GitHubSubject:
+    Type: String
+    Default: repo:links-b@362204410/ec2-backend@1475639093:ref:refs/heads/main
+  RegisterLambdaTarget:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  RouteStage:
+    Type: String
+    Default: 'off'
+    AllowedValues: ['off', pilot, live]
+Rules:
+  RouteNeedsRegisteredTarget:
+    RuleCondition: !Not [!Equals [!Ref RouteStage, 'off']]
+    Assertions:
+      - Assert: !Equals [!Ref RegisterLambdaTarget, 'true']
+        AssertDescription: Register the Lambda target before adding a listener rule.
+Conditions:
+  RegisterTarget: !Equals [!Ref RegisterLambdaTarget, 'true']
+  AddRoute: !Not [!Equals [!Ref RouteStage, 'off']]
+  Pilot: !Equals [!Ref RouteStage, pilot]
+Resources:
+  CatalogBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules:
+          - Id: RetainRecentCatalogVersions
+            Prefix: catalogs/v1/current.json
+            Status: Enabled
+            NoncurrentVersionExpiration: {NoncurrentDays: 7}
+  CatalogBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref CatalogBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: RequireTLS
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt CatalogBucket.Arn, !Sub '${CatalogBucket.Arn}/*']
+            Condition: {Bool: {'aws:SecureTransport': 'false'}}
+          - Sid: OnlyServingRolePublishes
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${CatalogBucket.Arn}/*'
+            Condition:
+              ArnNotEquals:
+                aws:PrincipalArn: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ServingPublisherRoleName}'
+          - Sid: RequireServingPrivateEndpoint
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${CatalogBucket.Arn}/*'
+            Condition:
+              StringNotEquals: {'aws:SourceVpce': !Ref ServingS3EndpointId}
+          - Sid: ProtectPublishedCatalogFromDeletion
+            Effect: Deny
+            Principal: '*'
+            Action: [s3:DeleteObject, s3:DeleteObjectVersion]
+            Resource: !Sub '${CatalogBucket.Arn}/catalogs/v1/current.json'
+  ServingCatalogPublisher:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: PublishRegionalCatalogEnvelope
+      Roles: [!Ref ServingPublisherRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: s3:PutObject
+            Resource: !Sub '${CatalogBucket.Arn}/catalogs/v1/current.json'
+  CatalogLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/tokyo-regional-catalog
+      RetentionInDays: 14
+  CatalogRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReadPublishedCatalog
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub '${CatalogBucket.Arn}/catalogs/v1/current.json'
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt CatalogLogs.Arn
+  CatalogFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: tokyo-regional-catalog
+      Runtime: python3.12
+      Handler: ec2_catalog_lambda.handler
+      Architectures: [arm64]
+      Role: !GetAtt CatalogRole.Arn
+      MemorySize: 256
+      Timeout: 5
+      ReservedConcurrentExecutions: 5
+      Environment:
+        Variables:
+          CATALOG_BUCKET: !Ref CatalogBucket
+          CATALOG_KEY: catalogs/v1/current.json
+          ALB_ACCOUNT_ID: !Ref AWS::AccountId
+          ALB_TARGET_GROUP_NAME: tokyo-regional-catalog
+      Code:
+        # GitHub Actions replaces this bootstrap code before the listener rule is enabled.
+        ZipFile: |
+          def handler(event, context):
+              return {"statusCode": 503, "body": "catalog is initializing", "multiValueHeaders": {}}
+  BootstrapVersion:
+    Type: AWS::Lambda::Version
+    Properties:
+      FunctionName: !Ref CatalogFunction
+  CatalogAlias:
+    Type: AWS::Lambda::Alias
+    Properties:
+      Name: live
+      FunctionName: !Ref CatalogFunction
+      FunctionVersion: !GetAtt BootstrapVersion.Version
+  CatalogTarget:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: tokyo-regional-catalog
+      TargetType: lambda
+      HealthCheckEnabled: false
+      Targets: !If [RegisterTarget, [{Id: !Ref CatalogAlias}], !Ref AWS::NoValue]
+      TargetGroupAttributes:
+        - Key: lambda.multi_value_headers.enabled
+          Value: 'true'
+  CatalogInvocation:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref CatalogAlias
+      Action: lambda:InvokeFunction
+      Principal: elasticloadbalancing.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Ref CatalogTarget
+  CatalogRoute:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Condition: AddRoute
+    DependsOn: CatalogInvocation
+    Properties:
+      ListenerArn: !Ref ListenerArn
+      Priority: 10
+      Conditions:
+        - Field: http-request-method
+          HttpRequestMethodConfig: {Values: [GET]}
+        - Field: path-pattern
+          PathPatternConfig: {Values: [/v1/grid, /v1/osm/tiles, /v1/plateau/tiles]}
+        - !If
+          - Pilot
+          - Field: http-header
+            HttpHeaderConfig:
+              HttpHeaderName: X-Regional-Catalog-Pilot
+              Values: ['lambda-v1']
+          - !Ref AWS::NoValue
+      Actions:
+        - Type: forward
+          TargetGroupArn: !Ref CatalogTarget
+  GitHubCatalogPublisher:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubOidcProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref GitHubSubject
+      Policies:
+        - PolicyName: PublishOnlyCatalogFunction
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [lambda:UpdateFunctionCode, lambda:GetFunction, lambda:GetFunctionConfiguration,
+                         lambda:InvokeFunction, lambda:PublishVersion, lambda:GetAlias, lambda:UpdateAlias]
+                Resource: !GetAtt CatalogFunction.Arn
+Outputs:
+  CatalogBucketName: {Value: !Ref CatalogBucket}
+  FunctionName: {Value: !Ref CatalogFunction}
+  TargetGroupArn: {Value: !Ref CatalogTarget}
+  PublishRoleArn: {Value: !GetAtt GitHubCatalogPublisher.Arn}

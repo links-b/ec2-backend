@@ -3,33 +3,31 @@
 import argparse
 from collections import OrderedDict
 from dataclasses import dataclass
-from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
 import math
 from pathlib import Path
 import re
-import ssl
 from threading import BoundedSemaphore, Lock
 import time
-from urllib.parse import parse_qsl, unquote
+from urllib.parse import parse_qsl
 
 import zstandard as zstd
 
 from ec2_blocks import BLOCK, FORMAT, point_blocks, read_points, read_window
 from ec2_format import (FRAMES, INTERVAL, LAYERS, SLOT_PATTERN, TILE, WORLD,
                         current_slot, latest_window, name_at, oldest_slot, time_of, utc)
-from ec2_geo import LOCAL_CRS, cell_center, raster_cell, unproject
+from ec2_geo import LOCAL_CRS, cell_center, raster_cell
+from ec2_grid import grid_metadata
 from ec2_lightmap_api import ROUTES as LIGHTMAP_ROUTES, LightmapData
 from ec2_map_data import ROUTES as MAP_ROUTES, MapData, MapDataError
 from ec2_pedestrian import ROUTE_PATH, SEARCH_PATH, PedestrianData, PedestrianError
 from ec2_readiness import DataReadiness, completed_slots
-from geo_origin import EARTH_RADIUS, LAT, LON, RADIUS
-from regional_store import NORTH, WEST
+from ec2_request_identity import LEAF_HEADER, leaf_fingerprint
+from geo_origin import NORTH, WEST
 from solar import solar_position
 
-LEAF_HEADER = 'X-Amzn-Mtls-Clientcert-Leaf'
 MAX_BLOCKS = 24
 MAX_RAW_BYTES = 2 * 1024 ** 2
 MAX_EDGE = 1024
@@ -37,11 +35,6 @@ MAX_IDENTITIES = 1024
 MAX_SAMPLES = 16
 RASTER_ROUTES = ('/v1/snapshots', '/v1/snapshot', '/v1/grid', '/v1/region', '/v1/samples')
 PUBLIC_ROUTES = {*RASTER_ROUTES, *MAP_ROUTES, *LIGHTMAP_ROUTES, SEARCH_PATH, ROUTE_PATH}
-LAYER_DESCRIPTIONS = {
-    'uv': {'meaning': 'modeled_uv_relative_to_clear_open_sky_at_same_sun_angle', 'unit': 'percent'},
-    'solar': {'meaning': 'modeled_direct_shortwave_on_a_horizontal_surface', 'unit': 'W/m2'},
-    'wind': {'meaning': 'modeled_vertical_air_velocity', 'unit': 'mm/s', 'height_agl_m': 10, 'positive': 'up'}
-}
 LOG = logging.getLogger('regional-api')
 
 
@@ -76,20 +69,6 @@ def parse_slot(value, end):
     if not oldest_slot(end) <= stamp <= end:
         raise RequestError(404, 'snapshot_unavailable')
     return stamp
-
-
-def grid_metadata():
-    west, south = unproject(WEST, NORTH + WORLD)
-    east, north = unproject(WEST + WORLD, NORTH)
-    return {
-        'crs': LOCAL_CRS, 'geographic_crs': 'OGC:CRS84', 'geographic_axis_order': ['longitude', 'latitude'],
-        'projection': 'scaled_spherical_mercator', 'projection_origin_wgs84': [LON, LAT],
-        'earth_radius_m': EARTH_RADIUS, 'projected_radius_m': RADIUS, 'local_axes': ['east', 'south'],
-        'origin_m': [WEST, NORTH], 'cell_m': 1, 'raster_shape': [WORLD, WORLD],
-        'cell_registration': 'center', 'bounds_wgs84': [west, south, east, north],
-        'slot_interval_s': INTERVAL, 'layers': {name: {**info, **LAYER_DESCRIPTIONS[name]}
-                                                     for name, info in LAYERS.items()},
-    }
 
 
 def sample_data(location, cell, values, when):
@@ -144,20 +123,10 @@ class Region:
 
 
 def client_identity(headers):
-    values = headers.get_all(LEAF_HEADER) or []
-    if len(values) != 1 or len(values[0]) > 12_000:
-        raise RequestError(403, 'client_identity_required')
     try:
-        pem = unquote(values[0], errors='strict')
-        match = re.fullmatch(r'-----BEGIN CERTIFICATE-----\s+([A-Za-z0-9+/=\s]+)-----END CERTIFICATE-----\s*', pem)
-        if not match:
-            raise ValueError
-        der = ssl.PEM_cert_to_DER_cert(pem.strip())
-        if not der:
-            raise ValueError
+        return leaf_fingerprint(headers.get_all(LEAF_HEADER) or [])
     except ValueError as exc:
-        raise RequestError(403, 'invalid_client_identity') from exc
-    return sha256(der).digest()
+        raise RequestError(403, str(exc)) from exc
 
 
 class Limits:

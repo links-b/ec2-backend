@@ -8,7 +8,7 @@ tmp=$(mktemp -d)
 trap 'find "$tmp" -depth -delete' EXIT
 mkdir -p "$tmp/scripts" "$tmp/wheels" "$tmp/deploy"
 cp scripts/*.py "$tmp/scripts/"
-cp infra/split/install-api-host.sh infra/split/install-static-data.py \
+cp infra/split/install-api-host.sh infra/split/install-static-data.py infra/split/publish_map_catalog.py \
   infra/split/tokyo-regional-api.service infra/split/tokyo-frame-mirror.service \
   infra/split/tokyo-lighting-mirror.service infra/split/tokyo-lighting-mirror.timer "$tmp/"
 cp infra/deploy/deploy.py infra/deploy/run-service.sh infra/deploy/install-host.sh "$tmp/deploy/"
