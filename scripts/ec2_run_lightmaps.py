@@ -93,7 +93,7 @@ def publish(bucket, root, revision):
         subprocess.run(["aws", "s3", "cp", "--no-cli-pager", "--only-show-errors", str(path),
                         f"s3://{bucket}/{key}"], check=True, timeout=1800)
 
-    prefix = f"{PREFIX}/{revision}"
+    prefix = f"{PREFIX}/releases/{revision}"
     for path in release_files(root):
         upload(path, f"{prefix}/{path.relative_to(root).as_posix()}")
     upload(root / "manifest.json", f"{prefix}/manifest.json")
