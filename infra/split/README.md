@@ -1,17 +1,6 @@
 # 計算・配信インスタンスの分離
 
-```mermaid
-flowchart LR
-    Compute["計算 EC2"]
-    Archive["非公開 S3"]
-    Serve["配信 EC2"]
-    Edge["ALB・mTLS・WAF"]
-    Client["iOS / CLI"]
-    Compute -->|VPC Endpoint 経由で公開| Archive
-    Archive -->|VPC Endpoint 経由で読み取り| Serve
-    Client -->|mTLS| Edge
-    Edge -->|VPC 内の TCP 8765| Serve
-```
+[![計算 EC2、非公開 S3、配信 EC2 のデータ転送と、iOS から ALB を通る双方向の API 通信](../../docs/diagrams/aws-compute-serving-split.png)](../../docs/diagrams/aws-compute-serving-split.png)
 
 計算 EC2 の `tokyo-frame-publisher` が、完成済みの 1 m 格子をシャードごとの
 tar として非公開 S3 の `frames/<UTC スロット>/` に送る。各 tar は既存の
