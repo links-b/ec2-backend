@@ -6,9 +6,9 @@ import numpy as np
 import zstandard as zstd
 
 from ec2_format import FRAMES, LAYERS, SHARD, TILE, WORLD, name_at
+from ec2_snapshot_catalog import FORMAT as FORMAT
 
 BLOCK = 256
-FORMAT = "tokyo-regional-1m-zstd256-v1"
 SUFFIX = ".zstb"
 
 

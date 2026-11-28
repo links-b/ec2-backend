@@ -15,17 +15,17 @@ from urllib.parse import parse_qsl
 
 import zstandard as zstd
 
-from ec2_blocks import BLOCK, FORMAT, point_blocks, read_points, read_window
+from ec2_blocks import BLOCK, point_blocks, read_points, read_window
 from ec2_format import (FRAMES, INTERVAL, LAYERS, SLOT_PATTERN, TILE, WORLD,
                         current_slot, latest_window, name_at, oldest_slot, time_of, utc)
-from ec2_geo import LOCAL_CRS, cell_center, raster_cell
+from ec2_geo import cell_center, raster_cell
 from ec2_grid import grid_metadata
 from ec2_lightmap_api import ROUTES as LIGHTMAP_ROUTES, LightmapData
 from ec2_map_data import ROUTES as MAP_ROUTES, MapData, MapDataError
 from ec2_pedestrian import ROUTE_PATH, SEARCH_PATH, PedestrianData, PedestrianError
-from ec2_readiness import DataReadiness, completed_slots
+from ec2_readiness import DataReadiness
+from ec2_snapshot_catalog import completed_slots, listing, provenance
 from ec2_request_identity import LEAF_HEADER, leaf_fingerprint
-from geo_origin import NORTH, WEST
 from solar import solar_position
 
 MAX_BLOCKS = 24
@@ -268,9 +268,7 @@ class Handler(BaseHTTPRequestHandler):
             self.charge(identity, 1)
             if query:
                 raise RequestError(400, 'unexpected_query')
-            data = {'format': FORMAT, 'cell_m': 1, 'origin_m': [WEST, NORTH],
-                    'crs': LOCAL_CRS, 'slot_interval_s': INTERVAL,
-                    'raster_shape': [WORLD, WORLD], 'layers': LAYERS, 'slots_utc': completed_slots(self.server.root)}
+            data = listing(completed_slots(self.server.root))
             return 200, json.dumps(data).encode(), 'application/json', []
         if path == '/v1/grid':
             self.charge(identity, 1)
@@ -320,9 +318,7 @@ class Handler(BaseHTTPRequestHandler):
             index = json.loads((self.server.root / slot / 'index.json').read_text())
         except FileNotFoundError as exc:
             raise RequestError(404, 'snapshot_unavailable') from exc
-        data = {'slot_utc': slot, 'timestamp_utc': utc(stamp).isoformat(), 'source': index.get('source'),
-                'satellite_cloud': index.get('satellite_cloud'),
-                'wind_model': index.get('wind_model', {'method': 'jma-msm-diagnostic', 'height_m': 10})}
+        data = provenance(slot, index)
         return 200, json.dumps(data).encode(), 'application/json', []
 
     def samples(self, query, identity):

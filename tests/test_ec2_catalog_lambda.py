@@ -10,9 +10,11 @@ from unittest.mock import Mock, patch
 from urllib.parse import quote
 
 import ec2_catalog_lambda as api
+from ec2_format import INTERVAL, SLOT_COUNT, name_at
 from ec2_grid import grid_metadata
 from ec2_map_data import MapData, encode_json
 from ec2_request_identity import LEAF_HEADER
+from ec2_snapshot_catalog import listing, provenance
 
 
 ACCOUNT = "123456789012"
@@ -29,9 +31,10 @@ class CatalogLambdaTests(unittest.TestCase):
         })
         env.start()
         self.addCleanup(env.stop)
-        cache = patch.object(api, "_catalog", None)
-        cache.start()
-        self.addCleanup(cache.stop)
+        for name in ("_catalog", "_snapshot"):
+            cache = patch.object(api, name, None)
+            cache.start()
+            self.addCleanup(cache.stop)
 
     def event(self, path, **kwargs):
         return {
@@ -106,3 +109,36 @@ class CatalogLambdaTests(unittest.TestCase):
         self.assertEqual(reply["statusCode"], 503)
         self.assertEqual(reply["multiValueHeaders"]["Retry-After"], ["1"])
         self.assertLess(len(json.dumps(reply)), 1024)
+
+
+    def test_snapshot_window_and_detail_have_the_shared_wire_shape(self):
+        now = 1_800_000_000
+        slots = [name_at(now - index * INTERVAL) for index in range(SLOT_COUNT)]
+        items = {slot: provenance(slot, {"source": "forecast", "satellite_cloud": True}) for slot in slots}
+        with patch.object(api, "read_object", return_value={"schema": 1, "slots": items}) as source:
+            with patch.object(api, "current_slot", return_value=now):
+                reply = api.handler(self.event("/v1/snapshots"), None)
+                self.assertEqual(reply["statusCode"], 200)
+                self.assertEqual(json.loads(reply["body"]), listing(slots))
+                detail = self.event("/v1/snapshot", multiValueQueryStringParameters={"slot": slots[:1]})
+                self.assertEqual(json.loads(api.handler(detail, None)["body"]), items[slots[0]])
+                detail["multiValueQueryStringParameters"]["slot"] = [name_at(now + INTERVAL)]
+                self.assertEqual(api.handler(detail, None)["statusCode"], 404)
+            source.assert_called_once_with(api.SNAPSHOT_KEY)
+
+    def test_snapshot_query_validated_before_object_access(self):
+        with patch.object(api, "read_object") as source:
+            event = self.event("/v1/snapshot", multiValueQueryStringParameters={"slot": ["wrong"]})
+            self.assertEqual(api.handler(event, None)["statusCode"], 400)
+            event["multiValueQueryStringParameters"]["slot"] = ["20261128T120000Z"] * 2
+            self.assertEqual(api.handler(event, None)["statusCode"], 400)
+            source.assert_not_called()
+
+    def test_partial_or_stale_snapshot_catalog_cannot_be_served(self):
+        now = 1_800_000_000
+        old = [name_at(now - (index + 3) * INTERVAL) for index in range(SLOT_COUNT)]
+        items = {slot: provenance(slot, {}) for slot in old}
+        with patch.object(api, "current_slot", return_value=now):
+            for incomplete in (items, dict(list(items.items())[:-1]), []):
+                with patch.object(api, "read_object", return_value={"schema": 1, "slots": incomplete}):
+                    self.assertEqual(api.handler(self.event("/v1/snapshots"), None)["statusCode"], 503)

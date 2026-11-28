@@ -14,6 +14,6 @@ aws ec2 describe-vpc-endpoints --vpc-endpoint-ids "$endpoint" \
   jq --arg resource "arn:aws:s3:::$bucket/catalogs/v1/current.json" --arg role "$writer" '
     .Statement |= (map(select(.Sid != "PublishRegionalCatalogEnvelope")) + [{
       Sid:"PublishRegionalCatalogEnvelope", Effect:"Allow", Principal:"*", Action:"s3:PutObject",
-      Resource:$resource, Condition:{ArnEquals:{"aws:PrincipalArn":$role}}
+      Resource:[$resource, ($resource | sub("catalogs/v1/current.json$"; "snapshots/v1/current.json"))], Condition:{ArnEquals:{"aws:PrincipalArn":$role}}
     }])' > "$policy"
 aws ec2 modify-vpc-endpoint --vpc-endpoint-id "$endpoint" --policy-document "file://$policy"

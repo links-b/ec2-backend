@@ -33,7 +33,7 @@ validates a smaller bound to leave room for headers and JSON encoding.
    Install the serving catalog publisher and seed the current map envelopes.
 3. Set the GitHub Variables `CATALOG_DEPLOY_ROLE_ARN`, `CATALOG_FUNCTION_NAME` and
    `CATALOG_TARGET_GROUP_ARN` from the stack outputs. The workflow builds the
-   function from protected main, invokes the unpublished candidate for all three
+   function from protected main, invokes the unpublished candidate for the catalog paths
    routes, and publishes a version before moving the `live` alias. Its role can
    update only the catalog function and alias.
 4. Deploy the existing ALB stack with `RegionalApiRulePriority=100`. Confirm that
@@ -47,5 +47,27 @@ validates a smaller bound to leave room for headers and JSON encoding.
    normal query errors, and that requests without a client certificate cannot
    reach either target.
 6. Set `RouteStage=live` after those checks. Verify the exact three paths and an
-   EC2-only path such as `/v1/snapshots`. To roll back, set `RouteStage=off` to
+   EC2-only path such as `/v1/samples`. To roll back, set `RouteStage=off` to
    remove the catalog listener rule and resume serving all paths from EC2.
+
+
+## Environmental snapshot catalog
+
+The serving EC2 projects the 48 contiguous, locally activated raster slots to
+`snapshots/v1/current.json` after mirroring. The same publisher role and private
+S3 endpoint write the exact key. Lambda verifies the S3 SHA-256 and rejects
+partial or stale manifests before answering `/v1/snapshots` and `/v1/snapshot`.
+Large environmental bodies continue to use the existing API target.
+
+Apply the stack and endpoint policy before the first publish. The catalog
+deployment must pass its candidate probes for all 48 slots plus provenance for
+the latest slot before updating the live alias. Set `SnapshotRouteStage=pilot`
+to test on the existing listener with `X-Regional-Snapshot-Pilot: lambda-v1`.
+Set it to `live` after normal and conditional tests and use `off` to route both
+methods back to EC2 independently of the other catalogs. During a half-hour
+rollover the catalog can lag raster activation by the mirror polling interval
+and a three-second Lambda cache. Clients should refresh the list after a 404
+on a slot that aged out.
+
+`CatalogConcurrency` reserves capacity on the shared function. Size it within
+the region's unreserved-pool constraints and watch `Throttles` and p95 duration.
