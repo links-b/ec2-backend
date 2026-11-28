@@ -43,6 +43,15 @@ class RegionApiTests(unittest.TestCase):
     def region(self, params='row=9999&col=9999&height=2&width=2'):
         return f'/v1/region?slot={self.slot}&layer=wind&{params}'
 
+    def test_readiness_reports_data_failure_without_affecting_liveness(self):
+        with patch.object(self.server.readiness, 'unavailable', side_effect=[('lighting',), ()]):
+            status, _, body = self.get('/ready')
+            self.assertEqual(status, 503)
+            self.assertEqual(json.loads(body), {'unavailable': ['lighting']})
+            self.assertEqual(self.get('/health')[0], 200)
+            self.assertEqual(self.get('/ready')[0], 200)
+            self.assertEqual(self.get('/v1/ready', self.header)[0], 404)
+
     def test_previous_48_slots_are_visible_while_next_slot_is_incomplete(self):
         now = current_slot()
         root = self.server.root

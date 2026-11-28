@@ -24,6 +24,7 @@ from ec2_geo import LOCAL_CRS, cell_center, raster_cell, unproject
 from ec2_lightmap_api import ROUTES as LIGHTMAP_ROUTES, LightmapData
 from ec2_map_data import ROUTES as MAP_ROUTES, MapData, MapDataError
 from ec2_pedestrian import ROUTE_PATH, SEARCH_PATH, PedestrianData, PedestrianError
+from ec2_readiness import DataReadiness, completed_slots
 from geo_origin import EARTH_RADIUS, LAT, LON, RADIUS
 from regional_store import NORTH, WEST
 from solar import solar_position
@@ -48,12 +49,6 @@ class RequestError(Exception):
     def __init__(self, status, message):
         super().__init__(message)
         self.status = status
-
-
-def completed_slots(root):
-    end = latest_window(root)
-    return [name_at(stamp) for stamp in range(end, oldest_slot(end) - INTERVAL, -INTERVAL)
-            if (root / name_at(stamp) / 'index.json').is_file()]
 
 
 def block_span(start, length):
@@ -200,6 +195,7 @@ class RegionalServer(ThreadingHTTPServer):
         self.map_data = MapData(map_root)
         self.pedestrian = PedestrianData(pedestrian_root)
         self.lightmaps = LightmapData(lighting_root)
+        self.readiness = DataReadiness(root, map_root, pedestrian_root, lighting_root)
         self.limits = Limits()
         self.worker_slots = BoundedSemaphore(workers)
         super().__init__(address, Handler)
@@ -239,7 +235,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_request(self, code='-', size='-'):
         path = self.path.partition('?')[0]
-        if path == '/health' and code == 200:
+        if path == '/ready' or (path == '/health' and code == 200):
+            # Product-level readiness changes are logged once per transition.
             return
         LOG.info('status=%s route=%s', code, path if path == '/health' or path in PUBLIC_ROUTES else 'other')
 
@@ -278,6 +275,10 @@ class Handler(BaseHTTPRequestHandler):
             if not self.server.root.is_dir():
                 raise RequestError(503, 'storage_unavailable')
             return 200, b'{}', 'application/json', []
+        if self.path == '/ready':
+            unavailable = self.server.readiness.unavailable()
+            return (503 if unavailable else 200, json.dumps({'unavailable': unavailable}).encode(),
+                    'application/json', [])
         path, _, query = self.path.partition('?')
         if path not in PUBLIC_ROUTES:
             raise RequestError(404, 'unknown_route')
