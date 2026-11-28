@@ -1,12 +1,18 @@
 from base64 import b64encode
 from hashlib import sha256
+from importlib.util import module_from_spec, spec_from_file_location
 import json
 from pathlib import Path
+from subprocess import CalledProcessError
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from publish_map_catalog import CATALOGS, KEY, export, publish, publish_if_configured
+from publish_map_catalog import CATALOGS, KEY, STAMP, configured_bucket, export, publish
+
+installer_spec = spec_from_file_location("static_data_installer", Path(__file__).with_name("install-static-data.py"))
+installer = module_from_spec(installer_spec)
+installer_spec.loader.exec_module(installer)
 
 
 class CatalogPublicationTest(unittest.TestCase):
@@ -18,23 +24,27 @@ class CatalogPublicationTest(unittest.TestCase):
             "plateau": {"dataset": "東京", "tiles": [{"id": "53394611", "bounds": [139, 35, 140, 36]}]},
             "osm": {"format": "mvt", "attribution": "© OpenStreetMap contributors"},
         }
+        self.release = self.make_release(self.catalogs)
+        self.revision = self.release.name
+        (self.root / "map-data").symlink_to(self.release, target_is_directory=True)
+
+    def make_release(self, catalogs):
         values = {
-            path: json.dumps(self.catalogs[name], ensure_ascii=False).encode() + b"\n"
+            path: json.dumps(catalogs[name], ensure_ascii=False).encode() + b"\n"
             for name, path in CATALOGS.items()
         }
         entries = [
             {"path": path, "bytes": len(body), "sha256": sha256(body).hexdigest()} for path, body in values.items()
         ]
         manifest = json.dumps({"files": entries}).encode()
-        self.revision = sha256(manifest).hexdigest()
-        self.release = self.root / ".static-releases" / "map" / self.revision
-        self.release.mkdir(parents=True)
-        (self.root / "map-data").symlink_to(self.release, target_is_directory=True)
-        (self.release / "manifest.json").write_bytes(manifest)
+        release = self.root / ".static-releases" / "map" / sha256(manifest).hexdigest()
+        release.mkdir(parents=True)
+        (release / "manifest.json").write_bytes(manifest)
         for path, body in values.items():
-            file = self.release / path
+            file = release / path
             file.parent.mkdir(parents=True)
             file.write_bytes(body)
+        return release
 
     def test_export_preserves_both_catalogs(self):
         revision, body = export(self.root, self.revision)
@@ -64,9 +74,36 @@ class CatalogPublicationTest(unittest.TestCase):
         aws.assert_called_once()
 
     def test_unconfigured_hosts_skip_upload(self):
-        with patch("publish_map_catalog.publish") as upload:
-            publish_if_configured(self.root, self.revision, self.root / "nonexistent")
+        self.assertIsNone(configured_bucket(self.root / "nonexistent"))
+
+    def test_preflight_leaves_active_map_unchanged_on_oversize(self):
+        too_large = {**self.catalogs, "plateau": {**self.catalogs["plateau"], "label": "東" * 170000}}
+        candidate = self.make_release(too_large)
+        with patch.object(installer, "ROOT", self.root), patch.object(installer, "configured_bucket",
+            return_value="catalog-bucket"), patch.object(installer, "publish") as upload:
+            with self.assertRaisesRegex(ValueError, "exceeds the Lambda response size limit"):
+                installer.activate("map-bucket", "map", candidate.name, candidate.parent)
         upload.assert_not_called()
+        self.assertEqual((self.root / "map-data").resolve(), self.release)
+
+    def test_failed_upload_is_retried_once_then_stamped(self):
+        candidate = self.make_release({**self.catalogs, "plateau": {**self.catalogs["plateau"], "label": "new"}})
+        with patch("publish_map_catalog.subprocess.run") as aws:
+            self.assertTrue(publish("catalog-bucket", self.root))
+            stamp = self.release.parent / STAMP
+            previous = stamp.read_bytes()
+            aws.side_effect = [CalledProcessError(1, "aws"), None]
+            with patch.object(installer, "ROOT", self.root), patch.object(installer, "configured_bucket",
+                return_value="catalog-bucket"):
+                with self.assertRaises(CalledProcessError):
+                    installer.activate("map-bucket", "map", candidate.name, candidate.parent)
+            self.assertEqual((self.root / "map-data").resolve(), candidate)
+            self.assertTrue(self.release.is_dir())
+            self.assertEqual(stamp.read_bytes(), previous)
+            self.assertTrue(publish("catalog-bucket", self.root))
+            self.assertFalse(publish("catalog-bucket", self.root))
+        self.assertEqual(json.loads(stamp.read_bytes())["revision"], candidate.name)
+        self.assertEqual(aws.call_count, 3)
 
 
 if __name__ == "__main__":

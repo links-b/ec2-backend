@@ -11,10 +11,11 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import time
 
-from publish_map_catalog import publish_if_configured
+from publish_map_catalog import configured_bucket, export_release, publish
 
 ROOT = Path("/srv/tokyo-serve")
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -132,9 +133,10 @@ def activate(bucket, kind, checksum, releases, automatic=False):
     final = releases / checksum
     stage = releases / f".{checksum}.staging"
     public = ROOT / public_name
+    catalog_bucket = configured_bucket() if kind == "map" else None
     if public.is_symlink() and public.resolve() == final:
-        if kind == "map":
-            publish_if_configured(ROOT, checksum)
+        if catalog_bucket:
+            publish(catalog_bucket, ROOT, checksum)
         print(f"{kind} already active {checksum}")
         return
     old = public.resolve() if public.is_symlink() else None
@@ -192,12 +194,17 @@ def activate(bucket, kind, checksum, releases, automatic=False):
     if automatic and old and newest_slot(final / "manifest.json") < newest_slot(old / "manifest.json"):
         print("Ignoring lighting pointer older than the installed generation")
         return
+    catalog = export_release(final) if catalog_bucket else None
     link = public.with_suffix(".next")
     link.unlink(missing_ok=True)
     link.symlink_to(final.relative_to(ROOT))
     link.replace(public)
-    if kind == "map":
-        publish_if_configured(ROOT, checksum)
+    if catalog_bucket:
+        try:
+            publish(catalog_bucket, ROOT, checksum, catalog)
+        except (OSError, subprocess.SubprocessError):
+            print(f"Map generation {checksum} is active locally; catalog publication is pending", file=sys.stderr)
+            raise
     for release in releases.iterdir():
         if SHA256.fullmatch(release.name) and release not in (final, old):
             shutil.rmtree(release)
