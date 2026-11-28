@@ -6,7 +6,12 @@ root=/srv/tokyo-serve
 bucket=$1
 deploy_bucket=$2
 static_bucket=$3
-for name in "$bucket" "$static_bucket"; do
+catalog_bucket=${4:-}
+buckets=("$bucket" "$static_bucket")
+if [[ -n "$catalog_bucket" ]]; then
+  buckets+=("$catalog_bucket")
+fi
+for name in "${buckets[@]}"; do
   [[ "$name" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]
 done
 install -d -m 0755 "$root" "$root/scripts"
@@ -24,7 +29,12 @@ install -m 0644 "$here/tokyo-frame-mirror.service" /etc/systemd/system/tokyo-fra
 printf 'TOKYO_ARCHIVE_BUCKET=%s\n' "$bucket" > /etc/tokyo-frame-archive
 chmod 0644 /etc/tokyo-frame-archive
 bash "$here/deploy/install-host.sh" "$deploy_bucket" /usr/local/bin/uv serve
-install -m 0755 "$here/install-static-data.py" /usr/local/libexec/tokyo-ec2-deploy/
+install -m 0755 "$here/install-static-data.py" "$here/publish_map_catalog.py" /usr/local/libexec/tokyo-ec2-deploy/
+if [[ -n "$catalog_bucket" ]]; then
+  printf '%s\n' "$catalog_bucket" > /etc/.tokyo-map-catalog-bucket.next
+  chmod 0644 /etc/.tokyo-map-catalog-bucket.next
+  mv -T /etc/.tokyo-map-catalog-bucket.next /etc/tokyo-map-catalog-bucket
+fi
 install -m 0644 "$here/tokyo-lighting-mirror.service" "$here/tokyo-lighting-mirror.timer" /etc/systemd/system/
 printf 'TOKYO_STATIC_INGEST_BUCKET=%s\n' "$static_bucket" > /etc/tokyo-static-ingest
 chmod 0644 /etc/tokyo-static-ingest

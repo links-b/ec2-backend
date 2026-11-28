@@ -14,6 +14,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 import time
 
+from publish_map_catalog import publish_if_configured
+
 ROOT = Path("/srv/tokyo-serve")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 LIGHTING_SLOT = re.compile(r"slots/(\d{8}T\d{2}(?:00|30)00Z)\.sqlite3")
@@ -131,6 +133,8 @@ def activate(bucket, kind, checksum, releases, automatic=False):
     stage = releases / f".{checksum}.staging"
     public = ROOT / public_name
     if public.is_symlink() and public.resolve() == final:
+        if kind == "map":
+            publish_if_configured(ROOT, checksum)
         print(f"{kind} already active {checksum}")
         return
     old = public.resolve() if public.is_symlink() else None
@@ -192,6 +196,8 @@ def activate(bucket, kind, checksum, releases, automatic=False):
     link.unlink(missing_ok=True)
     link.symlink_to(final.relative_to(ROOT))
     link.replace(public)
+    if kind == "map":
+        publish_if_configured(ROOT, checksum)
     for release in releases.iterdir():
         if SHA256.fullmatch(release.name) and release not in (final, old):
             shutil.rmtree(release)

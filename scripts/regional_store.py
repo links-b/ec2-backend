@@ -7,14 +7,15 @@ import zlib
 
 import numpy as np
 
+from geo_origin import NORTH as NORTH, WEST as WEST, WORLD
+
 DIRECTORY = Path("data/regional")
 DB = DIRECTORY / "maps.sqlite3"
 CELL = 100
-SIZE = 3000
+SIZE = WORLD // CELL
 DETAIL_CELL = 1
 FORCING_STEP = 20_000
 FORCING_SIZE = SIZE * CELL // FORCING_STEP + 1
-WEST, NORTH = -180_000, -170_000
 INTERVAL = 300
 SLOT_COUNT = 24 * 3600 // INTERVAL
 CONVECTION_LIMIT = 0.10
