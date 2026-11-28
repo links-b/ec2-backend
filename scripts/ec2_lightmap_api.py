@@ -6,7 +6,7 @@ import re
 import sqlite3
 
 from ec2_format import INTERVAL, SLOT_PATTERN, time_of, utc
-from ec2_map_data import (GLB, MAX_ASSET_BYTES, MapDataError, encode_json, overlaps, parse_bbox,
+from ec2_map_data import (GLB, MAX_ASSET_BYTES, SHA256, MapDataError, encode_json, overlaps, parse_bbox,
                           read_query, reader, response)
 
 
@@ -140,6 +140,8 @@ class LightmapData:
         if result is None:
             raise LightmapDataError(404, "lighting_tile_not_found")
         body, etag, atlas = result
+        if not isinstance(atlas, str) or not SHA256.fullmatch(atlas):
+            raise ValueError("Invalid stored lighting atlas")
         extra = [("X-Lighting-Atlas", atlas)]
         if revision is not None:
             if revision != etag:

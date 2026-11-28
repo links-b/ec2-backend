@@ -5,10 +5,11 @@ import sqlite3
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
-from ec2_encode_lightmap import KTX_MAGIC, PNG_MAGIC, dilated_lighting, png
+from ec2_encode_lightmap import KTX_MAGIC, PNG_MAGIC, dilated_lighting, encode_surface, png, resized_appearance
 from ec2_lightmap_api import LightmapData, LightmapDataError
 from ec2_prepare_lightmap import glb, ground_cell
 
@@ -16,6 +17,7 @@ from ec2_prepare_lightmap import glb, ground_cell
 TILE = "53394611"
 ATLAS = "a" * 64
 TEXTURE = "b" * 64
+MESH_ETAG = "c" * 64
 SLOT = "20261128T040000Z"
 
 
@@ -31,7 +33,7 @@ class LightmapTest(unittest.TestCase):
         self.glb = glb(points, faces, uv)
         with sqlite3.connect(self.root / "geometry.sqlite3") as db:
             db.execute("CREATE TABLE meshes (tile,atlas,surface,body,etag)")
-            db.execute("INSERT INTO meshes VALUES (?,?,?,?,?)", (TILE, ATLAS, "ground", gzip.compress(self.glb), "mesh"))
+            db.execute("INSERT INTO meshes VALUES (?,?,?,?,?)", (TILE, ATLAS, "ground", gzip.compress(self.glb), MESH_ETAG))
         with sqlite3.connect(self.root / "slots" / f"{SLOT}.sqlite3") as db:
             db.execute("CREATE TABLE tiles (tile,metadata)")
             db.execute("INSERT INTO tiles VALUES (?,?)", (TILE, '{"bounds":[139.75,35.67,139.78,35.69]}'))
@@ -95,6 +97,54 @@ class LightmapTest(unittest.TestCase):
         self.assertEqual(display[1, 5].tolist(), [188, 156, 0])
         self.assertEqual(display[0, 5].tolist(), [0, 0, 0])
         self.assertTrue(png(display).startswith(PNG_MAGIC))
+
+    def test_odd_atlas_box_filter_integrates_full_uv_extent(self):
+        pixels = np.zeros((1, 5, 3), dtype=np.float32)
+        pixels[:, 2:, :] = 1
+        scaled = resized_appearance(pixels, 2, 1)
+        np.testing.assert_allclose(scaled[..., 0], [[.2, 1.]])
+        np.testing.assert_allclose(scaled.mean(axis=(0, 1)), pixels.mean(axis=(0, 1)))
+
+    def test_dense_formats_downsample_independently(self):
+        width, height = 55, 47
+        valid = np.ones((height, width), dtype=bool)
+        rng = np.random.default_rng(43)
+        radiance = rng.random((height, width, 3), dtype=np.float32)
+        meta = {"width": width, "height": height, "valid_texels": width * height}
+
+        def fake_ktx(_encoder, source, _destination, _threads, encoded_w, encoded_h):
+            self.assertEqual(struct.unpack_from(">II", source.read_bytes(), 16), (encoded_w, encoded_h))
+            return bytes(encoded_w * encoded_h // 4)
+
+        with patch("ec2_encode_lightmap.MAX_ASSET_BYTES", 1000), patch("ec2_encode_lightmap.ktx2", fake_ktx):
+            output, rows = encode_surface(SLOT, TILE, ATLAS, "building", radiance, valid, meta, self.root, "fake", 1)
+        self.assertEqual((output["width"], output["height"]), (width, height))
+        textures = output["textures"]
+        self.assertEqual((textures["ktx2"]["width"], textures["ktx2"]["height"]), (width, height))
+        self.assertLess(textures["png"]["width"], width)
+        self.assertLess(textures["png"]["height"], height)
+        _, _, _, _, encoded_png, _ = rows[1]
+        self.assertEqual(struct.unpack_from(">II", encoded_png, 16),
+                         (textures["png"]["width"], textures["png"]["height"]))
+        self.assertLessEqual(len(encoded_png), 1000)
+
+        def oversized_ktx(_encoder, _source, _destination, _threads, encoded_w, encoded_h):
+            return bytes(encoded_w * encoded_h)
+
+        with patch("ec2_encode_lightmap.MAX_ASSET_BYTES", 1000), patch("ec2_encode_lightmap.ktx2", oversized_ktx):
+            output, rows = encode_surface(SLOT, TILE, ATLAS, "building", np.zeros_like(radiance), valid, meta,
+                                          self.root, "fake", 1)
+            revised, revised_rows = encode_surface(SLOT, TILE, "c" * 64, "building", np.zeros_like(radiance),
+                                                   valid, meta, self.root, "fake", 1)
+        textures = output["textures"]
+        self.assertLess(textures["ktx2"]["width"], width)
+        self.assertLess(textures["ktx2"]["height"], height)
+        self.assertEqual((textures["png"]["width"], textures["png"]["height"]), (width, height))
+        self.assertLessEqual(len(rows[0][4]), 1000)
+        for original, changed in zip(rows, revised_rows, strict=True):
+            self.assertEqual(original[4], changed[4])
+            self.assertNotEqual(original[5], changed[5])
+        self.assertNotEqual(textures["ktx2"]["path"], revised["textures"]["ktx2"]["path"])
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ MVT = "application/vnd.mapbox-vector-tile"
 GLB = "model/gltf-binary"
 MAX_ASSET_BYTES = 4 * 1024**2
 GZIP = b"\x1f\x8b"
+SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 class MapDataError(Exception):
@@ -76,6 +77,8 @@ def encode_json(obj):
 
 
 def response(body, content_type, request, max_age, headers=(), etag=None):
+    if etag is not None and (not isinstance(etag, str) or not SHA256.fullmatch(etag)):
+        raise ValueError("Invalid asset ETag")
     tag = f'"{etag or sha256(body).hexdigest()}"'
     supplied = (item.strip().removeprefix("W/") for item in request.get("If-None-Match", "").split(","))
     validators = [("ETag", tag), ("Cache-Control", f"private, max-age={max_age}")]

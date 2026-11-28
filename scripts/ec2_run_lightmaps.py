@@ -31,6 +31,23 @@ def digest(path):
         return file_digest(source, "sha256").hexdigest()
 
 
+def mesh_revision(manifest, tiles, overview):
+    revision = sha256(manifest)
+    keys = list(tiles)
+    if overview:
+        keys.extend(f"{tile}-overview" for tile in tiles)
+    for tile in sorted(keys):
+        for suffix in ("bin.gz", "mat.gz"):
+            name = f"{tile}.{suffix}"
+            revision.update(name.encode())
+            revision.update(bytes.fromhex(digest(MESH_DIR / name)))
+    return revision.hexdigest()
+
+
+def code_revision(*modules):
+    return [digest(SCRIPTS / f"{module}.py") for module in modules]
+
+
 def run(script, *arguments):
     subprocess.run([sys.executable, str(SCRIPTS / script), *map(str, arguments)], check=True)
 
@@ -165,14 +182,19 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         started = time.monotonic()
         slot = name_at(args.time.timestamp())
+        releases = output / "releases"
+        if args.publish_bucket and releases.is_dir() and slot < max(published_releases(releases), default=slot):
+            parser.error("Refusing to roll the current lighting release back to an older slot")
         geometry_settings = [args.building_resolution, args.ground_resolution, args.lod,
-                             digest(SCRIPTS / "ec2_prepare_lightmap.py")]
-        atlas_key = sha256(manifest + json_bytes(geometry_settings)).hexdigest()[:20]
+                             mesh_revision(manifest, sorted(available), args.lod == "overview"),
+                             code_revision("ec2_prepare_lightmap", "ec2_geo", "geo_origin")]
+        atlas_key = sha256(json_bytes(geometry_settings)).hexdigest()[:20]
         atlas_dir = output / "atlases" / atlas_key
         atlas_dir.mkdir(parents=True, exist_ok=True)
         raw_source = (args.cloud or args.weather).read_bytes()
         bake_settings = [atlas_key, args.samples, args.bounces, sha256(raw_source).hexdigest(),
-                         digest(SCRIPTS / "ec2_lightmap_bake.py")]
+                         code_revision("ec2_lightmap_bake", "gi_kernel", "cloud_model", "mesh_scene",
+                                       "regional_weather", "regional_store", "solar")]
         bake_key = sha256(json_bytes(bake_settings)).hexdigest()[:20]
         build = sha256(json_bytes([bake_key, selected, digest(SCRIPTS / "ec2_encode_lightmap.py")])).hexdigest()[:20]
         target = output / "releases" / f"{slot}-{build}"

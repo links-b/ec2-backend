@@ -5,9 +5,11 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime
+from functools import lru_cache
 import gzip
 from hashlib import sha256
 import json
+from math import sqrt
 from pathlib import Path
 import re
 import sqlite3
@@ -30,7 +32,7 @@ PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 MIP_LEVELS = 3
 
 
-def dilated_lighting(linear, coverage):
+def linear_appearance(linear, coverage):
     if linear.ndim != 3 or linear.shape[-1] != 3 or coverage.shape != linear.shape[:2]:
         raise ValueError("Invalid lightmap surface or coverage dimensions")
     pixels = np.array(linear, dtype=np.float32, copy=True)
@@ -47,9 +49,49 @@ def dilated_lighting(linear, coverage):
             pixels[dest][add] = pixels[src][add]
             valid[dest] |= add
     pixels = np.maximum(pixels, 0)
-    mapped = pixels / (1 + pixels)
-    srgb = np.where(mapped <= .0031308, 12.92 * mapped, 1.055 * np.power(mapped, 1 / 2.4) - .055)
+    return pixels / (1 + pixels)
+
+
+def srgb_pixels(linear):
+    srgb = np.where(linear <= .0031308, 12.92 * linear, 1.055 * np.power(linear, 1 / 2.4) - .055)
     return np.ascontiguousarray(np.rint(255 * srgb).astype(np.uint8))
+
+
+def dilated_lighting(linear, coverage):
+    return srgb_pixels(linear_appearance(linear, coverage))
+
+
+def box_axis(pixels, axis, size):
+    values = np.moveaxis(pixels, axis, 0)
+    if len(values) == size:
+        return pixels
+    # Integrate pixel overlap over uniformly spaced edges of the entire original image.
+    # This keeps UVs registered even when an atlas dimension is odd.
+    prefix = np.empty((len(values) + 1, *values.shape[1:]), dtype=np.float32)
+    prefix[0] = 0.
+    np.cumsum(values, axis=0, out=prefix[1:])
+    edges = np.linspace(0, len(values), size + 1)
+    offsets = edges.astype(np.intp)
+    fractions = (edges - offsets).astype(np.float32)[:, None, None]
+    integral = prefix[offsets] + fractions * values[np.minimum(offsets, len(values) - 1)]
+    return np.moveaxis(np.diff(integral, axis=0) * (size / len(values)), 0, axis)
+
+
+def resized_appearance(pixels, width, height):
+    return np.clip(box_axis(box_axis(pixels, 1, width), 0, height), 0, 1)
+
+
+def fitting_texture(width, height, encode, limit):
+    while True:
+        body = encode(width, height)
+        if not body:
+            raise ValueError("Encoder produced an empty lightmap texture")
+        if len(body) <= limit:
+            return body, width, height
+        if width == height == 1:
+            raise ValueError("Minimum-size lightmap texture exceeds response limit")
+        scale = min(.90, .95 * sqrt(limit / len(body)))
+        width, height = max(1, int(width * scale)), max(1, int(height * scale))
 
 
 def png_chunk(kind, payload):
@@ -69,16 +111,21 @@ def png(pixels):
                     png_chunk(b"sRGB", b"\0"), png_chunk(b"IDAT", compress(rows, 6)), png_chunk(b"IEND", b"")))
 
 
+def mip_count(width, height):
+    return min(MIP_LEVELS, max(width, height).bit_length())
+
+
 def ktx2(encoder, source, destination, threads, width, height):
-    subprocess.run([str(encoder), "create", "--format", "ASTC_6x6_SRGB_BLOCK",
-                    "--generate-mipmap", "--levels", str(MIP_LEVELS), "--mipmap-filter", "box",
+    levels = mip_count(width, height)
+    mipmaps = ["--generate-mipmap", "--levels", str(levels), "--mipmap-filter", "box"] if levels > 1 else []
+    subprocess.run([str(encoder), "create", "--format", "ASTC_6x6_SRGB_BLOCK", *mipmaps,
                     "--astc-quality", "fast", "--assign-tf", "srgb", "--zstd", "6",
                     "--threads", str(threads), str(source), str(destination)], check=True, timeout=300)
     payload = destination.read_bytes()
     if not payload.startswith(KTX_MAGIC):
         raise ValueError("KTX2 encoder produced an invalid signature")
     vk, _, w, h, _, _, _, mips, supercompression = struct.unpack_from("<9I", payload, len(KTX_MAGIC))
-    if (vk, w, h, mips, supercompression) != (VK_ASTC_6X6_SRGB, width, height, MIP_LEVELS, 2):
+    if (vk, w, h, mips, supercompression) != (VK_ASTC_6X6_SRGB, width, height, levels, 2):
         raise ValueError("Encoder produced unexpected KTX2 shape, format or supercompression")
     return payload
 
@@ -157,21 +204,31 @@ def encode_surface(slot, tile, atlas, surface, linear, valid, meta, work, encode
     height, width = meta["height"], meta["width"]
     if linear.shape != (height, width, 3) or valid.dtype != np.bool_ or int(valid.sum()) != meta["valid_texels"]:
         raise ValueError(f"Baked texel shape or coverage differs from atlas for {tile}/{surface}")
-    png_body = png(dilated_lighting(linear, valid))
-    source = work / "texture.png"
-    source.write_bytes(png_body)
-    ktx_body = ktx2(encoder, source, work / "texture.ktx2", threads, width, height)
+    appearance = linear_appearance(linear, valid)
+
+    @lru_cache(maxsize=2)
+    def png_at(w, h):
+        pixels = appearance if (w, h) == (width, height) else resized_appearance(appearance, w, h)
+        return png(srgb_pixels(pixels))
+
+    def ktx_at(w, h):
+        source = work / "texture.png"
+        source.write_bytes(png_at(w, h))
+        return ktx2(encoder, source, work / "texture.ktx2", threads, w, h)
+
     textures, rows = {}, []
-    for fmt, body, extra in (("ktx2", ktx_body, {"compression": "ASTC 6x6 sRGB + Zstandard",
-                                                "mip_levels": MIP_LEVELS}),
-                             ("png", png_body, {"compression": "PNG", "mip_levels": 1})):
-        if not 0 < len(body) <= MAX_ASSET_BYTES:
-            raise ValueError(f"{fmt} lightmap exceeds response limit for {tile}/{surface}")
-        etag = sha256(body).hexdigest()
+    codecs = (("ktx2", ktx_at, "ASTC 6x6 sRGB + Zstandard"), ("png", png_at, "PNG"))
+    for fmt, encode, compression in codecs:
+        body, encoded_width, encoded_height = fitting_texture(width, height, encode, MAX_ASSET_BYTES)
+        digest = sha256(bytes.fromhex(atlas))
+        digest.update(body)
+        etag = digest.hexdigest()
         rows.append((tile, atlas, surface, fmt, body, etag))
         textures[fmt] = {"path": (f"/v1/lighting/texture?slot={slot}&tile={tile}&surface={surface}&"
                                    f"format={fmt}&revision={etag}"),
-                         "bytes": len(body), "etag": etag, **extra}
+                         "bytes": len(body), "etag": etag, "compression": compression,
+                         "width": encoded_width, "height": encoded_height,
+                         "mip_levels": mip_count(encoded_width, encoded_height) if fmt == "ktx2" else 1}
     return {**meta, "textures": textures}, rows
 
 
