@@ -22,15 +22,28 @@ jobs:
         run: |
           pipx install uv==0.13.7
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Test locked Python environment
+      - name: Install locked CI dependencies
+        run: uv sync --locked --extra collector --extra lighting --group ci
+      - name: Static checks
         run: |
-          uv sync --locked --extra collector --extra lighting
+          uv run --no-sync ruff check scripts tests infra
+          uv run --no-sync python -m compileall -q scripts tests infra
+          find infra -name '*.sh' -print0 | xargs -0 -r -n 1 bash -n
+          lint="$RUNNER_TEMP/actionlint_1.7.12_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 -o "$lint" \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          printf '%s  %s\n' '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8' "$lint" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$lint" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes=
+      - name: Python tests
+        run: |
           PYTHONPATH=scripts uv run --no-sync python -m unittest discover -s tests
           PYTHONPATH=scripts uv run --no-sync python -c "import clouds, ec2_collect, ec2_cpu_archive, ec2_ingest"
           uv run --no-sync python -m unittest discover -s infra/deploy
-          uv run --no-sync python -m compileall -q scripts infra/deploy
-      - name: Verify offline EC2 wheels
-        run: bash infra/deploy/build-release.sh "$RUNNER_TEMP/backend-test.tar.gz"
+      - name: Boot and probe the offline EC2 release
+        run: |
+          bash infra/deploy/build-release.sh "$RUNNER_TEMP/backend-test.tar.gz"
+          bash infra/deploy/check-release.sh "$RUNNER_TEMP/backend-test.tar.gz"
 
   deploy:
     name: Deploy production to private EC2
