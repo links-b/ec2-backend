@@ -75,3 +75,20 @@ the region's unreserved-pool constraints and watch `Throttles` and p95 duration.
 stack before re-running the protected deployment, which verifies the selected
 configuration and pins it in the next immutable version. The stack adds a
 two-of-three-minute alarm on reserved-concurrency throttles.
+
+## PLATEAU footprint and overview payloads
+
+The isolated serving publisher puts two checksum-addressed packs plus their
+index in the private catalog bucket. Lambda makes one bounded S3 range read
+for a validated tile and preserves the original gzip bytes and ETag. An
+ETag match returns 304 without fetching the range. Candidate health checks
+require both gzip asset responses before promotion.
+
+Apply the stack and endpoint changes, then publish the current release's
+assets from the serving host. Set `AssetRouteStage=pilot` to test the
+authenticated `X-Regional-Asset-Pilot: lambda-v1` requests for
+`/v1/plateau/buildings` and `/v1/plateau/mesh?lod=overview`. Compare
+raw payload, encoding, ETag, and 304 responses with direct EC2 results.
+Use `live` after parity and `off` to return both requests to EC2.
+The listener leaves full PLATEAU meshes and larger raster or lighting
+payloads on the streaming EC2 API.

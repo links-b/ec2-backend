@@ -11,9 +11,11 @@ policy=$(mktemp)
 trap 'unlink "$policy"' EXIT
 aws ec2 describe-vpc-endpoints --vpc-endpoint-ids "$endpoint" \
   --query 'VpcEndpoints[0].PolicyDocument' --output text |
-  jq --arg resource "arn:aws:s3:::$bucket/catalogs/v1/current.json" --arg role "$writer" '
+  jq --arg prefix "arn:aws:s3:::$bucket" --arg role "$writer" '
     .Statement |= (map(select(.Sid != "PublishRegionalCatalogEnvelope")) + [{
       Sid:"PublishRegionalCatalogEnvelope", Effect:"Allow", Principal:"*", Action:"s3:PutObject",
-      Resource:[$resource, ($resource | sub("catalogs/v1/current.json$"; "snapshots/v1/current.json"))], Condition:{ArnEquals:{"aws:PrincipalArn":$role}}
+      Resource:[$prefix + "/catalogs/v1/current.json", $prefix + "/snapshots/v1/current.json",
+                $prefix + "/assets/v1/*/index.json", $prefix + "/assets/v1/*/plans.pack",
+                $prefix + "/assets/v1/*/overview.pack"], Condition:{ArnEquals:{"aws:PrincipalArn":$role}}
     }])' > "$policy"
 aws ec2 modify-vpc-endpoint --vpc-endpoint-id "$endpoint" --policy-document "file://$policy"

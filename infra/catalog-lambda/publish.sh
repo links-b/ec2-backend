@@ -36,20 +36,32 @@ if [[ $(jq -er .CodeSha256 "$dir/config.json") != "$digest" ]]; then
 fi
 aws lambda wait function-updated-v2 --function-name "$fn"
 slot=""
-for path in /v1/grid /v1/osm/tiles /v1/plateau/tiles /v1/snapshots /v1/snapshot; do
-  jq -n --arg path "$path" --arg target "$CATALOG_TARGET_GROUP_ARN" --arg slot "$slot" '
+tile=""
+for path in /v1/grid /v1/osm/tiles /v1/plateau/tiles /v1/snapshots /v1/snapshot \
+  /v1/plateau/buildings /v1/plateau/mesh; do
+  jq -n --arg path "$path" --arg target "$CATALOG_TARGET_GROUP_ARN" --arg slot "$slot" --arg tile "$tile" '
     {path:$path,httpMethod:"GET",requestContext:{elb:{targetGroupArn:$target}},
      multiValueHeaders:{"x-amzn-mtls-clientcert-leaf":["-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----"]},
-     multiValueQueryStringParameters:(if $path == "/v1/snapshot" then {slot:[$slot]} else {} end),
+     multiValueQueryStringParameters:(if $path == "/v1/snapshot" then {slot:[$slot]}
+       elif $path == "/v1/plateau/buildings" then {tile:[$tile]}
+       elif $path == "/v1/plateau/mesh" then {tile:[$tile],lod:["overview"]} else {} end),
      isBase64Encoded:false,body:""}' > "$dir/event"
   aws lambda invoke --function-name "$fn" --payload "fileb://$dir/event" "$dir/response" > "$dir/invoke.json"
   if ! jq -e 'has("FunctionError") | not' "$dir/invoke.json" >/dev/null ||
-     ! jq -e '.statusCode == 200 and (.body | fromjson | type == "object")' "$dir/response" >/dev/null; then
+     ! jq -e '.statusCode == 200' "$dir/response" >/dev/null; then
     printf 'Candidate failed for %s: ' "$path" >&2
     jq -c '{status:.statusCode, errorType:.errorType}' "$dir/response" >&2
     exit 1
   fi
-  if [[ $path == /v1/snapshots ]]; then
+  if [[ $path == /v1/plateau/buildings || $path == /v1/plateau/mesh ]]; then
+    jq -er '.isBase64Encoded and .multiValueHeaders["Content-Encoding"] == ["gzip"] and
+             (.body | startswith("H4sI"))' "$dir/response" >/dev/null
+  else
+    jq -e '.body | fromjson | type == "object"' "$dir/response" >/dev/null
+  fi
+  if [[ $path == /v1/plateau/tiles ]]; then
+    tile=$(jq -er '.body | fromjson | .tiles[0].id | select(test("^[0-9]{8}$"))' "$dir/response")
+  elif [[ $path == /v1/snapshots ]]; then
     slot=$(jq -er '.body | fromjson | .slots_utc | select(length == 48) | .[0]' "$dir/response")
   elif [[ $path == /v1/snapshot ]]; then
     jq -e --arg slot "$slot" '.body | fromjson | .slot_utc == $slot and (.wind_model | type == "object")' \
