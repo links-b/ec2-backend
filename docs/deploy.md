@@ -9,9 +9,10 @@ GitHubのロールはこのリポジトリの `main` の不変Subjectを信頼�
 ## 初回だけ必要な設定
 
 1. `infra/deploy/aws.yaml` を `CAPABILITY_IAM` 付きで東京リージョンに配備します。既存のGitHub OIDCプロバイダーがあればARNを渡します。対象EC2のVPC・プライベートサブネット・SG・既存インスタンスロールを指定します。2つのInterface EndpointにはAWS利用料がかかります。
-2. GitHub Repository Variablesに、スタック出力から `DEPLOY_BUCKET`、`DEPLOY_ROLE_ARN`、`DEPLOY_SSM_DOCUMENT` を登録し、`DEPLOY_INSTANCE_ID` に対象EC2 IDを登録します。
-3. EC2に `infra/deploy/deploy.py`、`run-service.sh`、`install-host.sh` と、Linux x86_64版の `uv` バイナリを管理者として配置し、`sudo bash install-host.sh <ArtifactBucket> <uvのパス>` を実行します。既存の `/srv/tokyo-compute/runtime/bin/python3.11` を利用します。
-4. Systems Managerで対象EC2が `Online` であることを確認し、PRを通常の手順で `main` にマージします。配備結果はActionsとSSM Run Commandで確認できます。GitHub Secretsへの長期認証情報の登録は不要です。
+2. 既存S3 Gateway Endpointのポリシーが制限付きの場合は、`bash infra/deploy/allow-s3-endpoint.sh <Endpoint ID> <ArtifactBucket> <EC2 Role ARN>` で既存の許可を保ったまま配備物の読み取りを追加します。
+3. GitHub Repository Variablesに、スタック出力から `DEPLOY_BUCKET`、`DEPLOY_ROLE_ARN`、`DEPLOY_SSM_DOCUMENT` を登録し、`DEPLOY_INSTANCE_ID` に対象EC2 IDを登録します。
+4. EC2に `infra/deploy/deploy.py`、`run-service.sh`、`install-host.sh` と、Linux x86_64版の `uv` バイナリを管理者として配置し、`sudo bash install-host.sh <ArtifactBucket> <uvのパス>` を実行します。既存の `/srv/tokyo-compute/runtime/bin/python3.11` を利用します。
+5. Systems Managerで対象EC2が `Online` であることを確認し、PRを通常の手順で `main` にマージします。配備結果はActionsとSSM Run Commandで確認できます。GitHub Secretsへの長期認証情報の登録は不要です。
 
 - [GitHubのOIDC Subject](https://docs.github.com/en/actions/reference/security/oidc)
 - [SSMのVPCエンドポイント](https://docs.aws.amazon.com/systems-manager/latest/userguide/setup-create-vpc.html)

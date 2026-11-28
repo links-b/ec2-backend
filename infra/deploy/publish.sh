@@ -11,7 +11,7 @@ fi
 temp=$(mktemp -d)
 trap 'find "$temp" -depth -delete' EXIT
 curl -fsS --retry 2 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-  "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -er '.value' > "$temp/oidc"
+  "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -erj '.value' > "$temp/oidc"
 aws sts assume-role-with-web-identity --role-arn "$DEPLOY_ROLE_ARN" --role-session-name "github-$GITHUB_RUN_ID" \
   --web-identity-token "file://$temp/oidc" --duration-seconds 900 --output json > "$temp/credentials"
 AWS_ACCESS_KEY_ID=$(jq -er '.Credentials.AccessKeyId' "$temp/credentials")
