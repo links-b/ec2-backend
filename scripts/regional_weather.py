@@ -99,14 +99,18 @@ def load(now, refresh=False):
         return cached
 
 
-def forcing(archive, stamp):
+def interpolate_jma(archive, stamp):
     stamps, data = archive
     if not stamps[0] <= stamp <= stamps[-1]:
         raise ValueError("Regional wind is outside the weather archive")
     right = min(int(np.searchsorted(stamps, stamp, side="right")), len(stamps) - 1)
     left = right - 1
     mix = (stamp - stamps[left]) / (stamps[right] - stamps[left])
-    cloud, east, south, vertical, terrain = np.moveaxis(data[left] + mix * (data[right] - data[left]), -1, 0)
+    return data[left] + mix * (data[right] - data[left])
+
+
+def forcing(archive, stamp):
+    cloud, east, south, vertical, terrain = np.moveaxis(interpolate_jma(archive, stamp), -1, 0)
     dz, dx = np.gradient(terrain, SPACING)
     convergence = np.gradient(east, SPACING, axis=1) + np.gradient(south, SPACING, axis=0)
     # Low-level vertical-motion diagnostic: background, terrain-following flow and mass convergence.
