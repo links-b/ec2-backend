@@ -1,0 +1,25 @@
+# Production goals and checkpoints
+
+Last verified on **2026-11-29 JST**. The checklist distinguishes checks completed on AWS from open release and handover work. Each new checkpoint should name the environment, the API or AWS observation, its UTC or JST timestamp, and the release or data revision when known.
+
+## Verified
+
+- [x] **Split AWS compute and serving.** The `c6a.32xlarge` raster worker and `c7i.large` API host are running with private addresses. The API target has ALB-only ingress. The old API unit and compute port 8765 were retired after cutover. The data path uses TLS through the private S3 Gateway Endpoint with separate publisher and reader IAM permissions. The hosts were `Online` in Systems Manager at 00:10 JST. [Data flow and rollback](../infra/split/README.md)
+- [x] **Restore 48 real raster slots through the edge.** Authenticated `GET /v1/snapshots` returned 48 consecutive 30-minute slots at 00:10 JST. The visible window was `20261127T150000Z` through `20261128T143000Z`, the latest complete window at the time. A 512 × 512 wind region decoded at both ends of that window. mTLS rejects a connection without an enrolled client certificate. [Client API](api.md)
+- [x] **Automate production deploys.** Changes reach protected `main` by pull request. The GitHub OIDC workflow applies offline `uv` releases to compute and serving through the fixed Systems Manager document and checks service health. [Deploy and rollback](deploy.md)
+- [x] **Serve the map and route contract on the same hostname.** The production API supports environmental point sampling, PLATEAU mesh/footprint data, OSM vector tiles and OSM-backed search and walking. At 00:10 JST, the authenticated documented walk between Marunouchi and Hibiya returned a 913.2 m GeoJSON route. The existing server certificate for `regional-api.test` was renewed through 2027-02-06 JST. [Map and walking API](api.md#building-meshes)
+- [x] **Verify the CFD models against real forcing.** Urban PLATEAU and regional terrain-following pressure projection produced signed updrafts and downdrafts on model runs using real JMA inputs. Urban and regional spacing and neutral-flow scope are documented. [Urban evidence](cfd-wind.md) · [Regional evidence](cfd-regional-wind.md)
+- [x] **Provision the private AWS lighting worker and validate one bake.** A 96-vCPU `c7i.24xlarge` bake role was running without public IPv4 and was SSM Online at 00:10 JST. An AWS bake pilot generated building and ground textures for PLATEAU tile `53394611`, slot `20261128T040000Z` (13:00 JST), using matching Himawari weather, 16 samples per texel, and up to 20 bounces. Both ASTC KTX2 assets passed Khronos validation. The building payload was 1,676,894 bytes in KTX2 and 3,367,866 bytes in PNG. The ground payload was 32,669 bytes in KTX2 and 118,923 bytes in PNG. Publication and app playback use their own checks below.
+
+## In progress
+
+- [ ] **Close the live-CFD verification loop.** Wait for an archived slot produced with the current wind model. Confirm its provenance via `/v1/snapshot?slot=...` and signed spatial variation through the mTLS regional raster. Record the cadence and actual completion time alongside the first verified slot.
+- [ ] **Complete the all-AWS ingestion handover.** The egress-only `t3.medium` stack reached `CREATE_COMPLETE` and was bootstrapping locked dependencies. Verify `tokyo-source-collector@weather` and `tokyo-source-collector@history`. Record an AWS-origin JMA MSM refresh and Himawari observation consumed by compute. Verify Hugging Face transfers are resumable and preserve recent coverage. Disable the previous host's source collectors after AWS updates are confirmed on compute.
+- [ ] **Publish lighting and verify iOS assets through mTLS.** Complete the lighting release, publish a verified building and ground generation from the AWS bake workflow, and confirm `/v1/lighting/slots`, catalog, matching GLB and compressed textures through the existing edge. Record the slot, tile, atlas and content revisions. Validate ASTC rendering on an iOS device and the PNG fallback separately. The first pilot demonstrates a tile at one slot.
+- [ ] **Measure production lighting coverage and cadence.** Record finished tile and timestamp coverage, continuity across neighboring ground tiles, bake time, encoded size, and DB/transport storage. Compare periodic publication to the 30-minute raster schedule. Record supported coverage from the listing the app actually uses.
+
+## Updating this checklist
+
+1. Record a fresh AWS or mTLS observation for the relevant service. For data, use an actual slot, tile, or source timestamp and the units where applicable.
+2. Move a goal to **Verified** after the stated check passes. Keep partial evidence with any remaining separate milestone. Include useful runbook links and retain the date of observations.
+3. Push the update on a signed branch and open or update a pull request against protected `main`. Keep private endpoint addresses, certificate material, signing keys, raw data and log dumps out of the repository.
