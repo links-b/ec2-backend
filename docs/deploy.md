@@ -1,0 +1,17 @@
+# GitHub Actions → AWS OIDC → SSM → EC2
+
+PRで `uv.lock` を使ってテストし、`main` 更新後にテスト済みのコミットを配備します。組織のActionsポリシーに合わせ、ワークフローはシェルステップだけで構成しています。OIDCのSTS認証情報は15分間有効です。
+
+GitHubのロールはこのリポジトリの `main` の不変Subjectを信頼し、専用S3バケットへの配備物の書き込みと、指定EC2・専用SSM Documentへの `SendCommand` を許可します。結果ポーリングのため、東京リージョンの `ssm:GetCommandInvocation` も許可します。EC2はインスタンスロールでS3から配備物を読み、SHA-256を検証します。SSMへの接続にはVPC内の `ssm` と `ssmmessages` のInterface Endpoint、配備物の読み込みには既存のS3 Gateway Endpointを使います。
+
+依存パッケージはGitHub上でAL2023 x86_64・CPython 3.11互換のwheelにして渡します。EC2では `uv` がハッシュで検証し、オフラインの仮想環境にインストールします。新しい版でテストを通してからsystemdを切り替え、サービスまたはAPIのヘルスチェックが失敗すると直前の版に戻します。過去の格子データ、観測入力、PLATEAU、ALB設定は配備物の外にあります。
+
+## 初回だけ必要な設定
+
+1. `infra/deploy/aws.yaml` を `CAPABILITY_IAM` 付きで東京リージョンに配備します。既存のGitHub OIDCプロバイダーがあればARNを渡します。対象EC2のVPC・プライベートサブネット・SG・既存インスタンスロールを指定します。2つのInterface EndpointにはAWS利用料がかかります。
+2. GitHub Repository Variablesに、スタック出力から `DEPLOY_BUCKET`、`DEPLOY_ROLE_ARN`、`DEPLOY_SSM_DOCUMENT` を登録し、`DEPLOY_INSTANCE_ID` に対象EC2 IDを登録します。
+3. EC2に `infra/deploy/deploy.py`、`run-service.sh`、`install-host.sh` と、Linux x86_64版の `uv` バイナリを管理者として配置し、`sudo bash install-host.sh <ArtifactBucket> <uvのパス>` を実行します。既存の `/srv/tokyo-compute/runtime/bin/python3.11` を利用します。
+4. Systems Managerで対象EC2が `Online` であることを確認し、PRを通常の手順で `main` にマージします。配備結果はActionsとSSM Run Commandで確認できます。GitHub Secretsへの長期認証情報の登録は不要です。
+
+- [GitHubのOIDC Subject](https://docs.github.com/en/actions/reference/security/oidc)
+- [SSMのVPCエンドポイント](https://docs.aws.amazon.com/systems-manager/latest/userguide/setup-create-vpc.html)
