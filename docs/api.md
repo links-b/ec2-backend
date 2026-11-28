@@ -133,6 +133,8 @@ Return the machine-readable raster contract without loading a snapshot. It inclu
 
 List completed slots in descending UTC order. The normal rolling window has 48 slots, one each half-hour. During calculation, transfer, or recovery of a missing slot, the API keeps serving the last complete contiguous window until a newer complete window is available. On initial provisioning before any 48-slot run is available, the response can contain fewer slots. The most recent listed timestamp can lag the device clock. Read the list before loading a time range, and use a single listed slot for all the layers being compared.
 
+For up to 45 seconds after the serving host activates a new window, an explicitly requested slot just outside that window can still be read through `/v1/region` or `/v1/samples` while its files remain on disk. The advertised list retains the normal 48-slot limit.
+
 A response has the following shape. The example shows two timestamps for brevity.
 
 ```json
