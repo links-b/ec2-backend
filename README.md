@@ -42,8 +42,8 @@ flowchart LR
         Gateway --- Lighting
     end
 
-    Client -->|HTTPS 443 with a client certificate| Edge
-    Edge -->|HTTP 8765 within the VPC| Serve
+    Client <-->|HTTPS 443 · request and response| Edge
+    Edge <-->|VPC HTTP 8765 · request and response| Serve
     Collector -->|Outbound HTTPS requests| Sources
     Collector -->|HTTPS and SigV4 input uploads| Inputs
     Compute <-->|Read inputs and publish completed frames| Gateway
