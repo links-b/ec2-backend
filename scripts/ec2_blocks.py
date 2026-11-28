@@ -58,8 +58,17 @@ def read_block(fd, decoder, row, col, dtype, edge=TILE):
         raise ValueError("Invalid block bounds")
     shape = (min(BLOCK, edge - row * BLOCK), min(BLOCK, edge - col * BLOCK))
     size = shape[0] * shape[1] * dtype.itemsize
-    payload = decoder.decompress(pread_exact(fd, end - start, start), max_output_size=size,
-                                 allow_extra_data=False)
+    compressed_size = end - start
+    # ZSTD_compressBound for a 256×256 block of the supported one/two-byte
+    # layers is below the raw size plus 1024, including incompressible blocks.
+    if compressed_size > size + 1024:
+        raise ValueError("Compressed block exceeds its size limit")
+    compressed = pread_exact(fd, compressed_size, start)
+    frame = zstd.get_frame_parameters(compressed)
+    if frame.content_size not in (size, zstd.CONTENTSIZE_UNKNOWN) or frame.window_size > BLOCK**2 * dtype.itemsize:
+        raise ValueError("Invalid Zstandard block header")
+    # python-zstandard applies max_output_size only when content size is unknown.
+    payload = decoder.decompress(compressed, max_output_size=size, allow_extra_data=False)
     if len(payload) != size:
         raise ValueError("Invalid decoded block size")
     return np.frombuffer(payload, dtype=dtype).reshape(shape)
