@@ -84,7 +84,8 @@ def slot_lock(stamp, blocking=True):
         yield
 
 
-def write_index(folder, stamp, source, calculation_seconds=None, satellite_cloud=None, night_reference=None):
+def write_index(folder, stamp, source, calculation_seconds=None, satellite_cloud=None, night_reference=None,
+                wind_model=None):
     from ec2_blocks import BLOCK, FORMAT, dimension, pack_name
 
     entries = []
@@ -128,6 +129,8 @@ def write_index(folder, stamp, source, calculation_seconds=None, satellite_cloud
         index["satellite_cloud"] = satellite_cloud
     if night_reference is not None:
         index["night_solar_reference_utc"] = night_reference.name
+    if wind_model is not None:
+        index["wind_model"] = wind_model
     tmp = folder / "index.part"
     with tmp.open("w") as file:
         json.dump(index, file)
