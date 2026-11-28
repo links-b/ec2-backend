@@ -14,6 +14,11 @@ Parameters:
   PublicRouteTableId:
     Type: String
     Default: ''
+  RegionalApiRulePriority:
+    Type: Number
+    Default: 100
+    MinValue: 1
+    MaxValue: 50000
   DedicatedTargetGroupArn:
     Type: String
     Default: ''
@@ -184,7 +189,7 @@ Resources:
     Type: AWS::ElasticLoadBalancingV2::ListenerRule
     Properties:
       ListenerArn: !Ref Listener
-      Priority: 1
+      Priority: !Ref RegionalApiRulePriority
       Conditions:
         - Field: http-request-method
           HttpRequestMethodConfig: {Values: [GET]}

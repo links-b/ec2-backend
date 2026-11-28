@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${CATALOG_DEPLOY_ROLE_ARN:?}"
+: "${CATALOG_FUNCTION_NAME:?}"
+: "${CATALOG_TARGET_GROUP_ARN:?}"
+remote="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+if [[ $(git ls-remote "$remote" refs/heads/main | cut -f1) != "$GITHUB_SHA" ]]; then exit 0; fi
+dir=$(mktemp -d)
+trap 'find "$dir" -depth -delete' EXIT
+curl -fsS --retry 2 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+  "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -erj .value > "$dir/oidc"
+aws sts assume-role-with-web-identity --role-arn "$CATALOG_DEPLOY_ROLE_ARN" \
+  --role-session-name "catalog-$GITHUB_RUN_ID" --web-identity-token "file://$dir/oidc" \
+  --duration-seconds 900 > "$dir/credentials"
+AWS_ACCESS_KEY_ID=$(jq -er '.Credentials.AccessKeyId' "$dir/credentials")
+AWS_SECRET_ACCESS_KEY=$(jq -er '.Credentials.SecretAccessKey' "$dir/credentials")
+AWS_SESSION_TOKEN=$(jq -er '.Credentials.SessionToken' "$dir/credentials")
+for credential in "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" "$AWS_SESSION_TOKEN"; do
+  printf '::add-mask::%s\n' "$credential"
+done
+export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+fn=$CATALOG_FUNCTION_NAME
+zip=$1
+digest=$(openssl dgst -sha256 -binary "$zip" | openssl base64 -A)
+aws lambda get-alias --function-name "$fn" --name live > "$dir/live.json"
+if [[ $(jq -r .Description "$dir/live.json") == "sha256:$digest" ]]; then
+  echo "Catalog Lambda artifact is already active"
+  exit 0
+fi
+aws lambda update-function-code --function-name "$fn" --zip-file "fileb://$zip" >/dev/null
+aws lambda wait function-updated-v2 --function-name "$fn"
+for path in /v1/grid /v1/osm/tiles /v1/plateau/tiles; do
+  jq -n --arg path "$path" --arg target "$CATALOG_TARGET_GROUP_ARN" '
+    {path:$path,httpMethod:"GET",requestContext:{elb:{targetGroupArn:$target}},
+     multiValueHeaders:{"x-amzn-mtls-clientcert-leaf":["-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----"]},
+     multiValueQueryStringParameters:{},isBase64Encoded:false,body:""}' > "$dir/event"
+  aws lambda invoke --function-name "$fn" --payload "fileb://$dir/event" "$dir/response" > "$dir/invoke.json"
+  jq -e 'has("FunctionError") | not' "$dir/invoke.json" >/dev/null
+  jq -e '.statusCode == 200 and (.body | fromjson | type == "object")' "$dir/response" >/dev/null
+  echo "Verified candidate $path"
+done
+version=$(aws lambda publish-version --function-name "$fn" --code-sha256 "$digest" --query Version --output text)
+revision=$(jq -er .RevisionId "$dir/live.json")
+aws lambda update-alias --function-name "$fn" --name live --function-version "$version" \
+  --description "sha256:$digest" --revision-id "$revision" >/dev/null
+echo "Activated catalog Lambda version $version"
