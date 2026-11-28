@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for an idle frame boundary for a queued compute release
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

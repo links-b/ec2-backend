@@ -58,6 +58,12 @@ for _ in $(seq 1 78); do
     fi
   done
   if (( ${#finished[@]} == ${#instances[@]} )); then
+    if [[ -n "${DEPLOY_BAKE_INSTANCE_ID:-}" ]]; then
+      jq -cn --arg release "$release" --arg checksum "$checksum" '{release:$release, checksum:$checksum}' > "$temp/bake-current.json"
+      aws s3api put-object --bucket "$DEPLOY_BUCKET" --key deployment/bake-current.json \
+        --body "$temp/bake-current.json" --content-type application/json >/dev/null
+      echo "Published $release for adoption at the next scheduled lighting bake."
+    fi
     exit 0
   fi
   sleep 10

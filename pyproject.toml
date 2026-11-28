@@ -9,6 +9,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+lighting = ["xatlas==0.0.11"]
 collector = [
     "huggingface-hub==2.5.0",
     "satpy==0.60.0",

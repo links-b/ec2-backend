@@ -1,12 +1,16 @@
 #!/usr/bin/python3
 """Activate one GitHub release requested by the fixed SSM Document."""
+import ast
+from contextlib import ExitStack, contextmanager
 import fcntl
 from hashlib import sha256
 import json
 import os
+import pwd
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -17,17 +21,23 @@ BASE = Path('/opt/tokyo-ec2-backend')
 TOOLS = Path('/usr/local/libexec/tokyo-ec2-deploy')
 BUCKET_FILE = Path('/etc/tokyo-ec2-deploy-bucket')
 ROLE_FILE = Path('/etc/tokyo-ec2-deploy-role')
+COMPUTE_LOCKS = Path('/srv/tokyo-compute/frames/.locks')
+COMPUTE_QUEUE = BASE / 'compute-queued.json'
 RELEASE = re.compile(r'[0-9a-f]{40}-[1-9][0-9]{0,9}-[1-9][0-9]{0,3}')
 CHECKSUM = re.compile(r'[0-9a-f]{64}')
 COMPUTE_SERVICES = ('tokyo-s3-weather', 'tokyo-s3-ingest', 'tokyo-cpu-archive')
 API_SERVICE = 'tokyo-regional-api'
 PUBLISHER = 'tokyo-frame-publisher'
+COMPUTE_MODULES = ('ec2_cpu_archive', 'ec2_ingest', 'ec2_frame_sync')
 
 
 def host_configuration():
     role = ROLE_FILE.read_text().strip() if ROLE_FILE.is_file() else 'combined'
     services = COMPUTE_SERVICES
     runtime = Path('/srv/tokyo-compute/runtime/bin/python3.11')
+    if role == 'lighting':
+        return Path('/srv/tokyo-lighting/runtime/bin/python3.11'), ('tokyo-lighting-bake.timer',), (
+            'ec2_run_lightmaps', 'xatlas')
     if role == 'serve':
         return Path('/srv/tokyo-serve/runtime/bin/python3.11'), ('tokyo-frame-mirror', API_SERVICE), (
             'ec2_region_api', 'ec2_frame_sync')
@@ -40,6 +50,78 @@ def host_configuration():
             modules = (*modules, 'ec2_frame_sync')
         return runtime, (*services, API_SERVICE), (*modules, 'ec2_region_api')
     raise ValueError(f'Invalid deployment host role {role}')
+
+
+def compute_inputs(release):
+    scripts = {path.stem: path for path in (release / 'scripts').glob('*.py')}
+    check = list(COMPUTE_MODULES)
+    hashes = {}
+    while check:
+        name = check.pop()
+        if name in hashes:
+            continue
+        source = scripts[name].read_bytes()
+        hashes[name] = sha256(source).hexdigest()
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.Import):
+                check.extend(alias.name.partition('.')[0] for alias in node.names
+                             if alias.name.partition('.')[0] in scripts)
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                imported = node.module.partition('.')[0]
+                if imported in scripts:
+                    check.append(imported)
+    requirements = (release / 'requirements.lock').read_text().splitlines()
+    return hashes, tuple(line.strip() for line in requirements if line.strip() and not line.lstrip().startswith('#'))
+
+
+def save_compute_queue(release, checksum):
+    pending = COMPUTE_QUEUE.with_suffix('.part')
+    pending.write_text(json.dumps({'release': release, 'checksum': checksum}))
+    pending.replace(COMPUTE_QUEUE)
+    print(f'Queued {release} for the next idle compute frame boundary')
+
+
+@contextmanager
+def compute_boundary():
+    user = pwd.getpwnam('ec2-user')
+    try:
+        COMPUTE_LOCKS.mkdir()
+    except FileExistsError:
+        pass
+    else:
+        os.chown(COMPUTE_LOCKS, user.pw_uid, user.pw_gid)
+    with ExitStack() as handles:
+        directory = os.open(COMPUTE_LOCKS, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        handles.callback(os.close, directory)
+        for index in range(48):
+            fd = os.open(str(index), os.O_RDONLY | os.O_CREAT | os.O_NOFOLLOW, 0o644, dir_fd=directory)
+            handles.callback(os.close, fd)
+            metadata = os.fstat(fd)
+            if not stat.S_ISREG(metadata.st_mode):
+                raise ValueError('Invalid compute frame lock')
+            if metadata.st_uid == 0:
+                os.fchown(fd, user.pw_uid, user.pw_gid)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                yield False
+                return
+        yield True
+
+
+def activate_queued():
+    if not COMPUTE_QUEUE.is_file():
+        return
+    if ROLE_FILE.read_text().strip() != 'compute':
+        raise ValueError('Only the compute worker may use the frame-boundary queue')
+    queued = json.loads(COMPUTE_QUEUE.read_text())
+    release, checksum = queued['release'], queued['checksum']
+    if not RELEASE.fullmatch(release) or not CHECKSUM.fullmatch(checksum):
+        raise ValueError('Invalid compute queue entry')
+    with compute_boundary() as idle:
+        if idle:
+            activate(release, checksum, at_boundary=True)
+            COMPUTE_QUEUE.unlink(missing_ok=True)
 
 
 def run(*args, **kwargs):
@@ -60,7 +142,7 @@ def unpack(archive, directory):
             if entry.isdir() and str(name) in ('scripts', 'tests', 'wheels'):
                 continue
             suffixes = {'scripts': '.py', 'tests': '.py', 'wheels': '.whl'}
-            if not entry.isfile() or not (str(name) == 'requirements.lock' or
+            if not entry.isfile() or not (str(name) in ('requirements.lock', 'requirements-lighting.lock') or
                     len(name.parts) == 2 and name.parts[0] in suffixes and name.suffix == suffixes[name.parts[0]]):
                 raise ValueError('Unexpected artifact member')
         tar.extractall(directory, filter='data')
@@ -90,7 +172,9 @@ def select(release):
 
 
 def restart_and_check(services):
-    run('systemctl', 'restart', *services)
+    restartable = tuple(unit for unit in services if not unit.endswith('.timer'))
+    if restartable:
+        run('systemctl', 'restart', *restartable)
     for _ in range(3):
         time.sleep(3)
         for service in services:
@@ -101,13 +185,25 @@ def restart_and_check(services):
                     raise RuntimeError('Regional API health check failed')
 
 
-def activate(release, checksum):
+def remove_release(directory):
+    with (directory / '.lease').open('a') as lease:
+        try:
+            fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        shutil.rmtree(directory)
+        return True
+
+
+def activate(release, checksum, at_boundary=False):
     runtime, services, modules = host_configuration()
+    is_compute = services == (*COMPUTE_SERVICES, PUBLISHER)
     releases = BASE / 'releases'
     release_dir = releases / release
     archive = BASE / 'download.tar.gz'
+    scratch = release_dir / '.preflight'
     pending = BASE / 'pending.json'
-    if pending.is_file():
+    if pending.is_file() and (not is_compute or at_boundary):
         select(json.loads(pending.read_text())['previous'])
         restart_and_check(services)
         pending.unlink()
@@ -120,8 +216,8 @@ def activate(release, checksum):
     if shutil.disk_usage(BASE).free < 2 * 1024**3:
         raise OSError('Insufficient space for a new release and the rollback copy')
     archive.unlink(missing_ok=True)
-    if release_dir.exists():
-        shutil.rmtree(release_dir)
+    if release_dir.exists() and not remove_release(release_dir):
+        raise RuntimeError('Release directory is in use')
     bucket = BUCKET_FILE.read_text().strip()
     try:
         run('aws', 's3api', 'get-object', '--bucket', bucket, '--key',
@@ -133,20 +229,41 @@ def activate(release, checksum):
             if digest.hexdigest() != checksum:
                 raise ValueError('Artifact checksum mismatch')
         release_dir.mkdir(mode=0o755)
+        lease = release_dir / '.lease'
+        lease.touch(mode=0o644)
+        lease.chmod(0o644)
         unpack(archive, release_dir)
+        if is_compute and not at_boundary:
+            if previous and not pending.is_file() and compute_inputs(releases / previous) == compute_inputs(release_dir):
+                shutil.rmtree(release_dir)
+                COMPUTE_QUEUE.unlink(missing_ok=True)
+                print(f'Compute runtime unchanged in {release}; ongoing calculations are preserved')
+                return
+            shutil.rmtree(release_dir)
+            save_compute_queue(release, checksum)
+            return
         venv = release_dir / '.venv'
         venv.mkdir()
         shutil.chown(venv, user='ec2-user', group='ec2-user')
-        env = {**os.environ, 'UV_CACHE_DIR': '/tmp/tokyo-ec2-uv', 'PYTHONPATH': str(release_dir / 'scripts')}
+        scratch.mkdir(mode=0o750)
+        shutil.chown(scratch, user='ec2-user', group='ec2-user')
+        temporary_files = scratch / 'tmp'
+        temporary_files.mkdir()
+        shutil.chown(temporary_files, user='ec2-user', group='ec2-user')
+        env = {**os.environ, 'UV_CACHE_DIR': str(scratch / 'uv'), 'TMPDIR': str(temporary_files),
+               'XDG_CACHE_HOME': str(scratch), 'PYTHONPATH': str(release_dir / 'scripts')}
         as_user = ('runuser', '-u', 'ec2-user', '--', '/usr/bin/setpriv', '--no-new-privs', '--')
         run(*as_user, str(TOOLS / 'uv'), 'venv', '--offline', '--python', str(runtime), str(venv),
             cwd=release_dir, env=env)
         python = venv / 'bin/python'
+        requirements = 'requirements-lighting.lock' if services == ('tokyo-lighting-bake.timer',) else 'requirements.lock'
         run(*as_user, str(TOOLS / 'uv'), 'pip', 'sync', '--offline', '--no-index', '--link-mode', 'copy',
             '--require-hashes', '--find-links', str(release_dir / 'wheels'), '--python', str(python),
-            str(release_dir / 'requirements.lock'), cwd=release_dir, env=env)
+            str(release_dir / requirements), cwd=release_dir, env=env)
         run(*as_user, str(python), '-m', 'unittest', 'discover', '-s', 'tests', cwd=release_dir, env=env)
         run(*as_user, str(python), '-c', 'import ' + ', '.join(modules), cwd=release_dir, env=env)
+        if services == ('tokyo-frame-mirror', API_SERVICE):
+            run(*as_user, str(python), str(TOOLS / 'check-serve-data.py'), cwd=release_dir, env=env)
         temporary = pending.with_suffix('.part')
         temporary.write_text(json.dumps({'previous': previous}))
         temporary.replace(pending)
@@ -161,22 +278,34 @@ def activate(release, checksum):
         pending.unlink()
     finally:
         archive.unlink(missing_ok=True)
+        if scratch.exists():
+            shutil.rmtree(scratch)
     for directory in releases.iterdir():
         if (directory.name not in (release, previous) and RELEASE.fullmatch(directory.name)
                 and directory.is_dir() and not directory.is_symlink()):
-            shutil.rmtree(directory)
+            remove_release(directory)
     print(f'Activated {release}')
 
 
 def main():
-    if len(sys.argv) != 3 or not RELEASE.fullmatch(sys.argv[1]) or not CHECKSUM.fullmatch(sys.argv[2]):
+    queued = sys.argv[1:] == ['--queued']
+    if not queued and (len(sys.argv) != 3 or not RELEASE.fullmatch(sys.argv[1]) or not CHECKSUM.fullmatch(sys.argv[2])):
         raise SystemExit('Invalid release or checksum')
     os.environ['AWS_DEFAULT_REGION'] = 'ap-northeast-1'
     os.environ['AWS_PAGER'] = ''
     (BASE / 'releases').mkdir(parents=True, exist_ok=True)
     with (BASE / 'lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        activate(*sys.argv[1:])
+        os.fchmod(lock.fileno(), 0o644)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if queued:
+                return
+            raise
+        if queued:
+            activate_queued()
+        else:
+            activate(*sys.argv[1:])
 
 
 if __name__ == '__main__':

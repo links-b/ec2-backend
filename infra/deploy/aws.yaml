@@ -9,6 +9,18 @@ Parameters:
     Type: String
     Default: ''
     AllowedPattern: '^$|^i-[0-9a-f]{17}$'
+  BakeInstanceId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^i-[0-9a-f]{17}$'
+  CollectorInstanceId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^i-[0-9a-f]{17}$'
+  CollectorSsmDocumentName:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-zA-Z0-9_.-]{3,128}$'
   VpcId:
     Type: AWS::EC2::VPC::Id
   PrivateSubnet:
@@ -24,6 +36,10 @@ Parameters:
 Conditions:
   CreateProvider: !Equals [!Ref GitHubOidcProviderArn, '']
   HasServeInstance: !Not [!Equals [!Ref ServeInstanceId, '']]
+  HasBakeInstance: !Not [!Equals [!Ref BakeInstanceId, '']]
+  HasCollector: !And
+    - !Not [!Equals [!Ref CollectorInstanceId, '']]
+    - !Not [!Equals [!Ref CollectorSsmDocumentName, '']]
 Resources:
   Oidc:
     Type: AWS::IAM::OIDCProvider
@@ -123,7 +139,9 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: s3:PutObject
-                Resource: !Sub '${Artifacts.Arn}/releases/*'
+                Resource:
+                  - !Sub '${Artifacts.Arn}/releases/*'
+                  - !Sub '${Artifacts.Arn}/deployment/bake-current.json'
               - Effect: Allow
                 Action: ssm:SendCommand
                 Resource:
@@ -133,6 +151,43 @@ Resources:
                     - HasServeInstance
                     - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${ServeInstanceId}'
                     - !Ref AWS::NoValue
+                  - !If
+                    - HasBakeInstance
+                    - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${BakeInstanceId}'
+                    - !Ref AWS::NoValue
+              - Effect: Allow
+                Action: ssm:GetCommandInvocation
+                Resource: '*'
+                Condition:
+                  StringEquals: {aws:RequestedRegion: !Ref 'AWS::Region'}
+  GitHubCollectorPublisher:
+    Type: AWS::IAM::Role
+    Condition: HasCollector
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If [CreateProvider, !Ref Oidc, !Ref GitHubOidcProviderArn]
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref GitHubSubject
+      Policies:
+        - PolicyName: PublishRegionalCollector
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub '${Artifacts.Arn}/releases/collector/*'
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${CollectorSsmDocumentName}'
+                  - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${CollectorInstanceId}'
               - Effect: Allow
                 Action: ssm:GetCommandInvocation
                 Resource: '*'
@@ -171,17 +226,41 @@ Resources:
             Resource: [!GetAtt Artifacts.Arn, !Sub '${Artifacts.Arn}/*']
             Condition:
               Bool: {aws:SecureTransport: 'false'}
+          - Sid: OnlyGitHubPublishesBakePointer
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${Artifacts.Arn}/deployment/bake-current.json'
+            Condition:
+              ArnNotEquals: {aws:PrincipalArn: !GetAtt GitHubPublisher.Arn}
           - Sid: OnlyGitHubPublishesReleases
             Effect: Deny
             Principal: '*'
             Action: s3:PutObject
             Resource: !Sub '${Artifacts.Arn}/releases/*'
             Condition:
-              ArnNotEquals: {aws:PrincipalArn: !GetAtt GitHubPublisher.Arn}
+              ArnNotEquals:
+                aws:PrincipalArn: !If
+                  - HasCollector
+                  - [!GetAtt GitHubPublisher.Arn, !GetAtt GitHubCollectorPublisher.Arn]
+                  - !GetAtt GitHubPublisher.Arn
+          - !If
+            - HasCollector
+            - Sid: OnlyCollectorPublishesCollectorReleases
+              Effect: Deny
+              Principal: '*'
+              Action: s3:PutObject
+              Resource: !Sub '${Artifacts.Arn}/releases/collector/*'
+              Condition:
+                ArnNotEquals: {aws:PrincipalArn: !GetAtt GitHubCollectorPublisher.Arn}
+            - !Ref AWS::NoValue
 Outputs:
   ArtifactBucket:
     Value: !Ref Artifacts
   PublisherRoleArn:
     Value: !GetAtt GitHubPublisher.Arn
+  CollectorPublisherRoleArn:
+    Condition: HasCollector
+    Value: !GetAtt GitHubCollectorPublisher.Arn
   SsmDocument:
     Value: !Ref DeploymentCommand

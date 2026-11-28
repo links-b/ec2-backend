@@ -1,0 +1,10 @@
+[Unit]
+Description=Apply a queued Tokyo compute release between frames
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv/tokyo-compute
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/tokyo-ec2-deploy/deploy.py --queued
+TimeoutStartSec=12min
