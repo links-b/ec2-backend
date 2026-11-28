@@ -140,9 +140,9 @@ def service(output):
                 S3, "Catalog envelope\ncatalogs/v1/current.json", nodeid="catalog"
             )
 
-        rollout = icon(
+        catalog_target = icon(
             Lambda,
-            "Catalog Lambda • rollout\nGET /v1/grid\nGET /v1/osm/tiles\nGET /v1/plateau/tiles",
+            "Catalog Lambda\nGET /v1/grid\nGET /v1/osm/tiles\nGET /v1/plateau/tiles",
             nodeid="lambda",
         )
         logs = icon(Cloudwatch, "CloudWatch\nLambda logs", nodeid="cloudwatch")
@@ -169,14 +169,13 @@ def service(output):
         )
         flow(
             edge,
-            rollout,
+            catalog_target,
             "exact GET rules\ninvoke and return",
             both=True,
             color=CATALOG,
-            style="dashed",
         )
-        flow(rollout, catalog, "read exact key", color=CATALOG, style="dashed")
-        flow(rollout, logs, "logs", color=CATALOG, style="dashed")
+        flow(catalog_target, catalog, "read exact key", color=CATALOG)
+        flow(catalog_target, logs, "logs", color=CATALOG)
         flow(sources, collector, "source data\nover collector-initiated HTTPS")
         flow(collector, ingest, "SigV4 inputs")
         flow(compute, endpoint, "read inputs\npublish slots", both=True)
@@ -184,7 +183,7 @@ def service(output):
         flow(api, endpoint, "verify and mirror")
         flow(endpoint, ingest)
         flow(endpoint, frames)
-        flow(endpoint, catalog, "write exact key", color=CATALOG, style="dashed")
+        flow(endpoint, catalog, "write exact key", color=CATALOG)
 
 
 def deployment(output):
@@ -195,6 +194,7 @@ def deployment(output):
         collector_role = icon(
             IAMRole, "Collector publisher role", nodeid="collector_role"
         )
+        catalog_role = icon(IAMRole, "Catalog publisher role", nodeid="catalog_role")
         artifacts = icon(
             S3,
             "Private S3 artifacts\nBackend and collector releases",
@@ -211,6 +211,18 @@ def deployment(output):
                 SystemsManager,
                 "TokyoCollectorDeploy\nExact collector instance",
                 nodeid="collector_ssm",
+            )
+
+        with Cluster("Catalog Lambda deployment", graph_attr=NETWORK):
+            candidate = icon(
+                Lambda,
+                "Candidate code\nSmoke-test all three GET paths",
+                nodeid="catalog_candidate",
+            )
+            alias = icon(
+                Lambda,
+                "Live alias\nPublished version",
+                nodeid="catalog_alias",
             )
 
         with Cluster("EC2 instances in the application VPC", graph_attr=NETWORK):
@@ -242,6 +254,19 @@ def deployment(output):
         flow(github, sts, "OIDC token")
         flow(sts, backend_role)
         flow(sts, collector_role)
+        flow(sts, catalog_role, color=CATALOG)
+        flow(
+            catalog_role,
+            candidate,
+            "upload ZIP to exact function",
+            color=CATALOG,
+        )
+        flow(
+            candidate,
+            alias,
+            "publish with ZIP SHA-256\nthen move alias",
+            color=CATALOG,
+        )
         flow(backend_role, artifacts, "upload backend")
         flow(collector_role, artifacts, "upload collector")
         flow(backend_role, backend_command, "release ID\nand SHA-256")
