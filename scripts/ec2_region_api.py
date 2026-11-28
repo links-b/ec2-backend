@@ -7,6 +7,7 @@ from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
+import math
 from pathlib import Path
 import re
 import ssl
@@ -16,16 +17,26 @@ from urllib.parse import parse_qsl, unquote
 
 import zstandard as zstd
 
-from ec2_blocks import BLOCK, FORMAT, read_window
+from ec2_blocks import BLOCK, FORMAT, point_blocks, read_points, read_window
 from ec2_format import (FRAMES, INTERVAL, LAYERS, SLOT_PATTERN, TILE, WORLD,
-                        current_slot, latest_window, name_at, oldest_slot, time_of)
+                        current_slot, latest_window, name_at, oldest_slot, time_of, utc)
+from ec2_geo import EARTH_RADIUS, LOCAL_CRS, cell_center, raster_cell, unproject
+from geo_origin import LAT, LON, RADIUS
 from regional_store import NORTH, WEST
+from solar import solar_position
 
 LEAF_HEADER = 'X-Amzn-Mtls-Clientcert-Leaf'
 MAX_BLOCKS = 24
 MAX_RAW_BYTES = 2 * 1024 ** 2
 MAX_EDGE = 1024
 MAX_IDENTITIES = 1024
+MAX_SAMPLES = 16
+RASTER_ROUTES = ('/v1/snapshots', '/v1/snapshot', '/v1/grid', '/v1/region', '/v1/samples')
+LAYER_DESCRIPTIONS = {
+    'uv': {'meaning': 'modeled_uv_relative_to_clear_open_sky_at_same_sun_angle', 'unit': 'percent'},
+    'solar': {'meaning': 'modeled_direct_shortwave_on_a_horizontal_surface', 'unit': 'W/m2'},
+    'wind': {'meaning': 'modeled_vertical_air_velocity', 'unit': 'mm/s', 'height_agl_m': 10, 'positive': 'up'}
+}
 LOG = logging.getLogger('regional-api')
 
 
@@ -49,6 +60,48 @@ def block_span(start, length):
     return last - first + 1
 
 
+def parameters(query, accepted):
+    fields = parse_qsl(query, strict_parsing=True, keep_blank_values=True, max_num_fields=len(accepted))
+    args = dict(fields)
+    if len(fields) != len(args) or args.keys() - accepted:
+        raise ValueError('Unexpected or repeated parameter')
+    return args
+
+
+def parse_slot(value, end):
+    if not SLOT_PATTERN.fullmatch(value):
+        raise ValueError('Invalid slot syntax')
+    stamp = time_of(value)
+    if stamp % INTERVAL:
+        raise ValueError('Invalid slot alignment')
+    if not oldest_slot(end) <= stamp <= end:
+        raise RequestError(404, 'snapshot_unavailable')
+    return stamp
+
+
+def grid_metadata():
+    west, south = unproject(WEST, NORTH + WORLD)
+    east, north = unproject(WEST + WORLD, NORTH)
+    return {
+        'crs': LOCAL_CRS, 'geographic_crs': 'OGC:CRS84', 'geographic_axis_order': ['longitude', 'latitude'],
+        'projection': 'scaled_spherical_mercator', 'projection_origin_wgs84': [LON, LAT],
+        'earth_radius_m': EARTH_RADIUS, 'projected_radius_m': RADIUS, 'local_axes': ['east', 'south'],
+        'origin_m': [WEST, NORTH], 'cell_m': 1, 'raster_shape': [WORLD, WORLD],
+        'cell_registration': 'center', 'bounds_wgs84': [west, south, east, north],
+        'slot_interval_s': INTERVAL, 'layers': {name: {**info, **LAYER_DESCRIPTIONS[name]}
+                                                     for name, info in LAYERS.items()},
+    }
+
+
+def sample_data(location, cell, values, when):
+    lon, lat = location
+    row, col = cell
+    solar_up = solar_position(when, lat, lon)[1]
+    return {'coordinate': location, 'cell_center_wgs84': cell_center(row, col), 'row': row, 'col': col,
+            'sun_elevation_deg': round(math.degrees(math.asin(max(-1, min(1, solar_up)))), 3),
+            'uv_percent': values['uv'], 'direct_solar_w_m2': values['solar'], 'vertical_wind_mm_s': values['wind']}
+
+
 @dataclass(frozen=True)
 class Region:
     stamp: int
@@ -61,27 +114,29 @@ class Region:
 
     @classmethod
     def parse(cls, query, window_end=None):
-        names = ('slot', 'layer', 'row', 'col', 'height', 'width')
+        basic = {'slot', 'layer', 'height', 'width'}
         try:
-            pairs = parse_qsl(query, strict_parsing=True, keep_blank_values=True, max_num_fields=len(names))
-            args = dict(pairs)
-            if len(pairs) != len(names) or set(args) != set(names) or args['layer'] not in LAYERS:
+            args = parameters(query, basic | {'row', 'col', 'lat', 'lon'})
+            locator = args.keys() - basic
+            if not basic <= args.keys() or locator not in ({'row', 'col'}, {'lat', 'lon'}) or args['layer'] not in LAYERS:
                 raise ValueError
-            if not SLOT_PATTERN.fullmatch(args['slot']):
+            if any(not re.fullmatch(r'[0-9]{1,6}', args[name]) for name in ('height', 'width')):
                 raise ValueError
-            stamp = time_of(args['slot'])
-            if stamp % INTERVAL:
+            height, width = int(args['height']), int(args['width'])
+            if locator == {'row', 'col'}:
+                if any(not re.fullmatch(r'[0-9]{1,6}', args[name]) for name in ('row', 'col')):
+                    raise ValueError
+                row, col = int(args['row']), int(args['col'])
+            else:
+                row, col = raster_cell(float(args['lon']), float(args['lat']))
+                row, col = row - height // 2, col - width // 2
+            if min(row, col) < 0 or min(height, width) < 1 or max(row + height, col + width) > WORLD:
                 raise ValueError
-            if any(not re.fullmatch(r'[0-9]{1,6}', args[name]) for name in names[2:]):
-                raise ValueError
-            row, col, height, width = (int(args[name]) for name in names[2:])
-            if min(height, width) < 1 or max(row + height, col + width) > WORLD:
-                raise ValueError
+            stamp = parse_slot(args['slot'], current_slot() if window_end is None else window_end)
+        except RequestError:
+            raise
         except ValueError as exc:
             raise RequestError(400, 'invalid_region') from exc
-        end = current_slot() if window_end is None else window_end
-        if not oldest_slot(end) <= stamp <= end:
-            raise RequestError(404, 'snapshot_unavailable')
         blocks = block_span(row, height) * block_span(col, width)
         if (max(height, width) > MAX_EDGE or blocks > MAX_BLOCKS
                 or height * width * LAYERS[args['layer']]['bytes_per_cell'] > MAX_RAW_BYTES):
@@ -178,13 +233,14 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.partition('?')[0]
         if path == '/health' and code == 200:
             return
-        LOG.info('status=%s route=%s', code, path if path in ('/health', '/v1/snapshots', '/v1/region') else 'other')
+        LOG.info('status=%s route=%s', code, path if path in ('/health', *RASTER_ROUTES) else 'other')
 
     def respond(self, status, payload, content_type='application/json', headers=()):
         self.send_response(status)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(payload)))
-        self.send_header('Cache-Control', 'private, no-store')
+        if not any(name.lower() == 'cache-control' for name, _ in headers):
+            self.send_header('Cache-Control', 'private, no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         for name, value in headers:
             self.send_header(name, str(value))
@@ -215,7 +271,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise RequestError(503, 'storage_unavailable')
             return 200, b'{}', 'application/json', []
         path, _, query = self.path.partition('?')
-        if path not in ('/v1/snapshots', '/v1/region'):
+        if path not in RASTER_ROUTES:
             raise RequestError(404, 'unknown_route')
         identity = client_identity(self.headers)
         if path == '/v1/snapshots':
@@ -223,8 +279,19 @@ class Handler(BaseHTTPRequestHandler):
             if query:
                 raise RequestError(400, 'unexpected_query')
             data = {'format': FORMAT, 'cell_m': 1, 'origin_m': [WEST, NORTH],
+                    'crs': LOCAL_CRS, 'slot_interval_s': INTERVAL,
                     'raster_shape': [WORLD, WORLD], 'layers': LAYERS, 'slots_utc': completed_slots(self.server.root)}
             return 200, json.dumps(data).encode(), 'application/json', []
+        if path == '/v1/grid':
+            self.charge(identity, 1)
+            if query:
+                raise RequestError(400, 'unexpected_query')
+            return 200, json.dumps(grid_metadata()).encode(), 'application/json', []
+        if path == '/v1/snapshot':
+            self.charge(identity, 1)
+            return self.snapshot(query)
+        if path == '/v1/samples':
+            return self.samples(query, identity)
         try:
             region = Region.parse(query, latest_window(self.server.root))
         except RequestError:
@@ -251,6 +318,58 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, ValueError):
                 pass
         return 200, payload, 'application/zstd', headers
+
+    def snapshot(self, query):
+        try:
+            args = parameters(query, {'slot'})
+            stamp = parse_slot(args['slot'], latest_window(self.server.root))
+        except (KeyError, ValueError) as exc:
+            raise RequestError(400, 'invalid_snapshot') from exc
+        slot = name_at(stamp)
+        try:
+            index = json.loads((self.server.root / slot / 'index.json').read_text())
+        except FileNotFoundError as exc:
+            raise RequestError(404, 'snapshot_unavailable') from exc
+        data = {'slot_utc': slot, 'timestamp_utc': utc(stamp).isoformat(), 'source': index.get('source'),
+                'satellite_cloud': index.get('satellite_cloud'),
+                'wind_model': index.get('wind_model', {'method': 'jma-msm-diagnostic', 'height_m': 10})}
+        return 200, json.dumps(data).encode(), 'application/json', []
+
+    def samples(self, query, identity):
+        try:
+            args = parameters(query, {'points', 'slot'})
+            raw_points = args['points'].split(';', MAX_SAMPLES)
+            if not 1 <= len(raw_points) <= MAX_SAMPLES:
+                raise ValueError
+            coordinates = [tuple(map(float, pair.split(','))) for pair in raw_points]
+            if any(len(pair) != 2 for pair in coordinates):
+                raise ValueError
+            cells = [raster_cell(*location) for location in coordinates]
+            if any(min(row, col) < 0 or max(row, col) >= WORLD for row, col in cells):
+                raise ValueError
+            if 'slot' in args:
+                slot = name_at(parse_slot(args['slot'], latest_window(self.server.root)))
+            else:
+                slots = completed_slots(self.server.root)
+                if not slots:
+                    raise RequestError(404, 'snapshot_unavailable')
+                slot = slots[0]
+        except (KeyError, ValueError) as exc:
+            self.charge(identity, 1)
+            raise RequestError(400, 'invalid_samples') from exc
+        except RequestError:
+            self.charge(identity, 1)
+            raise
+        groups = point_blocks(cells)
+        self.charge(identity, len(groups) * len(LAYERS))
+        try:
+            values = read_points(self.server.root / slot, groups, len(cells))
+        except FileNotFoundError as exc:
+            raise RequestError(404, 'snapshot_unavailable') from exc
+        when = utc(time_of(slot))
+        samples = [sample_data(loc, cell, value, when)
+                   for loc, cell, value in zip(coordinates, cells, values, strict=True)]
+        return 200, json.dumps({'slot_utc': slot, 'cell_m': 1, 'samples': samples}).encode(), 'application/json', []
 
     def charge(self, identity, blocks):
         if not self.server.limits.take(identity, blocks):
