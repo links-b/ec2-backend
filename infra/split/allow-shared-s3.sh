@@ -24,6 +24,7 @@ aws ec2 describe-vpc-endpoints --vpc-endpoint-ids "$endpoint" \
   --query 'VpcEndpoints[0].PolicyDocument' --output text |
   jq --arg bucket "arn:aws:s3:::$archive" --arg compute "$compute_role" --arg serve "$serve_role" \
      --arg deploy "arn:aws:s3:::$deploy_bucket/releases/*" \
+     --arg bake_pointer "arn:aws:s3:::$deploy_bucket/deployment/bake-current.json" \
      --arg ingest "arn:aws:s3:::$bootstrap_bucket/incoming" --arg bake "$bake_role" '
     def grant($sid; $action; $resource; $role): {
       Sid:$sid, Effect:"Allow", Principal:"*", Action:$action, Resource:$resource,
@@ -49,7 +50,8 @@ aws ec2 describe-vpc-endpoints --vpc-endpoint-ids "$endpoint" \
           )); $bake),
         grant("PublishBakedLightingAssets"; ["s3:PutObject", "s3:AbortMultipartUpload"];
           ($ingest + "/static/lighting/*"); $bake),
-        grant("ReadRegionalBackendDeploymentFromBake"; "s3:GetObject"; $deploy; $bake)
+        grant("ReadRegionalBackendDeploymentFromBake"; "s3:GetObject";
+          [$deploy, $bake_pointer]; $bake)
       ] as $lighting
     | ($serving + (if $bake == "" then [] else $lighting end)) as $added
     | ($added | map(.Sid)) as $sids

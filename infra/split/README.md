@@ -62,8 +62,8 @@ WAF は既存の構成を使う。
 
 ## 地図・歩行者・日射データの更新
 
-非公開の取り込みバケットの `incoming/static/<map|routing|lighting>/<manifest-sha256>/` に
-元ファイルを置く。UTF-8 の `manifest.json` にファイルごとの `path`、`bytes`、
+非公開の取り込みバケットの `incoming/static/<map|routing>/<manifest-sha256>/` に
+元ファイルを置く。照明の成果物は `incoming/static/lighting/releases/<manifest-sha256>/` に置く。UTF-8 の `manifest.json` にファイルごとの `path`、`bytes`、
 `sha256` を `files` 配列として記録し、マニフェストを最後に送る。
 配信 EC2 の SSM 管理コマンドから
 `/usr/local/libexec/tokyo-ec2-deploy/install-static-data.py <取り込み用バケット> <map|routing|lighting> <manifest-sha256>`
@@ -77,7 +77,8 @@ UTC 名は 30 分単位を使う。地物だけの世代もインストールで
 `incoming/static/lighting/current.json` を更新する。内容は
 `{"manifest_sha256":"<64文字の小文字 SHA-256>"}`。配信側の
 `tokyo-lighting-mirror.timer` が 1 分ごとに更新を確認し、
-マニフェストと成果物を検証してから公開ポインターを切り替える。
+マニフェストと成果物を検証してから公開ポインターを切り替える。自動更新は、公開済みの
+世代より最新時刻が古い成果物を拒否する。
 
 ## 切り替えと切り戻し
 

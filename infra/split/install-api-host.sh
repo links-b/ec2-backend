@@ -18,6 +18,7 @@ install -m 0644 "$here"/scripts/*.py "$root/scripts/"
 /usr/local/bin/uv venv --offline --python "$root/runtime/bin/python3.11" "$root/.venv"
 /usr/local/bin/uv pip sync --offline --no-index --require-hashes --find-links "$here/wheels" \
   --python "$root/.venv/bin/python" "$here/api.requirements"
+runuser -u ec2-user -- env PYTHONPATH="$root/scripts" "$root/.venv/bin/python" -c   'import ec2_region_api, ec2_frame_sync'
 install -m 0644 "$here/tokyo-regional-api.service" /etc/systemd/system/tokyo-regional-api.service
 install -m 0644 "$here/tokyo-frame-mirror.service" /etc/systemd/system/tokyo-frame-mirror.service
 printf 'TOKYO_ARCHIVE_BUCKET=%s\n' "$bucket" > /etc/tokyo-frame-archive

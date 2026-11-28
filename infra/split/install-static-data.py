@@ -39,11 +39,29 @@ def digest(file):
     return hashed.hexdigest()
 
 
-def download(bucket, key, dest):
+
+def object_head(bucket, key, allow_absent=False):
+    result = subprocess.run([
+        "aws", "s3api", "head-object", "--bucket", bucket, "--key", key,
+        "--query", "{size:ContentLength,etag:ETag}", "--output", "json",
+    ], capture_output=True, timeout=30, text=True)
+    if result.returncode:
+        if allow_absent and re.search(r"\((?:403|404|AccessDenied|NoSuchKey)\)", result.stderr):
+            return None
+        raise RuntimeError(result.stderr.strip())
+    metadata = json.loads(result.stdout)
+    if type(metadata.get("size")) is not int or not isinstance(metadata.get("etag"), str):
+        raise ValueError(f"Invalid S3 object metadata for {key}")
+    return metadata
+
+
+def download(bucket, key, dest, metadata):
     for attempt in range(4):
         try:
-            subprocess.run(["aws", "s3api", "get-object", "--bucket", bucket, "--key", key, str(dest)],
-                           check=True, timeout=1200, stdout=subprocess.DEVNULL)
+            subprocess.run([
+                "aws", "s3api", "get-object", "--bucket", bucket, "--key", key,
+                "--if-match", metadata["etag"], str(dest),
+            ], check=True, timeout=1200, stdout=subprocess.DEVNULL)
             return
         except subprocess.SubprocessError:
             dest.unlink(missing_ok=True)
@@ -101,7 +119,12 @@ def validate_files(kind, items, expected):
             raise ValueError("Lighting geometry or slot exceeds its file size limit")
 
 
-def activate(bucket, kind, checksum, releases):
+def newest_slot(manifest):
+    items = json.loads(manifest.read_bytes())["files"]
+    return max((slot[1] for item in items if (slot := LIGHTING_SLOT.fullmatch(item["path"]))), default="")
+
+
+def activate(bucket, kind, checksum, releases, automatic=False):
     public_name, expected = DATASETS[kind]
     prefix = f"incoming/static/{kind}/{checksum}"
     final = releases / checksum
@@ -110,14 +133,32 @@ def activate(bucket, kind, checksum, releases):
     if public.is_symlink() and public.resolve() == final:
         print(f"{kind} already active {checksum}")
         return
+    old = public.resolve() if public.is_symlink() else None
+    for partial in releases.glob(".*.staging"):
+        if partial != stage and SHA256.fullmatch(partial.name[1:-8]) and not partial.is_symlink():
+            shutil.rmtree(partial)
     if not final.is_dir():
         stage.mkdir(exist_ok=True)
         manifest = stage / "manifest.json"
-        download(bucket, f"{prefix}/manifest.json", manifest)
-        if manifest.stat().st_size > 65536 or digest(manifest) != checksum:
+        if kind == "lighting":
+            prefix = f"incoming/static/lighting/releases/{checksum}"
+            head = object_head(bucket, f"{prefix}/manifest.json", allow_absent=True)
+            if head is None:
+                prefix = f"incoming/static/lighting/{checksum}"
+                head = object_head(bucket, f"{prefix}/manifest.json")
+        else:
+            head = object_head(bucket, f"{prefix}/manifest.json")
+        if not 0 < head["size"] <= 65536:
+            raise ValueError("Static dataset manifest exceeds its size limit")
+        download(bucket, f"{prefix}/manifest.json", manifest, head)
+        if manifest.stat().st_size != head["size"] or digest(manifest) != checksum:
             raise ValueError("Static dataset manifest checksum or size is invalid")
         items = json.loads(manifest.read_bytes())["files"]
         validate_files(kind, items, expected)
+        if automatic and old and newest_slot(manifest) < newest_slot(old / "manifest.json"):
+            print("Ignoring lighting pointer older than the installed generation")
+            shutil.rmtree(stage)
+            return
         if shutil.disk_usage(ROOT).free < sum(item["bytes"] for item in items) + 8 * 1024**3:
             raise OSError("Insufficient free disk for the static dataset")
 
@@ -128,7 +169,11 @@ def activate(bucket, kind, checksum, releases):
                 return
             file.parent.mkdir(parents=True, exist_ok=True)
             part = file.with_suffix(file.suffix + ".part")
-            download(bucket, f"{prefix}/{name}", part)
+            key = f"{prefix}/{name}"
+            head = object_head(bucket, key)
+            if head["size"] != item["bytes"]:
+                raise ValueError(f"Unexpected S3 object size for {name}")
+            download(bucket, key, part, head)
             if not verify(part, item):
                 part.unlink()
                 raise ValueError(f"Static dataset integrity check failed at {name}")
@@ -140,7 +185,9 @@ def activate(bucket, kind, checksum, releases):
         manifest.chmod(0o644)
         stage.replace(final)
 
-    old = public.resolve() if public.is_symlink() else None
+    if automatic and old and newest_slot(final / "manifest.json") < newest_slot(old / "manifest.json"):
+        print("Ignoring lighting pointer older than the installed generation")
+        return
     link = public.with_suffix(".next")
     link.unlink(missing_ok=True)
     link.symlink_to(final.relative_to(ROOT))
@@ -176,7 +223,7 @@ def main():
         if checksum:
             public = ROOT / DATASETS[args.kind][0]
             if not args.current or public.resolve() != releases / checksum:
-                activate(args.bucket, args.kind, checksum, releases)
+                activate(args.bucket, args.kind, checksum, releases, automatic=args.current)
 
 
 if __name__ == "__main__":
