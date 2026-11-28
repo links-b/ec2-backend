@@ -15,6 +15,7 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 ROOT = Path("/srv/tokyo-serve")
 BUCKET_FILE = Path("/etc/tokyo-map-catalog-bucket")
+ASSETS_FLAG = Path("/etc/tokyo-map-catalog-assets-enabled")
 KEY = "catalogs/v1/current.json"
 MAX_CATALOG_BYTES = 2 * 1024**2
 MAX_LAMBDA_RESPONSE_BYTES = 950_000
@@ -92,6 +93,10 @@ def configured_bucket(config=BUCKET_FILE):
     return bucket
 
 
+def catalog_assets_enabled(flag=ASSETS_FLAG):
+    return flag.is_file()
+
+
 def staged_stamp(path, data):
     with NamedTemporaryFile(dir=path.parent, prefix=f"{STAMP}.", delete=False) as file:
         temporary = Path(file.name)
@@ -105,12 +110,16 @@ def staged_stamp(path, data):
     return temporary
 
 
-def publish(bucket, root=ROOT, expected=None, catalog=None):
+def publish(bucket, root=ROOT, expected=None, catalog=None, assets_enabled=None):
     if not BUCKET.fullmatch(bucket):
         raise ValueError("Invalid catalog bucket")
     active = active_map(root, expected)
     stamp = active.parent / STAMP
     state = {"bucket": bucket, "key": KEY, "schema": SCHEMA, "revision": active.name}
+    if assets_enabled is None:
+        assets_enabled = catalog_assets_enabled()
+    if assets_enabled:
+        state["assets_schema"] = 1
     try:
         if json.loads(read_bounded(stamp, 1024)) == state:
             return False
@@ -122,6 +131,11 @@ def publish(bucket, root=ROOT, expected=None, catalog=None):
     checksum = b64encode(sha256(payload).digest()).decode("ascii")
     pending = staged_stamp(stamp, state)
     try:
+        if assets_enabled:
+            from publish_plateau_assets import publish_assets
+
+            # The current catalog pointer only advances after the same generation's asset index exists.
+            publish_assets(bucket, active)
         with TemporaryDirectory() as scratch:
             output = Path(scratch) / "current.json"
             output.write_bytes(payload)

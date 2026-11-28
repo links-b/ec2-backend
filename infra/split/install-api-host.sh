@@ -29,7 +29,8 @@ install -m 0644 "$here/tokyo-frame-mirror.service" /etc/systemd/system/tokyo-fra
 printf 'TOKYO_ARCHIVE_BUCKET=%s\n' "$bucket" > /etc/tokyo-frame-archive
 chmod 0644 /etc/tokyo-frame-archive
 bash "$here/deploy/install-host.sh" "$deploy_bucket" /usr/local/bin/uv serve
-install -m 0755 "$here/install-static-data.py" "$here/publish_map_catalog.py" /usr/local/libexec/tokyo-ec2-deploy/
+install -m 0755 "$here/install-static-data.py" "$here/publish_map_catalog.py" "$here/publish_plateau_assets.py" \
+  /usr/local/libexec/tokyo-ec2-deploy/
 if [[ -n "$catalog_bucket" ]]; then
   printf '%s\n' "$catalog_bucket" > /etc/.tokyo-map-catalog-bucket.next
   chmod 0644 /etc/.tokyo-map-catalog-bucket.next

@@ -11,7 +11,10 @@ Type=oneshot
 Environment=AWS_DEFAULT_REGION=ap-northeast-1
 Environment=AWS_PAGER=
 ExecStart=/usr/local/libexec/tokyo-ec2-deploy/publish_map_catalog.py
-TimeoutStartSec=90
+TimeoutStartSec=1000
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
 NoNewPrivileges=yes
 PrivateDevices=yes
 PrivateTmp=yes

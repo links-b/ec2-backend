@@ -105,6 +105,20 @@ class CatalogPublicationTest(unittest.TestCase):
         self.assertEqual(json.loads(stamp.read_bytes())["revision"], candidate.name)
         self.assertEqual(aws.call_count, 3)
 
+    def test_asset_packs_precede_the_catalog_and_upgrade_the_stamp(self):
+        operations = []
+        with patch("publish_map_catalog.subprocess.run", side_effect=lambda *_a, **_k: operations.append("pointer")):
+            self.assertTrue(publish("catalog-bucket", self.root, assets_enabled=False))
+            with patch("publish_plateau_assets.publish_assets", side_effect=ValueError("asset failure")):
+                with self.assertRaisesRegex(ValueError, "asset failure"):
+                    publish("catalog-bucket", self.root, assets_enabled=True)
+            self.assertEqual(operations, ["pointer"])
+            with patch("publish_plateau_assets.publish_assets", side_effect=lambda *_a: operations.append("assets")):
+                self.assertTrue(publish("catalog-bucket", self.root, assets_enabled=True))
+                self.assertFalse(publish("catalog-bucket", self.root, assets_enabled=True))
+        self.assertEqual(operations, ["pointer", "assets", "pointer"])
+        self.assertEqual(json.loads((self.release.parent / STAMP).read_bytes())["assets_schema"], 1)
+
 
 class LightingFileLimitTest(unittest.TestCase):
     def test_complete_tokyo_slot_fits_and_larger_files_remain_bounded(self):
