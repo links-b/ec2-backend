@@ -108,7 +108,11 @@ def service(output):
             nodeid="sources",
         )
         shield = icon(Shield, "Shield Standard\nL3/L4 protection", nodeid="shield")
-        waf = icon(WAF, "Regional WAF\nL7 per-IP rate rule", nodeid="waf")
+        waf = icon(
+            WAF,
+            "Regional WAF\n100 / min per source IP\n1,200 / min approved egress",
+            nodeid="waf",
+        )
 
         with Cluster("Application VPC • Tokyo", graph_attr=NETWORK):
             edge = icon(
@@ -137,12 +141,14 @@ def service(output):
             ingest = icon(S3, "Ingest\nWeather and static assets", nodeid="ingest")
             frames = icon(S3, "Raster archive\nComplete-slot index", nodeid="frames")
             catalog = icon(
-                S3, "Catalog envelope\ncatalogs/v1/current.json", nodeid="catalog"
+                S3,
+                "Private catalog bucket\nMap and snapshot metadata\nPLATEAU asset range packs",
+                nodeid="catalog",
             )
 
         catalog_target = icon(
             Lambda,
-            "Catalog Lambda\nGET /v1/grid\nGET /v1/osm/tiles\nGET /v1/plateau/tiles",
+            "Catalog and asset Lambda\nFive metadata routes\nPLATEAU footprints and overview meshes",
             nodeid="lambda",
         )
         logs = icon(Cloudwatch, "CloudWatch\nLambda logs", nodeid="cloudwatch")
@@ -174,7 +180,12 @@ def service(output):
             both=True,
             color=CATALOG,
         )
-        flow(catalog_target, catalog, "read exact key", color=CATALOG)
+        flow(
+            catalog_target,
+            catalog,
+            "read catalogs and\nbounded asset ranges",
+            color=CATALOG,
+        )
         flow(catalog_target, logs, "logs", color=CATALOG)
         flow(sources, collector, "source data\nover collector-initiated HTTPS")
         flow(collector, ingest, "SigV4 inputs")
@@ -183,7 +194,7 @@ def service(output):
         flow(api, endpoint, "verify and mirror")
         flow(endpoint, ingest)
         flow(endpoint, frames)
-        flow(endpoint, catalog, "write exact key", color=CATALOG)
+        flow(endpoint, catalog, "publish verified data", color=CATALOG)
 
 
 def deployment(output):
@@ -216,7 +227,7 @@ def deployment(output):
         with Cluster("Catalog Lambda deployment", graph_attr=NETWORK):
             candidate = icon(
                 Lambda,
-                "Candidate code\nSmoke-test all three GET paths",
+                "Candidate code\nSmoke-test metadata and assets",
                 nodeid="catalog_candidate",
             )
             alias = icon(
@@ -280,7 +291,7 @@ def deployment(output):
 
 def compute_split(output):
     with figure(
-        output, "aws-compute-serving-split", "Tokyo API | Compute and serving split"
+        output, "aws-compute-serving-split", "Tokyo API | Raster compute and serving"
     ):
         client = icon(Client, "iOS / CLI", nodeid="client")
         edge = icon(
@@ -312,7 +323,7 @@ def compute_split(output):
         flow(
             edge,
             api,
-            "VPC HTTP 8765\nrequest and response",
+            "Raster data requests\nVPC HTTP 8765",
             both=True,
             color="#1e4b76",
             penwidth="2.3",
