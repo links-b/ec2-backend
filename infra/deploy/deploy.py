@@ -27,6 +27,8 @@ RELEASE = re.compile(r'[0-9a-f]{40}-[1-9][0-9]{0,9}-[1-9][0-9]{0,3}')
 CHECKSUM = re.compile(r'[0-9a-f]{64}')
 COMPUTE_SERVICES = ('tokyo-s3-weather', 'tokyo-s3-ingest', 'tokyo-cpu-archive')
 API_SERVICE = 'tokyo-regional-api'
+SERVE_SERVICES = ('tokyo-frame-mirror', API_SERVICE)
+SERVE_MODULES = ('ec2_region_api', 'ec2_frame_sync')
 PUBLISHER = 'tokyo-frame-publisher'
 COMPUTE_MODULES = ('ec2_cpu_archive', 'ec2_ingest', 'ec2_frame_sync')
 
@@ -39,8 +41,7 @@ def host_configuration():
         return Path('/srv/tokyo-lighting/runtime/bin/python3.11'), ('tokyo-lighting-bake.timer',), (
             'ec2_run_lightmaps', 'xatlas')
     if role == 'serve':
-        return Path('/srv/tokyo-serve/runtime/bin/python3.11'), ('tokyo-frame-mirror', API_SERVICE), (
-            'ec2_region_api', 'ec2_frame_sync')
+        return Path('/srv/tokyo-serve/runtime/bin/python3.11'), SERVE_SERVICES, SERVE_MODULES
     modules = ('ec2_cpu_archive', 'ec2_ingest')
     if role == 'compute':
         return runtime, (*services, PUBLISHER), (*modules, 'ec2_frame_sync')
@@ -52,9 +53,9 @@ def host_configuration():
     raise ValueError(f'Invalid deployment host role {role}')
 
 
-def compute_inputs(release):
+def runtime_inputs(release, entry_points):
     scripts = {path.stem: path for path in (release / 'scripts').glob('*.py')}
-    check = list(COMPUTE_MODULES)
+    check = list(entry_points)
     hashes = {}
     while check:
         name = check.pop()
@@ -171,18 +172,46 @@ def select(release):
     temporary.replace(pointer)
 
 
+def check_running(services):
+    for service in services:
+        run('systemctl', 'is-active', '--quiet', service)
+    if API_SERVICE in services:
+        check_api('/health')
+
+
+def check_api(path):
+    with urlopen(f'http://127.0.0.1:8765{path}', timeout=4) as response:
+        if response.status != 200:
+            raise RuntimeError(f'Regional API {path[1:]} check failed')
+
+
 def restart_and_check(services):
     restartable = tuple(unit for unit in services if not unit.endswith('.timer'))
     if restartable:
         run('systemctl', 'restart', *restartable)
     for _ in range(3):
         time.sleep(3)
-        for service in services:
-            run('systemctl', 'is-active', '--quiet', service)
-        if API_SERVICE in services:
-            with urlopen('http://127.0.0.1:8765/health', timeout=4) as response:
-                if response.status != 200:
-                    raise RuntimeError('Regional API health check failed')
+        check_running(services)
+
+
+def release_order(release):
+    return tuple(map(int, release.split('-')[1:]))
+
+
+def skip_unchanged_serve(release, previous, candidate, checked):
+    if runtime_inputs(previous, SERVE_MODULES) != runtime_inputs(candidate, SERVE_MODULES):
+        return False
+    try:
+        check_running(SERVE_SERVICES)
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return False
+    check_api('/ready')
+    shutil.rmtree(candidate)
+    temporary = checked.with_suffix('.part')
+    temporary.write_text(f'{release}\n')
+    temporary.replace(checked)
+    print(f'Serving runtime unchanged in {release}; retained live API and frame mirror')
+    return True
 
 
 def remove_release(directory):
@@ -198,20 +227,26 @@ def remove_release(directory):
 def activate(release, checksum, at_boundary=False):
     runtime, services, modules = host_configuration()
     is_compute = services == (*COMPUTE_SERVICES, PUBLISHER)
+    is_serve = services == SERVE_SERVICES
     releases = BASE / 'releases'
     release_dir = releases / release
     archive = BASE / 'download.tar.gz'
     scratch = release_dir / '.preflight'
     pending = BASE / 'pending.json'
+    checked = BASE / 'serve-checked-release'
     if pending.is_file() and (not is_compute or at_boundary):
         select(json.loads(pending.read_text())['previous'])
         restart_and_check(services)
         pending.unlink()
     previous = current()
-    if previous == release:
-        print(f'Already running {release}')
+    last_checked = checked.read_text().strip() if is_serve and checked.exists() else None
+    if last_checked is not None and not RELEASE.fullmatch(last_checked):
+        raise ValueError('Invalid last checked serve release')
+    latest = max(filter(None, (previous, last_checked)), key=release_order, default=None)
+    if latest == release:
+        print(f'Already processed {release}')
         return
-    if previous and tuple(map(int, release.split('-')[1:])) <= tuple(map(int, previous.split('-')[1:])):
+    if latest and release_order(release) <= release_order(latest):
         raise ValueError('Refusing to activate an older GitHub run')
     if shutil.disk_usage(BASE).free < 2 * 1024**3:
         raise OSError('Insufficient space for a new release and the rollback copy')
@@ -233,8 +268,12 @@ def activate(release, checksum, at_boundary=False):
         lease.touch(mode=0o644)
         lease.chmod(0o644)
         unpack(archive, release_dir)
+        if is_serve and previous and skip_unchanged_serve(release, releases / previous, release_dir, checked):
+            return
         if is_compute and not at_boundary:
-            if previous and not pending.is_file() and compute_inputs(releases / previous) == compute_inputs(release_dir):
+            if previous and not pending.is_file() and (
+                runtime_inputs(releases / previous, COMPUTE_MODULES) == runtime_inputs(release_dir, COMPUTE_MODULES)
+            ):
                 shutil.rmtree(release_dir)
                 COMPUTE_QUEUE.unlink(missing_ok=True)
                 print(f'Compute runtime unchanged in {release}; ongoing calculations are preserved')
@@ -262,7 +301,7 @@ def activate(release, checksum, at_boundary=False):
             str(release_dir / requirements), cwd=release_dir, env=env)
         run(*as_user, str(python), '-m', 'unittest', 'discover', '-s', 'tests', cwd=release_dir, env=env)
         run(*as_user, str(python), '-c', 'import ' + ', '.join(modules), cwd=release_dir, env=env)
-        if services == ('tokyo-frame-mirror', API_SERVICE):
+        if is_serve:
             run(*as_user, str(python), str(TOOLS / 'check-serve-data.py'), cwd=release_dir, env=env)
         temporary = pending.with_suffix('.part')
         temporary.write_text(json.dumps({'previous': previous}))

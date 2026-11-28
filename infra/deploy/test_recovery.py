@@ -17,6 +17,7 @@ import deploy
 OLDER = f"{'a' * 40}-1-1"
 CURRENT = f"{'b' * 40}-2-1"
 CANDIDATE = f"{'c' * 40}-3-1"
+NEWEST = f"{'d' * 40}-4-1"
 ARCHIVE_SERVICES = ('tokyo-s3-weather', 'tokyo-s3-ingest', 'tokyo-cpu-archive', 'tokyo-frame-publisher')
 SERVE_SERVICES = ('tokyo-frame-mirror', 'tokyo-regional-api')
 LIGHTING_TIMER = 'tokyo-lighting-bake.timer'
@@ -27,7 +28,9 @@ ARTIFACT_FILES = {
     'scripts/ec2_cfd.py': b'VALUE = 1\n',
     'scripts/ec2_ingest.py': b'',
     'scripts/ec2_frame_sync.py': b'',
-    'scripts/ec2_region_api.py': b'',
+    'scripts/ec2_region_api.py': b'import ec2_nested_api\n',
+    'scripts/ec2_nested_api.py': b'from ec2_api_config import VALUE\n',
+    'scripts/ec2_api_config.py': b'VALUE = 1\n',
     'scripts/ec2_run_lightmaps.py': b'',
 }
 
@@ -102,7 +105,7 @@ class DeploymentRecoveryTests(unittest.TestCase):
 
         self.run.side_effect = fail_preflight
         with self.assertRaises(CalledProcessError):
-            deploy.activate(CANDIDATE, self.make_artifact())
+            deploy.activate(CANDIDATE, self.make_artifact({'scripts/ec2_api_config.py': b'VALUE = 2\n'}))
 
         self.assertEqual(deploy.current(), CURRENT)
         self.assertEqual(self.restarts(), [])
@@ -121,7 +124,7 @@ class DeploymentRecoveryTests(unittest.TestCase):
 
         self.health.side_effect = health_for_active_release
         with self.assertRaisesRegex(RuntimeError, 'health check failed'):
-            deploy.activate(CANDIDATE, self.make_artifact())
+            deploy.activate(CANDIDATE, self.make_artifact({'scripts/ec2_api_config.py': b'VALUE = 2\n'}))
 
         self.assertEqual(deploy.current(), CURRENT)
         self.assertEqual(self.restarts(), [(CANDIDATE, SERVE_SERVICES), (CURRENT, SERVE_SERVICES)])
@@ -129,6 +132,63 @@ class DeploymentRecoveryTests(unittest.TestCase):
         self.assertTrue((self.releases / CURRENT / 'requirements.lock').is_file())
         self.assertFalse(self.pending.exists())
         self.assertFalse(self.download.exists())
+
+    def test_serve_ignores_unrelated_modules_and_rejects_stale_changes(self):
+        self.role.write_text('serve\n')
+        checksum = self.make_artifact({'scripts/ec2_run_lightmaps.py': b'UNRELATED = 2\n'})
+        deploy.activate(NEWEST, checksum)
+        commands = self.commands.copy()
+        deploy.activate(NEWEST, checksum)
+        self.assertEqual(self.commands, commands)
+
+        self.assertEqual(deploy.current(), CURRENT)
+        self.assertEqual(self.restarts(), [])
+        self.assertEqual(self.checked_services(), set(SERVE_SERVICES))
+        self.health.assert_any_call('http://127.0.0.1:8765/ready', timeout=4)
+        self.assertFalse((self.releases / NEWEST).exists())
+        self.assertFalse(self.download.exists())
+
+        with self.assertRaisesRegex(ValueError, 'older GitHub run'):
+            deploy.activate(CANDIDATE, self.make_artifact({'scripts/ec2_api_config.py': b'VALUE = 3\n'}))
+
+    def test_serve_installs_changes_to_mirror_or_locked_dependencies(self):
+        self.role.write_text('serve\n')
+        deploy.activate(CANDIDATE, self.make_artifact({'scripts/ec2_frame_sync.py': b'MIRROR_VERSION = 2\n'}))
+        deploy.activate(NEWEST, self.make_artifact({'scripts/ec2_frame_sync.py': b'MIRROR_VERSION = 2\n',
+                                                   'requirements.lock': b'package==1\n'}))
+
+        self.assertEqual(deploy.current(), NEWEST)
+        self.assertEqual(self.restarts(), [(CANDIDATE, SERVE_SERVICES), (NEWEST, SERVE_SERVICES)])
+
+    def test_serve_recovers_unhealthy_service_even_with_unchanged_runtime(self):
+        self.role.write_text('serve\n')
+
+        def health_for_active_release(*_args, **_kwargs):
+            response = self.health.return_value
+            response.__enter__.return_value.status = 503 if deploy.current() == CURRENT else 200
+            return response
+
+        self.health.side_effect = health_for_active_release
+        deploy.activate(CANDIDATE, self.make_artifact())
+
+        self.assertEqual(deploy.current(), CANDIDATE)
+        self.assertEqual(self.restarts(), [(CANDIDATE, SERVE_SERVICES)])
+
+    def test_serve_reports_unready_data_without_restarting_healthy_processes(self):
+        self.role.write_text('serve\n')
+
+        def health_for_path(url, **_kwargs):
+            response = self.health.return_value
+            response.__enter__.return_value.status = 503 if url.endswith('/ready') else 200
+            return response
+
+        self.health.side_effect = health_for_path
+        with self.assertRaisesRegex(RuntimeError, 'ready check failed'):
+            deploy.activate(CANDIDATE, self.make_artifact())
+
+        self.assertEqual(deploy.current(), CURRENT)
+        self.assertEqual(self.restarts(), [])
+        self.assertFalse((self.base / 'serve-checked-release').exists())
 
     def test_compute_change_waits_for_active_frame_and_applies_at_idle_boundary(self):
         self.role.write_text('compute\n')
