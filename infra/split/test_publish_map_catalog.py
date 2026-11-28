@@ -106,5 +106,17 @@ class CatalogPublicationTest(unittest.TestCase):
         self.assertEqual(aws.call_count, 3)
 
 
+class LightingFileLimitTest(unittest.TestCase):
+    def test_complete_tokyo_slot_fits_and_larger_files_remain_bounded(self):
+        expected = {"geometry.sqlite3"}
+        geometry = {"path": "geometry.sqlite3", "bytes": 662_089_728, "sha256": "0" * 64}
+        slot = {"path": "slots/20261128T040000Z.sqlite3", "bytes": 3_569_967_104, "sha256": "1" * 64}
+        installer.validate_files("lighting", [geometry, slot], expected)
+        with self.assertRaisesRegex(ValueError, "exceeds its file size limit"):
+            installer.validate_files("lighting", [geometry, {**slot, "bytes": 5 * 1024**3 + 1}], expected)
+        with self.assertRaisesRegex(ValueError, "exceeds its file size limit"):
+            installer.validate_files("lighting", [{**geometry, "bytes": 2 * 1024**3 + 1}, slot], expected)
+
+
 if __name__ == "__main__":
     unittest.main()
