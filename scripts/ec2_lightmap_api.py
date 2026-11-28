@@ -45,6 +45,16 @@ def immutable(body, content_type, headers, max_age, etag, extras=()):
     ]
 
 
+def tile_metadata(encoded):
+    tile = json.loads(encoded)
+    for surface in tile.get("surfaces", {}).values():
+        for texture in surface.get("textures", {}).values():
+            # Releases made before per-format resizing stored the common dimensions once.
+            texture.setdefault("width", surface["width"])
+            texture.setdefault("height", surface["height"])
+    return tile
+
+
 class LightmapData:
     def __init__(self, root):
         self.root = Path(root)
@@ -99,7 +109,7 @@ class LightmapData:
         path, stamp = self.slot_path(release, slot)
         bbox = parse_bbox(fields["bbox"]) if "bbox" in fields else None
         with reader(path) as db:
-            values = (json.loads(encoded) for encoded, in db.execute("SELECT metadata FROM tiles ORDER BY tile"))
+            values = (tile_metadata(encoded) for encoded, in db.execute("SELECT metadata FROM tiles ORDER BY tile"))
             matches = [tile for tile in values if bbox is None or overlaps(bbox, tile["bounds"])]
         doc = {"slot": slot, "time_utc": utc(stamp).isoformat(), "model": "diffuse-path-tracing",
                "color": {"output_space": "sRGB", "tone_mapping": "reinhard",

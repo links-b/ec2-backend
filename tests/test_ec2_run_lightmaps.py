@@ -48,6 +48,7 @@ class LightingBatchTests(unittest.TestCase):
             with patch.object(lighting.subprocess, 'run', side_effect=upload):
                 lighting.publish('private-bucket', release, revision)
             self.assertTrue(uploads[-2][0].endswith('/manifest.json'))
+            self.assertIn(f'/lighting/releases/{revision}/', uploads[-2][0])
             self.assertTrue(uploads[-1][0].endswith('/current.json'))
             self.assertEqual(json.loads(uploads[-1][1]), {'manifest_sha256': revision})
             self.assertEqual(len(uploads), 4)
