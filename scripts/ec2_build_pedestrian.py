@@ -17,19 +17,12 @@ import sqlite3
 import numpy as np
 import osmium
 
+from ec2_osm_access import allows_walking, blocks_walk
 from ec2_pedestrian import E7, METRES_PER_X, METRES_PER_Y, grams, normalize_name, snap_keys
 
 
 # 42 m max segment length permits exact snapping from the same or adjacent 0.002° cells.
 MAX_EDGE_M = 42
-WALKABLE = {
-    "footway", "pedestrian", "living_street", "residential", "unclassified", "service",
-    "tertiary", "tertiary_link", "secondary", "secondary_link", "primary", "primary_link",
-    "path", "track", "steps", "cycleway", "road", "corridor", "bridleway", "trunk", "trunk_link",
-}
-MAJOR = {"primary", "primary_link", "secondary", "secondary_link", "trunk", "trunk_link"}
-ALLOWED = {"yes", "designated", "permissive", "official"}
-BLOCKED = {"no", "private", "use_sidepath", "customers", "delivery", "permit", "agricultural", "forestry"}
 FEATURES = (
     ("place", 85),
     ("railway", 82),
@@ -46,35 +39,6 @@ FEATURES = (
     ("building", 12),
 )
 NAMES = ("name", "name:ja", "name:en", "name:ja-Latn", "official_name", "alt_name", "short_name", "loc_name")
-
-
-def allows_walking(tags):
-    foot = tags.get("foot")
-    road = tags.get("highway")
-    if (road not in WALKABLE or foot in BLOCKED or tags.get("area") == "yes" or
-            tags.get("motorroad") == "yes" or tags.get("construction") or tags.get("proposed")):
-        return 0
-    if foot not in ALLOWED:
-        if (tags.get("access") in BLOCKED or road in {"trunk", "trunk_link", "bridleway"}
-                or tags.get("sidewalk") == "separate" or
-                road in MAJOR and tags.get("sidewalk") == "no"):
-            return 0
-    if tags.get("indoor") == "yes" or tags.get("toll:foot") == "yes":
-        return 0
-    direction = tags.get("oneway:foot")
-    forward = direction != "-1" and tags.get("foot:forward") not in BLOCKED
-    backward = direction not in {"yes", "1", "true"} and tags.get("foot:backward") not in BLOCKED
-    return int(forward) + 2 * int(backward)
-
-
-def blocks_walk(tags):
-    foot = tags.get("foot")
-    if foot in ALLOWED:
-        return False
-    if foot in BLOCKED:
-        return True
-    return bool(tags.get("barrier") and (tags.get("access") in BLOCKED or tags.get("locked") == "yes"
-                or tags.get("barrier") in {"wall", "fence", "hedge", "retaining_wall"}))
 
 
 def category(tags):
@@ -163,7 +127,8 @@ class Builder(osmium.SimpleHandler):
             self.edges.extend((left, last, direction))
 
     def node(self, node):
-        if node.tags.get("barrier") or node.tags.get("foot") is not None:
+        if (node.tags.get("barrier") or node.tags.get("foot") or node.tags.get("access")
+                or node.tags.get("foot:conditional") or node.tags.get("access:conditional")):
             if blocks_walk(node.tags):
                 self.barriers.add(node.id)
         if node.location.valid() and (node.tags.get("name") or node.tags.get("name:en") or node.tags.get("name:ja")):
