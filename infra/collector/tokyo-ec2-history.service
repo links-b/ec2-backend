@@ -6,7 +6,7 @@ Type=simple
 WorkingDirectory=%h/taiga-poc-workspace
 Environment=OPENBLAS_NUM_THREADS=1
 Environment=AWS_PAGER=
-ExecStart=%h/taiga-poc-workspace/.venv/bin/python -u %h/taiga-poc-workspace/ec2-backend/scripts/ec2_collect.py history
+ExecStart=%h/taiga-poc-workspace/ec2-backend/.venv/bin/python -u %h/taiga-poc-workspace/ec2-backend/scripts/ec2_collect.py history
 Restart=on-failure
 RestartSec=60
 

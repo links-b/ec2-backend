@@ -7,16 +7,17 @@
 - `infra/regional-api/` にALBのmTLS、WAF、セキュリティグループのCloudFormationとAPIのsystemdユニットがあります。
 - [保存形式](docs/ec2-regional-storage.md)・[配信APIとAWS設定](docs/ec2-regional-api.md)
 
-Python 3.11以上でローカルのAPIテストを実行できます。
+Python環境は `uv` と `uv.lock` で管理します。
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests
+uv sync --locked
+PYTHONPATH=scripts uv run --no-sync python -m unittest discover -s tests
 ```
 
 EC2では `scripts/` のPythonファイルを `/srv/tokyo-compute/scripts/` に配置します。ユニットは既存のPythonランタイムと依存パッケージを `/srv/tokyo-compute/runtime` と `/srv/tokyo-compute/site` から読み込みます。PLATEAUモデルには `public/plateau/`、観測・気象入力には `inputs/` を使います。検証ユニットは `tokyo-cpu-zstd24h-audit@<終了枠UTC>.service` の形式で対応する入力フォルダを指定します。
 
-親の `taiga-poc-workspace/` では、このリポジトリを `ec2-backend/` サブモジュールとして配置します。従来のビューアとデータ収集は親の作業ディレクトリを使います。親の仮想環境で収集する場合は `requirements-collector.txt` の依存パッケージも用意してください。収集ユニットはこの配置を前提とし、既存の `data/` に入力と状態を保持します。
+親の `taiga-poc-workspace/` では、このリポジトリを `ec2-backend/` サブモジュールとして配置します。従来のビューアとデータ収集は親の作業ディレクトリを使います。収集ユニットの仮想環境は、バックエンドのルートで `uv sync --locked --extra collector` を実行して構築します。収集ユニットはこの配置を前提とし、既存の `data/` に入力と状態を保持します。
+
+[GitHub ActionsとSSMの配備手順](docs/deploy.md)
 
 生成データと証明書の鍵はGitの外で管理します。
