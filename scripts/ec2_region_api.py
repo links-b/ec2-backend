@@ -27,6 +27,7 @@ from ec2_pedestrian import ROUTE_PATH, SEARCH_PATH, PedestrianData, PedestrianEr
 from ec2_readiness import DataReadiness
 from ec2_snapshot_catalog import completed_slots, listing, provenance
 from ec2_request_identity import LEAF_HEADER, leaf_fingerprint
+from ec2_route_environment import RouteEnvironment
 from solar import solar_position
 
 MAX_BLOCKS = 24
@@ -266,7 +267,8 @@ class Handler(BaseHTTPRequestHandler):
                 data = self.server.pedestrian.search(query)
             else:
                 self.charge(identity, 12)
-                data = self.server.pedestrian.route(query)
+                environment = RouteEnvironment(self.server.root, lambda cost: self.charge(identity, cost))
+                data = self.server.pedestrian.route(query, environment)
             return 200, json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode(), 'application/geo+json', []
         if path == '/v1/snapshots':
             self.charge(identity, 1)

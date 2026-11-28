@@ -96,13 +96,16 @@ class PedestrianTest(unittest.TestCase):
         self.assertEqual((error.exception.status, error.exception.code), (503, "osm_data_unavailable"))
 
     def test_route_busy_and_out_of_range(self):
-        self.assertTrue(self.service.route_worker.acquire(blocking=False))
+        for _ in range(2):
+            self.assertTrue(self.service.route_worker.acquire(blocking=False))
+        self.service.route_worker.wait_s = 0
         try:
             with self.assertRaises(PedestrianError) as error:
                 self.result(139.7601, 139.7605)
             self.assertEqual((error.exception.status, error.exception.code), (503, "walking_route_busy"))
         finally:
-            self.service.route_worker.release()
+            for _ in range(2):
+                self.service.route_worker.release()
         with self.assertRaises(PedestrianError) as error:
             self.result(139.7601, 139.999)
         self.assertEqual((error.exception.status, error.exception.code), (422, "route_span_too_large"))

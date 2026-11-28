@@ -86,7 +86,11 @@ class IOSApiTests(unittest.TestCase):
                         self.assertEqual(request(api.ROUTE_PATH, False)[0], 403)
                         route.assert_not_called()
                         status, headers, body = request(api.ROUTE_PATH + '?from_lat=35.7')
-                        route.assert_called_once_with('from_lat=35.7')
+                        route.assert_called_once()
+                        query, environment = route.call_args.args
+                        self.assertEqual(query, 'from_lat=35.7')
+                        self.assertIsInstance(environment, api.RouteEnvironment)
+                        self.assertEqual(environment.root, server.root)
                         self.assertEqual(status, 200)
                         self.assertEqual(headers['Content-Type'], 'application/geo+json')
                         self.assertEqual(json.loads(body)['type'], 'FeatureCollection')
