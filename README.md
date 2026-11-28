@@ -12,7 +12,7 @@ flowchart LR
 
     subgraph AWS["AWS Tokyo region"]
         OIDC["IAM / STS<br/>GitHub OIDC"]
-        SSM["Systems Manager<br/>fixed deployment document"]
+        SSM["Systems Manager<br/>role-specific deployment documents"]
         Releases["Private S3<br/>checksummed application releases"]
         Inputs["Private S3<br/>weather, historical input and static assets"]
         Frames["Private S3<br/>complete raster archives"]
@@ -48,15 +48,15 @@ flowchart LR
     OIDC -->|Authorized artifact upload| Releases
     SSM -.->|Compute units| Compute
     SSM -.->|API and mirror units| Serve
-    SSM -.->|Managed administration| Collector
+    SSM -.->|Collector units| Collector
     SSM -.->|Managed administration| Baker
 ```
 
 - The ALB keeps the existing client hostname and verifies client certificates before accepting API traffic. WAF and the IPv4 allowlist apply at the edge. The target accepts only ALB security-group traffic on its VPC HTTP port. The current hostname, `regional-api.test`, requires managed DNS resolution, trust in the configured server CA, a client identity, and allowlisted egress. [Client enrollment and networking](docs/api.md#connection-and-client-authentication)
-- The collector is an outbound-only role in an Internet-routed subnet. It prepares JMA MSM and Himawari inputs and stages available historical frames from Hugging Face. The compute, API, and bake roles have private addresses and use role-restricted S3 access. Systems Manager is the AWS administration channel. [Source collector infrastructure](infra/collector/)
+- The collector is an outbound-only role in an Internet-routed subnet. It prepares JMA MSM and Himawari inputs and stages available historical frames from Hugging Face. The compute, API, and bake roles have private addresses and use role-restricted S3 access. Systems Manager is the AWS administration channel. [Source collector runbook](infra/collector/README.md)
 - Compute publishes the 36 checked shards for a slot before publishing its index. The API host verifies the S3 mirror before exposing the slot, retaining the completed 48-slot window through rollover. Each raster shard uses independent 256 × 256 Zstandard blocks. [Raster storage](docs/ec2-regional-storage.md) · [Compute and API split](infra/split/README.md)
 - The baker publishes immutable, SHA-256-addressed releases and then writes the mutable `incoming/static/lighting/current.json` pointer using an AWS SigV4-authenticated S3 request. The API host verifies the manifest and files before atomically selecting the new lighting release. Baked slots advertise independent coverage and texture versions. [Lighting release checkpoints](docs/production-goals.md)
-- A merge to protected `main` triggers the GitHub deployment. OIDC grants a short-lived AWS role to upload the locked release and invoke a fixed Systems Manager document. Compute and API hosts verify the release digest, install from offline wheels with `uv`, and restart their own units. [Deployment runbook](docs/deploy.md)
+- A merge to protected `main` triggers the GitHub deployments. OIDC grants short-lived AWS roles to upload the locked releases and invoke the designated Systems Manager documents. Compute and API hosts verify the release digest, install from offline wheels with `uv`, and restart their own units. The collector uses a separately scoped release role and deployment document. [Compute and API deployment](docs/deploy.md) · [Collector deployment](infra/collector/README.md)
 
 Production ingestion, compute, storage, and serving run on AWS. The parent workspace contains the viewer and the `ec2-backend/` Git submodule.
 
