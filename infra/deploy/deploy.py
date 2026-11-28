@@ -287,6 +287,19 @@ def activate(release, checksum, at_boundary=False):
     print(f'Activated {release}')
 
 
+def acquire_deploy_lock(lock, wait_seconds):
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return False
+            time.sleep(min(0.25, remaining))
+
+
 def main():
     queued = sys.argv[1:] == ['--queued']
     if not queued and (len(sys.argv) != 3 or not RELEASE.fullmatch(sys.argv[1]) or not CHECKSUM.fullmatch(sys.argv[2])):
@@ -296,12 +309,10 @@ def main():
     (BASE / 'releases').mkdir(parents=True, exist_ok=True)
     with (BASE / 'lock').open('a') as lock:
         os.fchmod(lock.fileno(), 0o644)
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+        if not acquire_deploy_lock(lock, 0 if queued else 90):
             if queued:
                 return
-            raise
+            raise TimeoutError('Deployment lock remained busy for 90 seconds')
         if queued:
             activate_queued()
         else:
