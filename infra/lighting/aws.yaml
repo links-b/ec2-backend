@@ -1,0 +1,152 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private EC2 worker for Tokyo global illumination and texture compression
+Parameters:
+  VpcId: {Type: 'AWS::EC2::VPC::Id'}
+  SubnetId: {Type: 'AWS::EC2::Subnet::Id'}
+  ImageId: {Type: 'AWS::EC2::Image::Id'}
+  InstanceType: {Type: String, Default: c7i.24xlarge}
+  VolumeGiB: {Type: Number, Default: 200}
+  IngestBucket: {Type: String}
+  ReleaseBucket: {Type: String}
+  SsmSecurityGroupId: {Type: 'AWS::EC2::SecurityGroup::Id'}
+  S3PrefixListId: {Type: String}
+  EnableDailyWake: {Type: String, Default: 'false', AllowedValues: ['true', 'false']}
+Conditions:
+  WakeDaily: !Equals [!Ref EnableDailyWake, 'true']
+Resources:
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: tokyo-production-lighting-bake
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRole
+            Principal: {Service: ec2.amazonaws.com}
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore'
+      Policies:
+        - PolicyName: ReadBakeInputsAndPublishLightmaps
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${IngestBucket}/incoming/bootstrap/geometry.tar'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${IngestBucket}/incoming/bootstrap/runtime.tar.zst'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${IngestBucket}/incoming/bootstrap/codecs.tar.zst'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${IngestBucket}/incoming/bootstrap/site.tar.zst'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${IngestBucket}/incoming/lighting-inputs/*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${IngestBucket}/incoming/weather/cloud.bin'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${IngestBucket}/incoming/weather/jma-msm.npz'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${ReleaseBucket}/releases/*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${ReleaseBucket}/deployment/bake-current.json'
+              - Effect: Allow
+                Action: [s3:PutObject, s3:AbortMultipartUpload]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${IngestBucket}/incoming/static/lighting/*'
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Role]
+  WorkerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Isolated GI baking, outbound private AWS endpoints only
+      VpcId: !Ref VpcId
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          DestinationSecurityGroupId: !Ref SsmSecurityGroupId
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          DestinationPrefixListId: !Ref S3PrefixListId
+  WorkerToSsm:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref SsmSecurityGroupId
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      SourceSecurityGroupId: !GetAtt WorkerSecurityGroup.GroupId
+  Worker:
+    Type: AWS::EC2::Instance
+    DependsOn: WorkerToSsm
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: !Ref InstanceType
+      InstanceInitiatedShutdownBehavior: stop
+      IamInstanceProfile: !Ref Profile
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      NetworkInterfaces:
+        - AssociatePublicIpAddress: false
+          DeleteOnTermination: true
+          DeviceIndex: '0'
+          GroupSet: [!GetAtt WorkerSecurityGroup.GroupId]
+          SubnetId: !Ref SubnetId
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            Encrypted: true
+            DeleteOnTermination: true
+            VolumeSize: !Ref VolumeGiB
+            VolumeType: gp3
+            Iops: 5000
+      PropagateTagsToVolumeOnCreation: true
+      Tags:
+        - Key: Name
+          Value: tokyo-production-lighting-bake
+        - Key: Role
+          Value: lighting-bake
+  ScheduleGroup:
+    Type: AWS::Scheduler::ScheduleGroup
+    Condition: WakeDaily
+    Properties:
+      Name: tokyo-production-lighting
+  WakeRole:
+    Type: AWS::IAM::Role
+    Condition: WakeDaily
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: scheduler.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnEquals:
+                aws:SourceArn: !GetAtt ScheduleGroup.Arn
+      Policies:
+        - PolicyName: WakeLightingWorker
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ec2:StartInstances
+                Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Worker}'
+  Schedule:
+    Type: AWS::Scheduler::Schedule
+    Condition: WakeDaily
+    Properties:
+      Name: wake-lighting-bake-worker
+      GroupName: !Ref ScheduleGroup
+      State: ENABLED
+      ScheduleExpression: 'cron(3 13 * * ? *)'
+      ScheduleExpressionTimezone: Asia/Tokyo
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      Target:
+        Arn: !Sub 'arn:${AWS::Partition}:scheduler:::aws-sdk:ec2:startInstances'
+        RoleArn: !GetAtt WakeRole.Arn
+        Input: !Sub '{"InstanceIds":["${Worker}"]}'
+        RetryPolicy: {MaximumEventAgeInSeconds: 3600, MaximumRetryAttempts: 4}
+Outputs:
+  InstanceId: {Value: !Ref Worker}
+  RoleArn: {Value: !GetAtt Role.Arn}
+  SecurityGroupId: {Value: !GetAtt WorkerSecurityGroup.GroupId}

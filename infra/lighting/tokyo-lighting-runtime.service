@@ -1,0 +1,12 @@
+[Unit]
+Description=Activate the promoted EC2 lighting application release
+Wants=network-online.target
+After=network-online.target
+ConditionFileIsExecutable=/usr/local/libexec/tokyo-ec2-deploy/apply-bake-current.py
+
+[Service]
+Type=oneshot
+Environment=AWS_DEFAULT_REGION=ap-northeast-1
+Environment=AWS_PAGER=
+ExecStart=/usr/local/libexec/tokyo-ec2-deploy/apply-bake-current.py
+TimeoutStartSec=10min

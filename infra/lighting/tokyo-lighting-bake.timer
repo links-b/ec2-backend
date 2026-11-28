@@ -1,0 +1,10 @@
+[Unit]
+Description=Bake the daily 13:00 JST Tokyo lighting slot
+
+[Timer]
+OnCalendar=*-*-* 13..20:10,40:00 Asia/Tokyo
+AccuracySec=1min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
