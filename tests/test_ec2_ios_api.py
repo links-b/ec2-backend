@@ -1,11 +1,14 @@
+from contextlib import closing
 from datetime import datetime, timezone
+from http.client import HTTPConnection
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Thread
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import ec2_region_api as api
 from ec2_blocks import point_blocks
@@ -64,3 +67,36 @@ class IOSApiTests(unittest.TestCase):
         night_jst = datetime(2026, 11, 28, 15, tzinfo=timezone.utc)
         self.assertGreater(api.sample_data(location, cell, values, noon_jst)['sun_elevation_deg'], 0)
         self.assertLess(api.sample_data(location, cell, values, night_jst)['sun_elevation_deg'], 0)
+
+    def test_geojson_and_cached_assets_keep_the_common_authentication_boundary(self):
+        with TemporaryDirectory() as temporary:
+            with api.RegionalServer(('127.0.0.1', 0), Path(temporary), 4) as server:
+                worker = Thread(target=server.serve_forever, daemon=True)
+                worker.start()
+                leaf = quote('-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----')
+
+                def request(path, authenticated=True):
+                    with closing(HTTPConnection('127.0.0.1', server.server_port, timeout=2)) as conn:
+                        conn.request('GET', path, headers={api.LEAF_HEADER: leaf} if authenticated else {})
+                        response = conn.getresponse()
+                        return response.status, response.headers, response.read()
+
+                try:
+                    with patch.object(server.pedestrian, 'route', return_value={'type': 'FeatureCollection'}) as route:
+                        self.assertEqual(request(api.ROUTE_PATH, False)[0], 403)
+                        route.assert_not_called()
+                        status, headers, body = request(api.ROUTE_PATH + '?from_lat=35.7')
+                        route.assert_called_once_with('from_lat=35.7')
+                        self.assertEqual(status, 200)
+                        self.assertEqual(headers['Content-Type'], 'application/geo+json')
+                        self.assertEqual(json.loads(body)['type'], 'FeatureCollection')
+                    with patch.object(server.map_data, 'handle', return_value=(
+                        304, b'', 'model/gltf-binary', [('Cache-Control', 'private, max-age=60')]
+                    )):
+                        status, headers, body = request('/v1/plateau/mesh')
+                        self.assertEqual(status, 304)
+                        self.assertEqual(headers.get_all('Cache-Control'), ['private, max-age=60'])
+                        self.assertEqual(body, b'')
+                finally:
+                    server.shutdown()
+                    worker.join(2)

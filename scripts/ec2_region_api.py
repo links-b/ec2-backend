@@ -21,6 +21,8 @@ from ec2_blocks import BLOCK, FORMAT, point_blocks, read_points, read_window
 from ec2_format import (FRAMES, INTERVAL, LAYERS, SLOT_PATTERN, TILE, WORLD,
                         current_slot, latest_window, name_at, oldest_slot, time_of, utc)
 from ec2_geo import EARTH_RADIUS, LOCAL_CRS, cell_center, raster_cell, unproject
+from ec2_map_data import ROUTES as MAP_ROUTES, MapData, MapDataError
+from ec2_pedestrian import ROUTE_PATH, SEARCH_PATH, PedestrianData, PedestrianError
 from geo_origin import LAT, LON, RADIUS
 from regional_store import NORTH, WEST
 from solar import solar_position
@@ -32,6 +34,7 @@ MAX_EDGE = 1024
 MAX_IDENTITIES = 1024
 MAX_SAMPLES = 16
 RASTER_ROUTES = ('/v1/snapshots', '/v1/snapshot', '/v1/grid', '/v1/region', '/v1/samples')
+PUBLIC_ROUTES = {*RASTER_ROUTES, *MAP_ROUTES, SEARCH_PATH, ROUTE_PATH}
 LAYER_DESCRIPTIONS = {
     'uv': {'meaning': 'modeled_uv_relative_to_clear_open_sky_at_same_sun_angle', 'unit': 'percent'},
     'solar': {'meaning': 'modeled_direct_shortwave_on_a_horizontal_surface', 'unit': 'W/m2'},
@@ -190,8 +193,10 @@ class Limits:
 class RegionalServer(ThreadingHTTPServer):
     request_queue_size = 8
 
-    def __init__(self, address, root, workers):
+    def __init__(self, address, root, workers, map_root=Path('map-data'), pedestrian_root=Path('pedestrian-data')):
         self.root = root
+        self.map_data = MapData(map_root)
+        self.pedestrian = PedestrianData(pedestrian_root)
         self.limits = Limits()
         self.worker_slots = BoundedSemaphore(workers)
         super().__init__(address, Handler)
@@ -233,7 +238,7 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.partition('?')[0]
         if path == '/health' and code == 200:
             return
-        LOG.info('status=%s route=%s', code, path if path in ('/health', *RASTER_ROUTES) else 'other')
+        LOG.info('status=%s route=%s', code, path if path == '/health' or path in PUBLIC_ROUTES else 'other')
 
     def respond(self, status, payload, content_type='application/json', headers=()):
         self.send_response(status)
@@ -250,11 +255,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             status, payload, content_type, headers = self.route()
-        except RequestError as exc:
+        except (RequestError, MapDataError, PedestrianError) as exc:
             status, payload, content_type = exc.status, json.dumps({'error': str(exc)}).encode(), 'application/json'
             headers = [('Retry-After', 1)] if status in (429, 503) else []
         except (OSError, ValueError, zstd.ZstdError):
-            LOG.error('snapshot read failed')
+            LOG.error('API data read failed')
             status, payload, content_type, headers = 503, b'{"error":"temporarily_unavailable"}', 'application/json', []
         try:
             self.respond(status, payload, content_type, headers)
@@ -271,9 +276,19 @@ class Handler(BaseHTTPRequestHandler):
                 raise RequestError(503, 'storage_unavailable')
             return 200, b'{}', 'application/json', []
         path, _, query = self.path.partition('?')
-        if path not in RASTER_ROUTES:
+        if path not in PUBLIC_ROUTES:
             raise RequestError(404, 'unknown_route')
         identity = client_identity(self.headers)
+        if path in MAP_ROUTES:
+            return self.server.map_data.handle(path, query, self.headers, lambda cost: self.charge(identity, cost))
+        if path in (SEARCH_PATH, ROUTE_PATH):
+            if path == SEARCH_PATH:
+                self.charge(identity, 4)
+                data = self.server.pedestrian.search(query)
+            else:
+                self.charge(identity, 12)
+                data = self.server.pedestrian.route(query)
+            return 200, json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode(), 'application/geo+json', []
         if path == '/v1/snapshots':
             self.charge(identity, 1)
             if query:
@@ -381,10 +396,12 @@ def main():
     parser.add_argument('--bind', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--root', type=Path, default=FRAMES)
+    parser.add_argument('--map-root', type=Path, default=Path('map-data'))
+    parser.add_argument('--pedestrian-root', type=Path, default=Path('pedestrian-data'))
     parser.add_argument('--workers', type=int, choices=range(1, 33), default=4)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    with RegionalServer((args.bind, args.port), args.root, args.workers) as server:
+    with RegionalServer((args.bind, args.port), args.root, args.workers, args.map_root, args.pedestrian_root) as server:
         server.serve_forever()
 
 
