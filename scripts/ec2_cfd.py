@@ -28,6 +28,7 @@ class Grid:
         height = (np.arange(layers, dtype=np.float32) + .5) * self.h
         self.fluid = height[:, None, None] > roof_m
         self.links = []
+        self.previous_pressure = None
         # Diagonal of -div(grad), scaled by h². Exterior pressure is zero
         # at its boundary face, one half-cell from the nearest center.
         self.diagonal = np.zeros(self.fluid.shape, dtype=np.float32)
@@ -78,9 +79,19 @@ class Grid:
         direction = residual / self.diagonal
         energy = np.sum(direction * residual, dtype=np.float64)
         target = energy * relative_tolerance**2
+        if self.previous_pressure is not None and energy > 0:
+            # Compare with the zero guess and keep the original tolerance target.
+            warm_residual = residual - self.apply_pressure_matrix(self.previous_pressure)
+            warm_direction = warm_residual / self.diagonal
+            warm_energy = np.sum(warm_direction * warm_residual, dtype=np.float64)
+            if warm_energy < energy:
+                pressure = self.previous_pressure.copy()
+                residual, direction, energy = warm_residual, warm_direction, warm_energy
+        iterations_used = iterations
         for step in range(iterations):
             if energy <= target:
-                return pressure, step
+                iterations_used = step
+                break
             delta = self.apply_pressure_matrix(direction)
             curvature = np.sum(direction * delta, dtype=np.float64)
             if curvature <= 0 or not np.isfinite(curvature):
@@ -93,7 +104,8 @@ class Grid:
             direction *= after / energy
             direction += correction
             energy = after
-        return pressure, iterations
+        self.previous_pressure = pressure
+        return pressure, iterations_used
 
     def project(self, faces, max_iterations, relative_tolerance):
         divergence = self.divergence(faces)

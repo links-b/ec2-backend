@@ -1,6 +1,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -36,6 +37,21 @@ class WindSolverTests(unittest.TestCase):
         np.testing.assert_array_equal(faces[0][1:3, 5:8, 4:7], 0)
         np.testing.assert_array_equal(faces[1][:3, 5, 4:7], 0)
         np.testing.assert_array_equal(faces[2][:3, 5:8, 4], 0)
+
+    def test_pressure_warm_start_saves_iterations_with_same_tolerance(self):
+        class ColdStartGrid(Grid):
+            def pressure(self, divergence, iterations, relative_tolerance):
+                self.previous_pressure = None
+                return super().pressure(divergence, iterations, relative_tolerance)
+
+        roofs = np.zeros((35, 35), dtype=np.float32)
+        roofs[13:22, 14:21] = 36
+        with patch("ec2_cfd.Grid", ColdStartGrid):
+            cold = solve(roofs, 5, 1, layers=16, steps=8)
+        warm = solve(roofs, 5, 1, layers=16, steps=8)
+        np.testing.assert_allclose(warm.vertical_mm_s, cold.vertical_mm_s, atol=1, rtol=0)
+        self.assertLess(warm.pressure_iterations, cold.pressure_iterations)
+        self.assertLess(warm.final_divergence_rms, warm.initial_divergence_rms * .001)
 
 
 class WindOverlayTests(unittest.TestCase):
