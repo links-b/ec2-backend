@@ -9,22 +9,17 @@ import re
 import shutil
 import time
 
-from regional_store import CELL, NORTH, SIZE, WEST
+from ec2_grid import INTERVAL as INTERVAL, LAYERS as LAYERS
+from geo_origin import NORTH, WEST, WORLD as WORLD
 
 INPUTS = Path("inputs")
 FRAMES = Path("frames")
 INBOX = Path("history-inbox")
 BUCKET = "ec2-64c128t-ingest-593026375821-apne1"
-TILE, SHARD, WORLD = 10_000, 50_000, SIZE * CELL
-LAYERS = {
-    "uv": {"dtype": "|u1", "bytes_per_cell": 1, "units": "%", "nodata": 255},
-    "wind": {"dtype": "<i2", "bytes_per_cell": 2, "units": "mm/s", "nodata": -32768},
-    "solar": {"dtype": "<i2", "bytes_per_cell": 2, "units": "W/m²", "nodata": -32768},
-}
+TILE, SHARD = 10_000, 50_000
 BYTES_PER_CELL = sum(layer["bytes_per_cell"] for layer in LAYERS.values())
 SHARD_BYTES = SHARD ** 2 * BYTES_PER_CELL
 SLOT_BYTES = WORLD ** 2 * BYTES_PER_CELL
-INTERVAL = 1800
 SLOT_COUNT = 24 * 3600 // INTERVAL
 SLOT_PATTERN = re.compile(r"\d{8}T\d{6}Z")
 MAX_INDEX_BYTES = 256 * 1024

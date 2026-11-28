@@ -1,0 +1,108 @@
+from base64 import b64encode
+from hashlib import sha256
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import Mock, patch
+from urllib.parse import quote
+
+import ec2_catalog_lambda as api
+from ec2_grid import grid_metadata
+from ec2_map_data import MapData, encode_json
+from ec2_request_identity import LEAF_HEADER
+
+
+ACCOUNT = "123456789012"
+TARGET = "tokyo-regional-catalog"
+ARN = f"arn:aws:elasticloadbalancing:ap-northeast-1:{ACCOUNT}:targetgroup/{TARGET}/1234567890abcdef"
+CERTIFICATE = quote("-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----")
+
+
+class CatalogLambdaTests(unittest.TestCase):
+    def setUp(self):
+        env = patch.dict(os.environ, {
+            "ALB_ACCOUNT_ID": ACCOUNT, "AWS_REGION": "ap-northeast-1", "ALB_TARGET_GROUP_NAME": TARGET,
+            "CATALOG_BUCKET": "readonly-service-catalog",
+        })
+        env.start()
+        self.addCleanup(env.stop)
+        cache = patch.object(api, "_catalog", None)
+        cache.start()
+        self.addCleanup(cache.stop)
+
+    def event(self, path, **kwargs):
+        return {
+            "requestContext": {"elb": {"targetGroupArn": ARN}}, "httpMethod": "GET", "path": path,
+            "multiValueHeaders": {LEAF_HEADER.lower(): [CERTIFICATE]}, **kwargs,
+        }
+
+    def test_grid_matches_the_shared_ec2_wire_shape_without_s3(self):
+        with patch.object(api, "read_catalog") as source:
+            reply = api.handler(self.event("/v1/grid"), None)
+            source.assert_not_called()
+        self.assertEqual(reply["statusCode"], 200)
+        self.assertEqual(json.loads(reply["body"]), grid_metadata())
+        self.assertEqual(reply["multiValueHeaders"]["Cache-Control"], ["private, no-store"])
+
+    def test_listener_and_single_verified_client_header_required(self):
+        for event in (self.event("/v1/grid", requestContext={}), self.event("/v1/grid", multiValueHeaders={}),
+                      self.event("/v1/grid", multiValueHeaders={
+                          LEAF_HEADER: [CERTIFICATE], LEAF_HEADER.lower(): [CERTIFICATE],
+                      })):
+            self.assertEqual(api.handler(event, None)["statusCode"], 403)
+
+    def test_non_catalog_paths_and_request_bodies_are_rejected(self):
+        self.assertEqual(api.handler(self.event("/v1/region"), None)["statusCode"], 404)
+        self.assertEqual(api.handler(self.event("/v1/grid", httpMethod="POST"), None)["statusCode"], 404)
+        self.assertEqual(api.handler(self.event("/v1/grid", body="unexpected"), None)["statusCode"], 400)
+
+    def test_bbox_body_etag_and_conditional_response_match_disk_catalog(self):
+        original = {"tiles": [
+            {"id": "53394611", "bounds": [139.76, 35.68, 139.77, 35.69]},
+            {"id": "53397200", "bounds": [139.90, 35.80, 139.91, 35.81]},
+        ]}
+        bbox = "139.765,35.685,139.775,35.695"
+        route = "/v1/plateau/tiles"
+        event = self.event(route, multiValueQueryStringParameters={"bbox": [quote(bbox)]})
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "plateau").mkdir()
+            (root / "plateau/catalog.json").write_bytes(encode_json(original))
+            _, expected_body, _, expected_headers = MapData(root).handle(route, f"bbox={bbox}", {}, lambda _: None)
+        with patch.object(api, "read_catalog", return_value={"plateau": original}):
+            reply = api.handler(event, None)
+            self.assertEqual(reply["statusCode"], 200)
+            self.assertEqual(reply["body"].encode(), expected_body)
+            etag = dict(expected_headers)["ETag"]
+            self.assertEqual(reply["multiValueHeaders"]["ETag"], [etag])
+            event["multiValueHeaders"]["if-none-match"] = [etag]
+            reply = api.handler(event, None)
+        self.assertEqual((reply["statusCode"], reply["body"]), (304, ""))
+
+    def test_duplicate_and_malformed_bbox_fail_before_s3(self):
+        with patch.object(api, "read_catalog") as source:
+            for values in (["1,2,3,4", "2,3,4,5"], ["%FF"], ["nan,0,180,90"]):
+                event = self.event("/v1/plateau/tiles", multiValueQueryStringParameters={"bbox": values})
+                self.assertEqual(api.handler(event, None)["statusCode"], 400)
+            source.assert_not_called()
+
+    def test_catalog_is_read_once_and_checked_against_s3_sha256(self):
+        contents = encode_json({"schema": 1, "map_manifest_sha256": "a" * 64, "plateau": {"tiles": []}, "osm": {}})
+        client = Mock()
+        client.get_object.return_value = {"Body": BytesIO(contents), "ContentLength": len(contents),
+                                          "ChecksumSHA256": b64encode(sha256(contents).digest()).decode()}
+        with patch.object(api, "_client", client):
+            for _ in range(2):
+                self.assertEqual(api.handler(self.event("/v1/osm/tiles"), None)["statusCode"], 200)
+        client.get_object.assert_called_once_with(Bucket="readonly-service-catalog",
+                                                  Key="catalogs/v1/current.json", ChecksumMode="ENABLED")
+
+    def test_oversized_event_response_is_a_bounded_retryable_error(self):
+        with patch.object(api, "read_catalog", return_value={"osm": {"fill": "a" * api.MAX_RESPONSE_BYTES}}):
+            reply = api.handler(self.event("/v1/osm/tiles"), None)
+        self.assertEqual(reply["statusCode"], 503)
+        self.assertEqual(reply["multiValueHeaders"]["Retry-After"], ["1"])
+        self.assertLess(len(json.dumps(reply)), 1024)

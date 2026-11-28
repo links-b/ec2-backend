@@ -40,6 +40,7 @@ jobs:
           PYTHONPATH=scripts uv run --no-sync python -m unittest discover -s tests
           PYTHONPATH=scripts uv run --no-sync python -c "import clouds, ec2_collect, ec2_cpu_archive, ec2_ingest"
           uv run --no-sync python -m unittest discover -s infra/deploy
+          uv run --no-sync python -m unittest discover -s infra/split
       - name: Boot and probe the offline EC2 release
         run: |
           bash infra/deploy/build-release.sh "$RUNNER_TEMP/backend-test.tar.gz"
