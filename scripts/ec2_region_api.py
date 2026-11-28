@@ -20,11 +20,11 @@ import zstandard as zstd
 from ec2_blocks import BLOCK, FORMAT, point_blocks, read_points, read_window
 from ec2_format import (FRAMES, INTERVAL, LAYERS, SLOT_PATTERN, TILE, WORLD,
                         current_slot, latest_window, name_at, oldest_slot, time_of, utc)
-from ec2_geo import EARTH_RADIUS, LOCAL_CRS, cell_center, raster_cell, unproject
+from ec2_geo import LOCAL_CRS, cell_center, raster_cell, unproject
 from ec2_lightmap_api import ROUTES as LIGHTMAP_ROUTES, LightmapData
 from ec2_map_data import ROUTES as MAP_ROUTES, MapData, MapDataError
 from ec2_pedestrian import ROUTE_PATH, SEARCH_PATH, PedestrianData, PedestrianError
-from geo_origin import LAT, LON, RADIUS
+from geo_origin import EARTH_RADIUS, LAT, LON, RADIUS
 from regional_store import NORTH, WEST
 from solar import solar_position
 

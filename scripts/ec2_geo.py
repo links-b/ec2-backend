@@ -1,7 +1,7 @@
 """Coordinate conversion for the Tokyo 1 m raster."""
 import math
 
-from geo_origin import EARTH_RADIUS, LAT, LON, RADIUS
+from geo_origin import LAT, LON, RADIUS
 from regional_store import NORTH, WEST
 
 LOCAL_CRS = "tokyo-local-mercator-v1"

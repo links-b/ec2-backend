@@ -5,7 +5,8 @@ This repository owns the production compute worker, data sync, and API. It is al
 ## Development
 
 - Use the Python version in `.python-version`, `uv`, and the checked-in `uv.lock`. Run commands from this repository root.
-- Run `uv sync --locked --extra collector`, then `PYTHONPATH=scripts uv run --no-sync python -m unittest discover -s tests` for application changes. Deployment changes also need `uv run --no-sync python -m unittest discover -s infra/deploy`.
+- Run `uv sync --locked --extra collector --extra lighting --group ci`, then `uv run --no-sync ruff check scripts tests infra` and `PYTHONPATH=scripts uv run --no-sync python -m unittest discover -s tests`. Deployment changes also need `uv run --no-sync python -m unittest discover -s infra/deploy`.
+- The required `uv tests` job checks Python, shell, and workflow definitions. It installs the packaged runtime from its offline wheel archive and probes the HTTP service before the production deployment job can run.
 - `scripts/` contains the archive worker, transport, and API. The API wire contract is in [docs/api.md](docs/api.md). Infrastructure is in `infra/`, production release automation is in `.github/workflows/`, and operator instructions are in [docs/deploy.md](docs/deploy.md).
 - Keep generated or downloaded datasets, raster frames, logs, certificate material and credentials outside Git. Tiny synthetic fixtures belong in tests where needed. Use real-data smoke checks separately and report the geographic bounds and timestamps checked.
 
