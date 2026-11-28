@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
 import math
+import os
 from pathlib import Path
 import re
 from threading import BoundedSemaphore, Lock
@@ -156,10 +157,10 @@ class Limits:
 
 
 class RegionalServer(ThreadingHTTPServer):
-    request_queue_size = 16
-
     def __init__(self, address, root, workers, map_root=Path('map-data'), pedestrian_root=Path('pedestrian-data'),
-                 lighting_root=Path('lighting-data')):
+                 lighting_root=Path('lighting-data'), *, admission_timeout=0.020, backlog=16):
+        self.request_queue_size = backlog
+        self.admission_timeout = admission_timeout
         self.root = root
         self.map_data = MapData(map_root)
         self.pedestrian = PedestrianData(pedestrian_root)
@@ -175,7 +176,7 @@ class RegionalServer(ThreadingHTTPServer):
         return request, address
 
     def process_request(self, request, address):
-        if not self.worker_slots.acquire(timeout=.020):
+        if not self.worker_slots.acquire(timeout=self.admission_timeout):
             try:
                 request.settimeout(0.05)
                 request.sendall(b'HTTP/1.0 503 Service Unavailable\r\nRetry-After: 1\r\n'
@@ -372,9 +373,18 @@ def main():
     parser.add_argument('--lighting-root', type=Path, default=Path('lighting-data'))
     parser.add_argument('--workers', type=int, choices=range(1, 33), default=4)
     args = parser.parse_args()
+    try:
+        workers = int(os.environ.get('TOKYO_API_WORKERS', args.workers))
+        admission_ms = int(os.environ.get('TOKYO_API_ADMISSION_MS', '20'))
+        backlog = int(os.environ.get('TOKYO_API_ACCEPT_BACKLOG', '16'))
+    except ValueError:
+        parser.error('API workers, admission wait and accept backlog require integers')
+    if not (1 <= workers <= 32 and 0 <= admission_ms <= 250 and 1 <= backlog <= 256):
+        parser.error('API admission settings are outside their supported range')
     logging.basicConfig(level=logging.INFO)
-    with RegionalServer((args.bind, args.port), args.root, args.workers, args.map_root, args.pedestrian_root,
-                        args.lighting_root) as server:
+    LOG.info('admission workers=%s wait_ms=%s backlog=%s', workers, admission_ms, backlog)
+    with RegionalServer((args.bind, args.port), args.root, workers, args.map_root, args.pedestrian_root,
+                        args.lighting_root, admission_timeout=admission_ms / 1000, backlog=backlog) as server:
         server.serve_forever()
 
 

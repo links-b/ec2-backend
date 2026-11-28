@@ -52,6 +52,25 @@ class RegionApiTests(unittest.TestCase):
             self.assertEqual(self.get('/ready')[0], 200)
             self.assertEqual(self.get('/v1/ready', self.header)[0], 404)
 
+    def test_configures_accept_backlog_and_admission_timeout(self):
+        with api.RegionalServer(('127.0.0.1', 0), self.server.root, 2, admission_timeout=0.080, backlog=64) as server:
+            self.assertEqual(server.request_queue_size, 64)
+            worker = Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                with patch.object(server.worker_slots, 'acquire', wraps=server.worker_slots.acquire) as acquire:
+                    connection = HTTPConnection('127.0.0.1', server.server_port, timeout=2)
+                    try:
+                        connection.request('GET', '/health')
+                        response = connection.getresponse()
+                        self.assertEqual(response.status, 200)
+                        response.read()
+                        acquire.assert_called_once_with(timeout=0.080)
+                    finally:
+                        connection.close()
+            finally:
+                server.shutdown()
+
     def test_previous_48_slots_are_visible_while_next_slot_is_incomplete(self):
         now = current_slot()
         root = self.server.root
