@@ -144,6 +144,7 @@ class DeploymentRecoveryTests(unittest.TestCase):
         self.assertEqual(deploy.current(), CURRENT)
         self.assertEqual(self.restarts(), [])
         self.assertEqual(self.checked_services(), set(SERVE_SERVICES))
+        self.health.assert_any_call('http://127.0.0.1:8765/ready', timeout=4)
         self.assertFalse((self.releases / NEWEST).exists())
         self.assertFalse(self.download.exists())
 
@@ -172,6 +173,22 @@ class DeploymentRecoveryTests(unittest.TestCase):
 
         self.assertEqual(deploy.current(), CANDIDATE)
         self.assertEqual(self.restarts(), [(CANDIDATE, SERVE_SERVICES)])
+
+    def test_serve_reports_unready_data_without_restarting_healthy_processes(self):
+        self.role.write_text('serve\n')
+
+        def health_for_path(url, **_kwargs):
+            response = self.health.return_value
+            response.__enter__.return_value.status = 503 if url.endswith('/ready') else 200
+            return response
+
+        self.health.side_effect = health_for_path
+        with self.assertRaisesRegex(RuntimeError, 'ready check failed'):
+            deploy.activate(CANDIDATE, self.make_artifact())
+
+        self.assertEqual(deploy.current(), CURRENT)
+        self.assertEqual(self.restarts(), [])
+        self.assertFalse((self.base / 'serve-checked-release').exists())
 
     def test_compute_change_waits_for_active_frame_and_applies_at_idle_boundary(self):
         self.role.write_text('compute\n')

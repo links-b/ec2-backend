@@ -176,9 +176,13 @@ def check_running(services):
     for service in services:
         run('systemctl', 'is-active', '--quiet', service)
     if API_SERVICE in services:
-        with urlopen('http://127.0.0.1:8765/health', timeout=4) as response:
-            if response.status != 200:
-                raise RuntimeError('Regional API health check failed')
+        check_api('/health')
+
+
+def check_api(path):
+    with urlopen(f'http://127.0.0.1:8765{path}', timeout=4) as response:
+        if response.status != 200:
+            raise RuntimeError(f'Regional API {path[1:]} check failed')
 
 
 def restart_and_check(services):
@@ -201,6 +205,7 @@ def skip_unchanged_serve(release, previous, candidate, checked):
         check_running(SERVE_SERVICES)
     except (OSError, RuntimeError, subprocess.SubprocessError):
         return False
+    check_api('/ready')
     shutil.rmtree(candidate)
     temporary = checked.with_suffix('.part')
     temporary.write_text(f'{release}\n')
