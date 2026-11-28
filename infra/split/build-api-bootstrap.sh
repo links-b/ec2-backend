@@ -12,6 +12,9 @@ cp infra/split/install-api-host.sh infra/split/install-static-data.py \
   infra/split/tokyo-regional-api.service infra/split/tokyo-frame-mirror.service \
   infra/split/tokyo-lighting-mirror.service infra/split/tokyo-lighting-mirror.timer "$tmp/"
 cp infra/deploy/deploy.py infra/deploy/run-service.sh infra/deploy/install-host.sh "$tmp/deploy/"
+if [[ -f infra/deploy/check-serve-data.py ]]; then
+  cp infra/deploy/check-serve-data.py "$tmp/deploy/"
+fi
 cp "$(command -v uv)" "$tmp/uv"
 zstd -dc "$python_archive" | gzip -1 > "$tmp/runtime.tar.gz"
 uv export --locked --no-dev --no-emit-project --format requirements-txt --quiet |

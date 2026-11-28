@@ -95,3 +95,18 @@ UTC 名は 30 分単位を使う。地物だけの世代もインストールで
    `AllowLegacyBackendIngress=true` を適用する。計算 EC2 のローカルで
    `/health` の HTTP 200 と 48 枠を確認してから `DedicatedTargetGroupArn` を
    空に戻し、ALB のターゲットヘルスチェックと公開 mTLS API を確認する。
+
+## 監視と端末証明書の運用
+
+CloudWatch の `AWS/ApplicationELB` で、配信ターゲットの `UnHealthyHostCount` と、
+ALB・配信ターゲットそれぞれの HTTP 5xx を監視する。アラームは CloudWatch 上で確認できる。
+配信の実データについては、認証済みの API 検証と配備時のローカルデータ検証を併用する。
+[ALB のメトリクス](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html)
+
+端末ごとに独立したクライアント証明書を発行し、シリアル番号を記録する。失効が必要な場合は、
+対象シリアル番号を含む発行 CA 署名済みの CRL を非公開 S3 に保存し、
+`add-trust-store-revocations` で既存の ALB Trust Store に登録する。対象端末の拒否と
+継続利用中の端末の成功を確認してから、置き換え済み CRL を
+`remove-trust-store-revocations` で外す。CA 自体を移行する場合は、新旧 CA の信頼を
+重ねてから端末を切り替える。
+[ALB mTLS の失効管理](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/configuring-mtls-with-elb.html)
