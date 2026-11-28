@@ -1,6 +1,6 @@
 # Tokyo regional API for iOS
 
-The API serves 30-minute environmental snapshots on a 1 m delivery grid, Tokyo PLATEAU building meshes and footprints, OpenStreetMap vectors, OSM place lookup, and pedestrian routes. Choose data coverage separately for each product. The environmental grid spans 300 km by 300 km, PLATEAU is limited to the available Tokyo 23-ward geometry, and OSM coverage depends on the published extract.
+The API serves 30-minute environmental snapshots on a 1 m delivery grid, Tokyo PLATEAU building meshes and footprints, baked lighting textures, OpenStreetMap vectors, OSM place lookup, and pedestrian routes. Choose data coverage separately for each product. The environmental grid spans 300 km by 300 km, PLATEAU is limited to the available Tokyo 23-ward geometry, and OSM coverage depends on the published extract.
 
 ## Connection and client authentication
 
@@ -61,7 +61,7 @@ curl --fail-with-body --cacert "$SERVER_CA" --cert "$CLIENT_CERT" --key "$CLIENT
 
 All listed API operations use `GET` with query parameters and an empty body. The request target permits at most 768 encoded bytes. Timestamps in requests are UTC in compact `YYYYMMDDTHHMMSSZ` format and aligned to `:00` or `:30`. Convert to local time only for display. Substitute a currently listed slot for the example timestamps when trying the requests. Responses are private. For transient retries, honor `Retry-After` when present, then use exponential backoff with jitter. Cancel requests for off-screen tiles and coalesce repeated viewport or sample requests.
 
-The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An edge rejection can arrive during the TLS handshake, or as an HTTP response with a different body format. Read the status and content type before decoding. The edge separately applies an IP-based request limit. The application replenishes 120 credits per minute for each certificate and 1,200 per minute across all requests on the current serving instance. Snapshot list, snapshot metadata, grid and map catalogs use one credit. Raster requests use one credit per source block touched. Meshes use eight credits, building polygons six, OSM tiles and place search four, and route requests twelve. A burst of maximum-size raster reads can be throttled before the edge limit.
+The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An edge rejection can arrive during the TLS handshake, or as an HTTP response with a different body format. Read the status and content type before decoding. The edge separately applies an IP-based request limit. The application replenishes 120 credits per minute for each certificate and 1,200 per minute across all requests on the current serving instance. Snapshot list, snapshot metadata, grid and map catalogs use one credit. Raster requests use one credit per source block touched. Meshes and lighting textures use eight credits, building polygons six, OSM tiles and place search four, and route requests twelve. A burst of maximum-size raster reads can be throttled before the edge limit.
 
 | Status | Client handling |
 | --- | --- |
@@ -277,6 +277,56 @@ GET /v1/plateau/buildings?tile=53394611
 
 The response is a GeoJSON `FeatureCollection` as `application/geo+json` with HTTP `Content-Encoding: gzip`. Each `Polygon` or `MultiPolygon` has positions in WGS84 longitude–latitude order and the source CityGML building identifier as `Feature.id`. The `geometry_source` property describes the source surface as `lod0FootPrint` or `lod0RoofEdge`. `measured_height_m` is included when the source provides a usable height. Use the same tile catalog and missing-tile handling as for meshes. The polygons and meshes describe source buildings independently of environmental snapshot time.
 
+## Baked lighting textures
+
+Baked lighting shows sun, building shadows and reflected light on the visible building and ground surfaces. The asset includes surface albedo and the simulated illumination in tone-mapped sRGB. Use it as an appearance texture for 3D display. For numerical direct irradiance or relative UV use the corresponding environmental layer. The texture has no radiometric unit or safety classification.
+
+### `GET /v1/lighting/slots`
+
+Returns `slots_utc`, an array of up to 48 available bake timestamps from newest to oldest. The list has a one-minute private cache and may contain nonconsecutive timestamps. A listed environmental slot may have no baked lighting. Start with the lighting list when presenting the baked view.
+
+### `GET /v1/lighting/tiles`
+
+Request baked coverage for a listed UTC snapshot ID. The service uses the exact requested half-hour slot. Use `bbox=west,south,east,north` in WGS84 to limit the catalog to the map viewport. The JSON response contains `slot`, ISO 8601 `time_utc`, `model`, `color`, `texcoord`, `texture_origin`, `material` and `tiles`. Top-level `color` describes the tone-mapped sRGB appearance, using Reinhard tone mapping. An empty `tiles` array means the slot exists and the requested viewport has no published tile. Discover each published tile from this response before asking for a mesh or texture. Environmental snapshot coverage and baked-lighting coverage are separate. The map view can use ordinary PLATEAU meshes where a bake is unavailable.
+
+```http
+GET /v1/lighting/tiles?slot=YYYYMMDDTHHMMSSZ&bbox=139.755,35.675,139.779,35.690
+```
+
+| Tile field | Meaning |
+| --- | --- |
+| `tile`, `atlas` | Eight-digit PLATEAU tile ID and 64-digit lowercase hexadecimal atlas revision. |
+| `bounds`, `origin_world_m`, `world_crs`, `axes` | WGS84 `[west, south, east, north]` bounds, tile northwest corner in local metres, local CRS, and east/up/south vertex axes. |
+| `source_lod`, `mesh_detail`, `texcoord` | PLATEAU source detail, baked mesh variant and glTF texture coordinate attribute. |
+| `method`, `samples_per_texel`, `maximum_diffuse_bounces`, `context_m`, `weather` | Bake settings, surrounding mesh search margin and weather input provenance. The method is `diffuse-path-tracing`. |
+| `surfaces.building`, `surfaces.ground` | Each has `width`, `height`, WGS84 `bounds`, `valid_texels`, `mesh` and `textures`. Mesh entries have a relative `path`, wire `bytes`, and an `etag` digest without quotes. Texture entries add `compression` and `mip_levels` and are keyed by `ktx2` or `png`. |
+
+The `weather.source` is `himawari`, `jma-msm-cloud-cover`, or `clear-sky`, according to the inputs used for that tile. For satellite weather, `weather.observed` is the cloud observation time. The number of bounces is a maximum for a ray path. Read each surface's dimensions from the catalog. Ground tiles meet along Japan's basic grid square boundaries, spaced at 30 arcseconds of latitude and 45 arcseconds of longitude. [Statistics Bureau grid square demarcation](https://www.stat.go.jp/english/data/mesh/05.html)
+
+### `GET /v1/lighting/mesh`
+
+Load the mesh URL advertised for the tile and surface. Its `atlas` parameter selects the atlas layout revision. `surface=building` selects the wall and roof mesh, and `surface=ground` selects the ground geometry. The mesh is glTF 2.0 GLB, served as `model/gltf-binary` with HTTP gzip content encoding. Place the mesh in the projected map with the catalog tile origin and its local east, up and south axes, as for the PLATEAU building meshes.
+
+```http
+GET /v1/lighting/mesh?tile=53394611&surface=building&atlas=ATLAS_REVISION
+```
+
+Substitute the exact atlas revision from the tile catalog. The GLB supplies `TEXCOORD_1` for the lighting atlas and the catalog supplies the separate texture URL. For both textures the upper-left corner is `(0, 0)`, with texture rows increasing downward. Ground rows progress south in the projected map. Sample the matched texture in an unlit material with a neutral tint to apply the baked illumination once. The static mesh and atlas UV layout can be shared across timestamps that advertise the same atlas revision. Cache by tile ID, surface and revision.
+
+### `GET /v1/lighting/texture`
+
+Use the texture URL advertised for this tile and surface at the chosen slot. `format=ktx2` is the default and returns `image/ktx2` with three mip levels of block-compressed ASTC 6 × 6 sRGB with Zstandard supercompression within KTX2. `format=png` returns a base-level sRGB PNG as `image/png`. The response's `X-Lighting-Atlas` header carries the atlas revision. Match it against the catalog before binding the texture to the mesh. Use the slot along with the tile, surface and format in the private cache key.
+
+```http
+GET /v1/lighting/texture?slot=YYYYMMDDTHHMMSSZ&tile=53394611&surface=building&format=ktx2
+```
+
+On Metal devices supporting `MTLPixelFormat.astc_6x6_srgb`, load the KTX2 container with a decoder that supports KTX2 Zstandard supercompression. Inflate each selected mip level from the container, then upload the ASTC blocks in that Metal pixel format. Each block occupies 16 bytes, and a packed row has `ceil(mipWidth / 6) × 16` bytes. For the PNG path, load the fetched image bytes through `MTKTextureLoader` with sRGB enabled. [KTX 2.0 specification](https://registry.khronos.org/KTX/specs/2.0/ktxspec.v2.html) · [Apple Metal ASTC pixel format](https://developer.apple.com/documentation/metal/mtlpixelformat/astc_6x6_srgb) · [Apple MetalKit texture loading](https://developer.apple.com/documentation/metalkit/mtktextureloader)
+
+Absent exact slots return `404 lighting_slot_not_found`. Absent tiles, surface assets, or atlas revisions return `404 lighting_tile_not_found`. Invalid query values return `400` with `invalid_lighting_slot`, `invalid_lighting_surface`, `invalid_lighting_atlas`, or `invalid_lighting_format` as applicable. A temporarily unavailable bake dataset returns `503 lighting_data_unavailable`. Tile catalogs can be refreshed after five minutes. Meshes and textures are privately cacheable for one year and one day respectively, with an immutable directive. Use the HTTP `ETag` header for `If-None-Match` validation.
+
+Load only visible tiles and switch a tile to the new slot after its matching mesh and textures are ready. Keep the supplied bake time visible if the app preserves an older texture while waiting for a newly selected slot.
+
 ## OpenStreetMap vector tiles
 
 ### `GET /v1/osm/tiles`
@@ -307,13 +357,13 @@ GET /v1/places/search?q=%E6%9D%B1%E4%BA%AC%E9%A7%85&limit=8&lat=35.68124&lon=139
 
 The `application/geo+json` body is a GeoJSON `FeatureCollection` with `source`, `attribution` and `features`. The `source` object includes `name`, `extract`, `snapshot_date`, `license` and `attribution_url`. Each feature is a WGS84 point whose `id` combines OSM element type and ID. Its properties contain `name`, `category`, `osm_type` and `osm_id`. A near-point query also includes a `distance_m` estimate to that reference, measured as straight-line distance. Use the feature geometry for selection and route input. An empty `features` array indicates no indexed match.
 
-Local text retrieval ranks exact name and alias matches before prefix and substring matches. The response gives source feature records. The available OSM name tags determine search and language coverage. Way and relation locations represent a point for the feature, so an entrance chosen for navigation can be elsewhere. An optional reference point outside the indexed coverage produces `422 outside_osm_coverage`.
+Local text retrieval ranks exact name and alias matches before prefix and substring matches. Among matches in the same text rank, indexed place priority takes precedence over optional proximity. Common railway-station suffixes can resolve to a station's base name. The response gives source feature records. The available OSM name tags determine search and language coverage. Way and relation locations represent a point for the feature, so an entrance chosen for navigation can be elsewhere. An optional reference point outside the indexed coverage produces `422 outside_osm_coverage`.
 
 ## Walking routes
 
 ### `GET /v1/routes/walking`
 
-Request a mapped walking route between two WGS84 coordinates. Provide `from_lat`, `from_lon`, `to_lat` and `to_lon`. The API uses the offline OSM walking graph and shortest mapped distance. Each end snaps to an eligible segment within 150 m. Straight-line separation is limited to 12 km, with a 25 km path-length cap and a bounded search. Use closer waypoints to divide longer requests.
+Request a mapped walking route between two WGS84 coordinates. Provide `from_lat`, `from_lon`, `to_lat` and `to_lon`. The API uses the offline OSM walking graph and shortest mapped distance. The server tries the closest eligible segments first and can choose a connected alternative within 150 m of each requested coordinate. Straight-line separation is limited to 12 km, with a 25 km path-length cap and a bounded search. Use closer waypoints to divide longer requests.
 
 ```http
 GET /v1/routes/walking?from_lat=35.68117&from_lon=139.76530&to_lat=35.67655&to_lon=139.75947
