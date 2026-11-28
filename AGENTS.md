@@ -1,0 +1,22 @@
+# Tokyo EC2 backend
+
+This repository owns the production compute worker, data sync, and API. It is also checked out as the `ec2-backend/` submodule of the viewer workspace. Keep backend changes in this repository and use a backend pull request targeting `main`. Update the parent gitlink after the backend revision is merged when the task includes that update.
+
+## Development
+
+- Use the Python version in `.python-version`, `uv`, and the checked-in `uv.lock`. Run commands from this repository root.
+- Run `uv sync --locked --extra collector`, then `PYTHONPATH=scripts uv run --no-sync python -m unittest discover -s tests` for application changes. Deployment changes also need `uv run --no-sync python -m unittest discover -s infra/deploy`.
+- `scripts/` contains the archive worker, transport, and API. The API wire contract is in [docs/api.md](docs/api.md). Infrastructure is in `infra/`, production release automation is in `.github/workflows/`, and operator instructions are in [docs/deploy.md](docs/deploy.md).
+- Keep generated or downloaded datasets, raster frames, logs, certificate material and credentials outside Git. Tiny synthetic fixtures belong in tests where needed. Use real-data smoke checks separately and report the geographic bounds and timestamps checked.
+
+## API and data
+
+- Preserve the existing hostname and versioned API contracts. Update the English API guide in the same change as an endpoint, response shape, status, data meaning, or integration workflow change.
+- Keep external geographic coordinates in WGS84 with explicit parameter names. GeoJSON positions are longitude then latitude. Keep the environment raster on its documented local metric grid, with row increasing south, column increasing east, and samples at cell centers. Preserve little-endian encoding and layer-specific missing values.
+- Bound request parsing, decompression, storage reads, and route/search work. Verify mTLS-derived identity at the API boundary, keep direct backend access private, and preserve rate limiting. Keep location queries, place search text, client certificates, and keys out of logs.
+- Publish complete frames atomically after validation. Preserve a complete rolling 48-slot view during a half-hour rollover while the current slot is computing or syncing. Separate compute and service duties, and use the private S3 endpoint with role-scoped permissions for data transfer.
+- Distinguish source geometry, modeled estimates, and measured quantities. Do not present a shade or wind estimate as a medical assessment, pavement temperature, or guarantee of pedestrian accessibility. Preserve upstream data attribution and license notices.
+
+## Production changes
+
+Passing checks and a merge to protected `main` trigger production deployment through GitHub OIDC and Systems Manager. Keep one reproducible, offline `uv` release, retain rollback behavior, and verify the relevant instance role, unit health, and authenticated edge endpoint after changes. Use the existing deploy path for routine production changes. Temporary probes and benchmarks should stay outside the production data path.

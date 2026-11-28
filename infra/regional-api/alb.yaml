@@ -189,7 +189,7 @@ Resources:
         - Field: http-request-method
           HttpRequestMethodConfig: {Values: [GET]}
         - Field: path-pattern
-          PathPatternConfig: {Values: [/v1/snapshots, /v1/region]}
+          PathPatternConfig: {Values: [/v1/*]}
       Actions:
         - Type: forward
           TargetGroupArn: !If [UseDedicatedTarget, !Ref DedicatedTargetGroupArn, !Ref Backend]

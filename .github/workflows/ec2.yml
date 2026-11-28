@@ -33,7 +33,7 @@ jobs:
         run: bash infra/deploy/build-release.sh "$RUNNER_TEMP/backend-test.tar.gz"
 
   deploy:
-    name: Deploy to private EC2
+    name: Deploy production to private EC2
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-24.04

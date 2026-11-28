@@ -1,0 +1,348 @@
+# Tokyo regional API for iOS
+
+The API serves 30-minute environmental snapshots on a 1 m delivery grid, Tokyo PLATEAU building meshes and footprints, OpenStreetMap vectors, OSM place lookup, and pedestrian routes. Choose data coverage separately for each product. The environmental grid spans 300 km by 300 km, PLATEAU is limited to the available Tokyo 23-ward geometry, and OSM coverage depends on the published extract.
+
+## Connection and client authentication
+
+Use HTTPS on port 443, with the existing configured endpoint `https://regional-api.test`. The ALB verifies the provisioned X.509 client certificate during TLS negotiation. Provision an individual client identity with its private key for each installation or managed device. Store that identity in Keychain. Clients send their certificate in the TLS handshake and leave the internal `X-Amzn-Mtls-*` headers to the load balancer. No bearer token, API key, or request signature is required by the API. The WAF and application enforce limits independently. [AWS ALB mutual TLS](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/mutual-authentication.html)
+
+The existing hostname uses a private server CA and a reserved `.test` DNS name. Provision trusted server CA and DNS resolution to the ALB on the managed device or network. The device must use an egress address permitted by the edge allowlist. A successful connection validates the server certificate chain and the exact hostname. Keep ATS enabled. App Store and cellular users need the same DNS, server trust, client identity and network access if the app keeps this hostname. [RFC 2606](https://www.rfc-editor.org/rfc/rfc2606.html) · [Apple ATS requirements](https://developer.apple.com/documentation/security/preventing-insecure-network-connections)
+
+Use a dedicated `URLSession` for the API and supply the provisioned identity for the client-certificate challenge. Leave server trust to the platform with the managed CA already installed. Supply intermediate certificates if required by your certificate provisioning flow. [Apple URLSession authentication challenge](https://developer.apple.com/documentation/foundation/urlsessiondelegate/urlsession(_:didreceive:completionhandler:)) · [Apple client-certificate credential](https://developer.apple.com/documentation/foundation/urlcredential/init(identity:certificates:persistence:))
+
+```swift
+import Foundation
+import Security
+
+final class TokyoAPITLS: NSObject, URLSessionDelegate {
+    private let host: String
+    private let identity: SecIdentity
+
+    init(host: String, identity: SecIdentity) {
+        self.host = host
+        self.identity = identity
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        let space = challenge.protectionSpace
+        guard space.authenticationMethod == NSURLAuthenticationMethodClientCertificate else {
+            completionHandler(.performDefaultHandling, nil)
+            return
+        }
+        guard space.host.caseInsensitiveCompare(host) == .orderedSame,
+              challenge.previousFailureCount == 0 else {
+            completionHandler(.cancelAuthenticationChallenge, nil)
+            return
+        }
+        completionHandler(.useCredential,
+                          URLCredential(identity: identity, certificates: nil, persistence: .forSession))
+    }
+}
+
+let apiHost = "regional-api.test"
+let session = URLSession(configuration: .ephemeral,
+                         delegate: TokyoAPITLS(host: apiHost, identity: enrolledIdentity),
+                         delegateQueue: nil)
+```
+
+Here `enrolledIdentity` is a `SecIdentity` retrieved using the app's enrollment process. Build request URLs with `URLComponents` and `URLQueryItem` for percent-encoding. Use an allowlisted managed network for CLI checks. The following command keeps the URL hostname for SNI and verification while connecting to the operator-provided ALB DNS name.
+
+```sh
+curl --fail-with-body --cacert "$SERVER_CA" --cert "$CLIENT_CERT" --key "$CLIENT_KEY" \
+  --connect-to "regional-api.test:443:${ALB_DNS}:443" \
+  'https://regional-api.test/v1/snapshots'
+```
+
+## Request and response behavior
+
+All listed API operations use `GET` with query parameters and an empty body. The request target permits at most 768 encoded bytes. Timestamps in requests are UTC in compact `YYYYMMDDTHHMMSSZ` format and aligned to `:00` or `:30`. Convert to local time only for display. Substitute a currently listed slot for the example timestamps when trying the requests. Responses are private. For transient retries, honor `Retry-After` when present, then use exponential backoff with jitter. Cancel requests for off-screen tiles and coalesce repeated viewport or sample requests.
+
+The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An edge rejection can arrive during the TLS handshake, or as an HTTP response with a different body format. Read the status and content type before decoding. The edge separately applies an IP-based request limit. The application replenishes 120 credits per minute for each certificate and 1,200 per minute across all requests on the current serving instance. Snapshot list, snapshot metadata, grid and map catalogs use one credit. Raster requests use one credit per source block touched. Meshes use eight credits, building polygons six, OSM tiles and place search four, and route requests twelve. A burst of maximum-size raster reads can be throttled before the edge limit.
+
+| Status | Client handling |
+| --- | --- |
+| `400` | Correct the query, encoding, or unsupported request body. Use each documented parameter once. |
+| `403` | Check device identity, egress allowlist, and enrollment configuration. |
+| `404` | Look up the current snapshot list or tile catalog when the requested resource is unavailable. Route lookup may report no connected route. |
+| `413` | Reduce the request size, raster area or source-block count. |
+| `414` | Shorten the URL. Keep search or point batches bounded. |
+| `422` | Check coverage, endpoint snapping, and distance constraints when routing. |
+| `429` | Pause request generation and retry with backoff. |
+| `503` | Treat the service or product as temporarily unavailable. A busy response can have an empty body. |
+
+TLS failures such as an untrusted server certificate or missing client identity may have no HTTP response. Keep `/health` outside the client workflow. It serves the internal target-group health check.
+
+## Coordinate systems
+
+Geographic points use decimal degrees in WGS84. Use longitude then latitude in GeoJSON and coordinate pair strings. For Apple MapKit assign `CLLocationCoordinate2D(latitude: position[1], longitude: position[0])`. Bounding boxes are `west,south,east,north`. OSM tiles are standard Web Mercator XYZ, where `y` increases south. PLATEAU mesh placement and raster queries use the local Tokyo projected plane described below.
+
+The environment raster is 300,000 rows south by 300,000 columns east. Its northwest outer corner is `(x, z) = (-180000, -170000)` metres. The southeast outer corner is `(120000, 130000)` metres. Here `x` increases east and `z` increases south. The projection origin is WGS84 longitude `139.76713°`, latitude `35.68124°`. It is a local scale-adjusted spherical Mercator projection. Use double precision when projecting coordinates, particularly near cell boundaries.
+
+```text
+a = 6378137 m
+R = a × cos(φ₀)
+x = R × (λ − λ₀)
+z = R × (asinh(tan φ₀) − asinh(tan φ))
+col = floor(x + 180000)
+row = floor(z + 170000)
+```
+
+Use radians for `λ` and `φ`. Valid cell indices are `0...299999`. The south and east outer boundaries are exclusive. The center of cell `(row, col)` maps back to WGS84 as follows.
+
+```text
+x = -180000 + col + 0.5
+z = -170000 + row + 0.5
+λ = λ₀ + x / R
+φ = atan(sinh(asinh(tan φ₀) − z / R))
+```
+
+The projection origin lands in `row=170000,col=180000` under the floor rule. The raster north–south axis matches MVT tile orientation, but the numerical metre offsets and indices are specific to the Tokyo projection. Convert through WGS84 when moving between tile coordinates and the raster.
+
+## Environmental snapshots
+
+### `GET /v1/grid`
+
+Return the machine-readable raster contract without loading a snapshot. It includes the local CRS, projection origin and radii, northwest corner, cell size and registration, WGS84 bounds, slot cadence, and typed layer descriptions. The geographic CRS is `OGC:CRS84` with longitude-first axis order. The following subset shows the fields used for alignment. The complete response includes `layers` with the serialization and meaning for each product.
+
+```json
+{
+  "crs": "tokyo-local-mercator-v1",
+  "geographic_crs": "OGC:CRS84",
+  "geographic_axis_order": ["longitude", "latitude"],
+  "projection": "scaled_spherical_mercator",
+  "projection_origin_wgs84": [139.76713, 35.68124],
+  "earth_radius_m": 6378137,
+  "projected_radius_m": 5180798.352712563,
+  "local_axes": ["east", "south"],
+  "origin_m": [-180000, -170000],
+  "cell_m": 1,
+  "raster_shape": [300000, 300000],
+  "cell_registration": "center",
+  "bounds_wgs84": [137.7764637724764, 34.5049246385238, 141.09424081834908, 37.19367810656378],
+  "slot_interval_s": 1800
+}
+```
+
+### `GET /v1/snapshots`
+
+List completed slots in descending UTC order. The normal rolling window has 48 slots, one each half-hour. During calculation or transfer of a new slot, clients can continue to use the previous completed window. The most recent listed timestamp reflects the data actually available. It can lag the device clock. Read the list before loading a time range, and use a single listed slot for all the layers being compared. Gaps are possible during an upstream outage or recovery.
+
+A response has the following shape. The example shows two timestamps for brevity.
+
+```json
+{
+  "format": "tokyo-regional-1m-zstd256-v1",
+  "cell_m": 1,
+  "origin_m": [-180000, -170000],
+  "raster_shape": [300000, 300000],
+  "crs": "tokyo-local-mercator-v1",
+  "slot_interval_s": 1800,
+  "layers": {
+    "uv": {"dtype": "|u1", "bytes_per_cell": 1, "units": "%", "nodata": 255},
+    "wind": {"dtype": "<i2", "bytes_per_cell": 2, "units": "mm/s", "nodata": -32768},
+    "solar": {"dtype": "<i2", "bytes_per_cell": 2, "units": "W/m²", "nodata": -32768}
+  },
+  "slots_utc": ["20261128T143000Z", "20261128T140000Z"]
+}
+```
+
+### `GET /v1/snapshot?slot=YYYYMMDDTHHMMSSZ`
+
+Return provenance for one completed slot. The response includes `slot_utc`, ISO 8601 `timestamp_utc`, `source`, `satellite_cloud` and `wind_model`. A true `satellite_cloud` means a satellite cloud input was available, false indicates the fallback when the flag is recorded, and null marks older records with absent provenance. Read `wind_model.method` for the model family and tolerate additional keys introduced by the computation worker. Urban and background metadata can coexist under the same slot. A missing or expired slot returns `404 snapshot_unavailable`.
+
+### `GET /v1/samples`
+
+Return all three layers at 1–16 WGS84 points. Specify `points` as semicolon-separated `lon,lat` pairs. The API accepts literal or percent-encoded separators. Pass the plain value to `URLQueryItem` so it handles URL encoding. Omit `slot` for the latest complete snapshot. Supply it for consistent display across batches and layers. Points must all fall inside the raster. To stay within the request-target limit, format coordinates to an appropriate precision for a metre-scale display, such as six decimal places.
+
+```http
+GET /v1/samples?points=139.767130%2C35.681240%3B139.766100%2C35.681400&slot=20261128T143000Z
+```
+
+Samples retain request order and each point resolves to the cell that contains it. The response includes the input `coordinate`, actual `cell_center_wgs84`, `row`, `col`, the modeled open-sky solar elevation `sun_elevation_deg`, and all three values. Only the three layer fields are nullable. These field names carry the units so the sample object can be consumed directly by a mobile display. The following example uses illustrative values.
+
+```json
+{
+  "slot_utc": "20261128T143000Z",
+  "cell_m": 1,
+  "samples": [{
+    "coordinate": [139.76713, 35.68124],
+    "cell_center_wgs84": [139.7671355296284, 35.681235508423455],
+    "row": 170000,
+    "col": 180000,
+    "sun_elevation_deg": -75.517,
+    "uv_percent": 0,
+    "direct_solar_w_m2": 0,
+    "vertical_wind_mm_s": -4
+  }]
+}
+```
+
+Use JSON null as missing and show valid zero values separately. Coordinates in the same source block share work. A full 16-point batch spread over 16 blocks uses 48 application credits across three layers.
+
+### `GET /v1/region`
+
+Read a rectangular raster in one layer. Specify the slot, layer, dimensions and starting cell. Width counts columns, height counts rows, and both include the starting cell. This example is a 256 m square near central Tokyo.
+
+```http
+GET /v1/region?slot=20261128T143000Z&layer=solar&row=169744&col=179744&height=256&width=256
+```
+
+For a geographic-centered read, use both `lat` and `lon` in place of `row` and `col`. The server places the point's containing cell at offset `(floor(height / 2), floor(width / 2))` and returns the actual northwest indices in the response headers. An out-of-bounds rectangle produces `400 invalid_region`.
+
+```http
+GET /v1/region?slot=20261128T143000Z&layer=solar&lat=35.68124&lon=139.76713&height=256&width=256
+```
+
+The layer is `uv`, `solar` or `wind`. The requested rectangle must fit inside the raster. Each axis permits up to 1,024 cells, the response permits up to 2 MiB after decompression, and source reads may touch up to 24 blocks of 256 × 256 cells. Blocks restart at each 10,000-cell storage-tile boundary and can be shorter at an edge. A misaligned or tile-crossing rectangle can touch more blocks than an aligned window of the same size. Use smaller windows when the API returns `413 region_too_large`.
+
+The response body is a single Zstandard frame with a checksum and `Content-Type: application/zstd`. Decompress it in the app as a payload. The result has no header, padding, or storage-block index. Raster elements are contiguous rows from north to south, with each row from west to east. Read these response headers case-insensitively.
+
+| Header | Meaning |
+| --- | --- |
+| `X-Raster-Slot`, `X-Raster-Layer` | The resulting UTC slot and layer. |
+| `X-Raster-Row`, `X-Raster-Col` | Zero-based northwest cell of the returned window. |
+| `X-Raster-Height`, `X-Raster-Width` | Output dimensions in cells. |
+| `X-Raster-Dtype` | `\|u1` for UV, `<i2` for solar and wind. |
+| `X-Raster-Nodata` | The layer's integer missing-data sentinel. |
+| `X-Raster-Wind-Model` | Wind provenance when available. The slot-level model can use different spatial resolutions within the domain. |
+
+Use a Zstandard decoder such as `libzstd` bundled for the app's supported architectures. Compute the allowed decoded byte count from the checked headers before decompressing, then require exactly `height × width × bytesPerCell` bytes. Use the confirmed `Content-Type` to distinguish a raster from a JSON error. Swift can read signed little-endian values without relying on buffer alignment.
+
+```swift
+func signedCell(_ bytes: Data, index: Int) -> Int16? {
+    let low = bytes.startIndex + 2 * index
+    let high = low + 1
+    let raw = UInt16(bytes[low]) | (UInt16(bytes[high]) << 8)
+    let value = Int16(bitPattern: raw)
+    return value == .min ? nil : value
+}
+```
+
+Call this helper only when the total byte count and index have already been checked. For UV, read the single unsigned byte and map `255` to missing. A zero value is valid for all three layers. [Apple Compression algorithms](https://developer.apple.com/documentation/compression/compression_algorithm) · [Zstandard frame format](https://github.com/facebook/zstd/blob/dev/doc/zstd_compression_format.md)
+
+### Layer meanings and coverage
+
+| Layer | What a valid value means | Missing value |
+| --- | --- | --- |
+| `uv` | A modeled relative percentage of open, clear-sky ultraviolet at the same solar elevation. The urban model includes direct and diffuse UV and one facade reflection. The calculated range is 0–150, with 100 as the clear-sky reference. | `255` |
+| `solar` | Direct shortwave irradiance on the horizontal ground surface in W/m². It includes modeled building obstruction and cloud transmission. Zero can occur in shade, at night, or under strong attenuation. | `-32768` |
+| `wind` | Modeled vertical velocity 10 m above the modeled ground in mm/s. Positive values rise, negative values descend. Divide by 1,000 to display m/s. | `-32768` |
+
+Absolute UV Index, UV dose, diffuse and total irradiance, surface temperature, air temperature, and horizontal wind are outside this data contract. Retain the distinction between missing data and low exposure. Building interiors and model edges can produce missing values. Building shadow detail is limited by the PLATEAU coverage and geometry vintage. Sun and wind can change between slots, and measurements taken in the field can differ from the model. Detailed wind in PLATEAU is solved on an 8 m grid and sampled onto the 1 m raster. The regional terrain-following solver uses JMA MSM inputs on a 20 km horizontal lattice, with 25 m vertical layers. Older slots can carry earlier JMA diagnostics. [Urban wind model](cfd-wind.md) · [Regional wind model](cfd-regional-wind.md) · [EPA UV Index definition](https://www.epa.gov/sunsafety/learn-about-uv-index)
+
+
+## Building meshes
+
+### `GET /v1/plateau/tiles`
+
+Get the PLATEAU mesh catalog and the source/version information for Tokyo's 2022 CityGML v2 LOD1 buildings. Omit `bbox` for the complete inventory or filter with `bbox=west,south,east,north` in WGS84 longitude and latitude. The response includes `dataset`, `source`, `license`, `attribution`, `source_lod`, `mesh_format`, `axis_order`, `unit`, `vertical_reference`, `world_crs`, `world_origin` and `tiles`. An empty `tiles` array means no mesh tile intersects the requested area.
+
+```http
+GET /v1/plateau/tiles?bbox=139.755,35.675,139.779,35.690
+```
+
+Each catalog tile has these fields.
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Eight-digit Japanese mesh code as a string. |
+| `bounds` | WGS84 bounding box `[west, south, east, north]`. |
+| `origin` | Tile northwest corner in WGS84 `[longitude, latitude]`. |
+| `origin_world_m` | Tile northwest corner in the local Tokyo plane `[east, south]` metres. |
+| `buildings` | Number of buildings in the full-detail tile. |
+| `lods` | `full` and `overview` objects containing `bytes` on the wire, `decoded_bytes`, `etag`, `vertices`, `triangles` and the mesh `path`. The catalog's `etag` is the bare digest. |
+| `building_plans` | Optional 2D building asset with `features`, wire `bytes`, `etag` and `path`. |
+
+### `GET /v1/plateau/mesh`
+
+Read one mesh using a catalog tile ID. Set `lod=overview` for the lighter view or `lod=full` for the full rendered mesh. Omit `lod` for `full`. Both visual detail levels come from PLATEAU LOD1. The overview keeps up to 100 prioritized buildings per tile.
+
+```http
+GET /v1/plateau/mesh?tile=53394611&lod=overview
+```
+
+Responses use `model/gltf-binary` (glTF 2.0 binary, or GLB) with HTTP `Content-Encoding: gzip`. URL loading clients can receive an already-decoded GLB payload, whose first four bytes are ASCII `glTF`. The GLB axes are +X east, +Y up and +Z south in metres. For a local vertex `(vx, vy, vz)`, use `x = origin_world_m[0] + vx`, `z = origin_world_m[1] + vz` to align it with the raster. Heights follow the normalized flat building base, so use `vy` as relative height in the urban scene. Use a glTF-capable renderer for the building layer. The API can return `404 map_tile_not_found` if the requested detail level is unavailable. [Khronos glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
+
+### `GET /v1/plateau/buildings`
+
+Fetch 2D polygons for a catalog tile ID. Use this asset for a flat building overlay and to inspect footprint context without loading meshes.
+
+```http
+GET /v1/plateau/buildings?tile=53394611
+```
+
+The response is a GeoJSON `FeatureCollection` as `application/geo+json` with HTTP `Content-Encoding: gzip`. Each `Polygon` or `MultiPolygon` has positions in WGS84 longitude–latitude order and the source CityGML building identifier as `Feature.id`. The `geometry_source` property describes the source surface as `lod0FootPrint` or `lod0RoofEdge`. `measured_height_m` is included when the source provides a usable height. Use the same tile catalog and missing-tile handling as for meshes. The polygons and meshes describe source buildings independently of environmental snapshot time.
+
+## OpenStreetMap vector tiles
+
+### `GET /v1/osm/tiles`
+
+Read the Geofabrik Kantō Shortbread 1.0 vector tile catalog. The response has `dataset`, `attribution`, `license`, `source`, `source_updated_utc`, `format: "mvt"`, `scheme: "xyz"`, `schema`, WGS84 `bounds`, `minzoom`, `maxzoom`, `vector_layers` and `tile_template`. Resolve the template relative to the configured HTTPS base URL and substitute the XYZ integers. Choose source layers such as `streets`, `buildings` and `water_polygons` from `vector_layers` and apply your own visual styles. The current package provides zooms 0–14. Read the advertised zoom range when loading future data releases. An extract's bounds describe its envelope, where data completeness varies. Vector tiles, place search, and the route graph are independently versioned. [Shortbread 1.0 layer schema](https://shortbread-tiles.org/schema/1.0/) · [Geofabrik Kantō extract](https://download.geofabrik.de/asia/japan/kanto.html)
+
+### `GET /v1/osm/tile`
+
+Fetch one XYZ tile as a Mapbox Vector Tile protobuf. It contains vector geometry and feature properties for the layers advertised by the catalog.
+
+```http
+GET /v1/osm/tile?z=14&x=14552&y=6451
+```
+
+The content type is `application/vnd.mapbox-vector-tile`. When `Content-Encoding: gzip` is present, follow your HTTP library's content-decoding behavior before decoding the protobuf. Feed the vectors to a renderer that supports MVT and pass the same XYZ indices to its geometry transform. Empty tiles use `204 No Content`. A zoom or tile index outside the defined range returns `400 invalid_tile`. The asset endpoints can return `503 map_data_unavailable` while the data is unavailable. [Mapbox Vector Tile specification](https://github.com/mapbox/vector-tile-spec)
+
+Catalogs and assets can be cached privately according to their response headers. Preserve each `ETag` and use `If-None-Match` for conditional refreshes. A `304` uses the existing cached representation. When an asset renderer cannot attach the app's client certificate, fetch the authenticated tile or mesh through the app's API session and give the decoded asset to the renderer.
+
+## Place search
+
+### `GET /v1/places/search`
+
+Search names from the local OSM index. Supply a UTF-8 `q` of 2–80 characters after trimming. Set `limit` to 1–20, default 8. Optional `lat` and `lon` must be sent together and bias ranked matches toward the current map position. For Japanese queries and aliases, build URLs with the URL encoding APIs. Debounce suggestions during typing.
+
+```http
+GET /v1/places/search?q=%E6%9D%B1%E4%BA%AC%E9%A7%85&limit=8&lat=35.68124&lon=139.76713
+```
+
+The `application/geo+json` body is a GeoJSON `FeatureCollection` with `source`, `attribution` and `features`. The `source` object includes `name`, `extract`, `snapshot_date`, `license` and `attribution_url`. Each feature is a WGS84 point whose `id` combines OSM element type and ID. Its properties contain `name`, `category`, `osm_type` and `osm_id`. A near-point query also includes a `distance_m` estimate to that reference, measured as straight-line distance. Use the feature geometry for selection and route input. An empty `features` array indicates no indexed match.
+
+Local text retrieval ranks exact name and alias matches before prefix and substring matches. The response gives source feature records. The available OSM name tags determine search and language coverage. Way and relation locations represent a point for the feature, so an entrance chosen for navigation can be elsewhere. An optional reference point outside the indexed coverage produces `422 outside_osm_coverage`.
+
+## Walking routes
+
+### `GET /v1/routes/walking`
+
+Request a mapped walking route between two WGS84 coordinates. Provide `from_lat`, `from_lon`, `to_lat` and `to_lon`. The API uses the offline OSM walking graph and shortest mapped distance. Each end snaps to an eligible segment within 150 m. Straight-line separation is limited to 12 km, with a 25 km path-length cap and a bounded search. Use closer waypoints to divide longer requests.
+
+```http
+GET /v1/routes/walking?from_lat=35.68117&from_lon=139.76530&to_lat=35.67655&to_lon=139.75947
+```
+
+A successful `application/geo+json` response is a GeoJSON `FeatureCollection` with `profile: "walking"`, `source`, and `attribution`. Its single `LineString` contains snapped route vertices in travel order from start to end, using longitude then latitude. The feature has these properties.
+
+| Property | Meaning |
+| --- | --- |
+| `distance_m` | Estimated along-graph route length in metres. |
+| `estimated_duration_s` | Moving time estimate at 1.3 m/s, in seconds. Crossings, stops and personal pace can change actual time. |
+| `start_snap_m`, `end_snap_m` | Distance from each requested position to the snapped route endpoint. |
+
+Show the snap offsets when they affect the handoff to the route. Connectors from the requested coordinates to the graph are outside route distance and geometry. `404 walking_route_not_found` means no connected path was found within limits. `422 outside_osm_coverage`, `no_walkable_segment`, `route_span_too_large` and `route_search_limit` identify cases where the coordinates or search bounds need adjustment. `503 osm_data_unavailable` applies if the offline dataset is unavailable. Retry `503 walking_route_busy` after the response's indicated delay.
+
+The route objective is mapped walking distance. Environmental, pet exposure and accessibility overlays can use other data sampled along the returned geometry. [GeoJSON coordinate order](https://www.rfc-editor.org/rfc/rfc7946.html)
+
+## Displaying route conditions
+
+1. Search for a place or choose map coordinates, then fetch the pedestrian route. Render its GeoJSON line on your map and show OSM attribution. Label the result as a modeled route along mapped paths.
+2. Pin the latest completed slot, or show the user's chosen historical slot. Sample coordinates along the route at practical intervals for the viewing scale. Densify between vertices along each route segment and keep the sample order. Point batches reduce requests compared with loading complete rasters. Use the full regional raster for a visible-area overlay.
+3. Display relative UV and direct sun as separate overlays. For route comparisons, keep all candidates on the same timestamp and show the amount of route with missing data. Low direct irradiance is a useful exposure indicator. If labeling it as shade, explain that the value also responds to cloud attenuation, and distinguish daylight conditions from darkness using the sign of `sun_elevation_deg`.
+4. Label the wind overlay as upward or downward air motion at 10 m. Use zero as the center of a diverging scale. This product provides no pedestrian-level wind chill, cooling effect, or apparent temperature.
+5. Keep route geometry, observation time, and environmental results separable. Live closures, sidewalk accessibility and surface conditions depend on locally observed data. Provide a visible stale or unavailable state for gaps instead of reassuring the user with a zero.
+
+For light-sensitive users, expose the relative contrast and data quality. Individual sensitivity and absolute exposure require other inputs. For pet walks, use direct solar as an indicator of modeled sun exposure only. Pavement temperature and burn risk also depend on temperature, surface material, recent exposure and local conditions. Describe routes as lower modeled sun exposure where supported, without labeling them safe to walk. [AVMA warm-weather pet safety](https://www.avma.org/resources/pet-owners/petcare/warm-weather-pet-safety)
+
+## Attribution
+
+Keep visible map attribution for OSM tiles, place results and routes. Attribute OSM data as “© OpenStreetMap contributors” and make the ODbL license information accessible. Attribute the PLATEAU 2022 Tokyo 23-ward dataset and identify the mesh as processed from the published source. [OpenStreetMap copyright and license](https://www.openstreetmap.org/copyright) · [PLATEAU source dataset](https://www.geospatial.jp/ckan/dataset/plateau-tokyo23ku-2022) · [PLATEAU terms](https://www.mlit.go.jp/plateau/site-policy/)
+
+The environmental inputs include JMA MSM through Open-Meteo and JMA Himawari observations through the NOAA open data archive. [Open-Meteo data license](https://open-meteo.com/en/license) · [NOAA Himawari open-data catalog](https://registry.opendata.aws/noaa-himawari/)

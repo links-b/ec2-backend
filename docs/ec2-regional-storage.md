@@ -24,16 +24,15 @@
 
 `index.json` に時刻（UTC）、座標範囲、レイヤーの仕様、各グループの論理サイズと割り当て済みサイズが入ります。全 36 グループの書き込みが済んだ時点で公開されます。例えば `ec2_blocks.read_window(stamp, "wind", row, col, height=512, width=512)` で、タイルの境界をまたいで必要な範囲だけ読めます。座標系の詳細は [Hugging Face データセットの形式](regional-dataset-1m.md) に記載しています。
 
-`tokyo-cpu-archive.service` が計算と保存、`tokyo-s3-ingest.service` が履歴、`tokyo-s3-weather.service` が気象入力を担当します。容量検証用の `tokyo-cpu-zstd24h-audit@.service` は、保存済みの気象入力 48 時刻を固定して EC2 で再計算し、全域の 48 枠がそろったときに `validation/replay-<終了UTC>/capacity.json` で 2 TiB との比較を確定します。途中の同じファイルには完成枠数と現在の物理ディスク使用量が入ります。全域で太陽が地平線以下の枠では、鉛直風速を時刻ごとに全セルで計算し、紫外線・直達日射は最初の夜間枠で計算した同一値を再利用します。運用側の最新ウィンドウは `scripts/ec2_archive_audit.py` で確認できます。
+`tokyo-cpu-archive.service` が計算と保存、`tokyo-s3-ingest.service` が履歴、`tokyo-s3-weather.service` が気象入力を担当します。配信 EC2 は非公開 S3 の確定済みスロットを検証してローカルに保存します。最新枠の計算・転送中は直前の完成ウィンドウを配信します。両機の最新ウィンドウは `scripts/ec2_archive_audit.py --root <frames-directory>` で確認できます。
 
 ## EC2で実測した全域スナップショット
 
 | 対象時刻（JST） | データ | 実ディスク使用量 |
 |---|---|---:|
-| 2026-11-28 11:30 | 衛星の雲データを使った容量検証 | 2.38 GB |
-| 2026-11-28 17:30 | 常時計算の初回保存 | 0.494 GB |
+| 2026-11-28 23:30 終了 | 本番で配信した連続 48 枠 | 52.13 GB |
 
-昼の実測値を48回分に換算すると約114 GBです。対象24時間の測定値は 作業ワークスペースの `data/regional/ec2-zstd-capacity-20261128T083000Z.json` に順次反映しました。全枠が揃うまで、レポートの `fits_2_tib` は `null` です。
+容量は全域の保存済みファイルから確認しました。計測期間には、常時計算、実気象入力からの再計算、Hugging Face に公開済みの 1 m 履歴が含まれます。
 
 ## 部分読み出し向け可逆圧縮の比較
 
