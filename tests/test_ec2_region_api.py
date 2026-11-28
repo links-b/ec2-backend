@@ -13,6 +13,7 @@ import zstandard as zstd
 
 import ec2_region_api as api
 from ec2_format import INTERVAL, current_slot, name_at, oldest_slot
+from ec2_snapshot_catalog import SLOT_ROLLOVER_GRACE_S
 
 
 class RegionApiTests(unittest.TestCase):
@@ -119,12 +120,12 @@ class RegionApiTests(unittest.TestCase):
                 self.assertNotIn(old[-1], listed)
                 self.assertEqual(self.get(f"/v1/snapshot?slot={old[-1]}", self.header)[0], 404)
 
-                clock.return_value = activated + api.SLOT_ROLLOVER_GRACE_S - 1
+                clock.return_value = activated + SLOT_ROLLOVER_GRACE_S - 1
                 self.assertEqual(self.get(region, self.header)[0], 200)
                 self.assertEqual(self.get(samples, self.header)[0], 200)
                 self.assertEqual(self.get(region.replace(old[-1], earlier.name), self.header)[0], 404)
 
-                clock.return_value = activated + api.SLOT_ROLLOVER_GRACE_S
+                clock.return_value = activated + SLOT_ROLLOVER_GRACE_S
                 self.assertEqual(self.get(region, self.header)[0], 404)
                 self.assertEqual(self.get(samples, self.header)[0], 404)
 

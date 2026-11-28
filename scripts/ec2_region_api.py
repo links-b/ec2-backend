@@ -25,7 +25,7 @@ from ec2_lightmap_api import ROUTES as LIGHTMAP_ROUTES, LightmapData
 from ec2_map_data import ROUTES as MAP_ROUTES, MapData, MapDataError
 from ec2_pedestrian import ROUTE_PATH, SEARCH_PATH, PedestrianData, PedestrianError
 from ec2_readiness import DataReadiness
-from ec2_snapshot_catalog import completed_slots, listing, provenance
+from ec2_snapshot_catalog import completed_slots, in_rollover_grace, listing, provenance
 from ec2_request_identity import LEAF_HEADER, leaf_fingerprint
 from ec2_route_environment import RouteEnvironment
 from solar import solar_position
@@ -35,7 +35,6 @@ MAX_RAW_BYTES = 2 * 1024 ** 2
 MAX_EDGE = 1024
 MAX_IDENTITIES = 1024
 MAX_SAMPLES = 16
-SLOT_ROLLOVER_GRACE_S = 45
 RASTER_ROUTES = ('/v1/snapshots', '/v1/snapshot', '/v1/grid', '/v1/region', '/v1/samples')
 PUBLIC_ROUTES = {*RASTER_ROUTES, *MAP_ROUTES, *LIGHTMAP_ROUTES, SEARCH_PATH, ROUTE_PATH}
 LOG = logging.getLogger('regional-api')
@@ -61,18 +60,6 @@ def parameters(query, accepted):
     if len(fields) != len(args) or args.keys() - accepted:
         raise ValueError('Unexpected or repeated parameter')
     return args
-
-
-def in_rollover_grace(root, stamp, end):
-    if root is None or stamp != oldest_slot(end) - INTERVAL:
-        return False
-    if not (root / name_at(stamp) / 'index.json').is_file():
-        return False
-    try:
-        age = time.time() - (root / name_at(end) / 'index.json').stat().st_mtime
-    except OSError:
-        return False
-    return 0 <= age < SLOT_ROLLOVER_GRACE_S
 
 
 def parse_slot(value, end, *, rollover_root=None):

@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -7,9 +8,11 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 from ec2_blocks import BLOCK
+from ec2_format import INTERVAL, name_at, oldest_slot, time_of
 from ec2_geo import raster_cell
 from ec2_pedestrian import E7, PedestrianData, PedestrianError, snap_keys
 from ec2_route_environment import RouteEnvironment, summarize
+from ec2_snapshot_catalog import SLOT_ROLLOVER_GRACE_S
 
 
 DAY = "20261128T030000Z"
@@ -143,6 +146,27 @@ class RouteEnvironmentTests(unittest.TestCase):
                 self.service.route(BASE_QUERY + parameters, self.environment)
             self.assertEqual((error.exception.status, error.exception.code), (status, code))
             sample.assert_not_called()
+
+    def test_explicit_environment_slot_shares_bounded_rollover_grace(self):
+        end = time_of(DAY)
+        preceding = name_at(oldest_slot(end) - INTERVAL)
+        activation = end + 10
+        for slot in (DAY, preceding):
+            path = self.environment.root / slot / "index.json"
+            path.parent.mkdir(parents=True)
+            path.write_text("{}")
+            os.utime(path, (activation, activation))
+
+        with patch("ec2_route_environment.completed_slots", return_value=[DAY]), patch(
+            "ec2_snapshot_catalog.time.time"
+        ) as clock:
+            clock.return_value = activation + SLOT_ROLLOVER_GRACE_S - 1
+            self.assertEqual(self.environment.slot(None), DAY)
+            self.assertEqual(self.environment.slot(preceding), preceding)
+            clock.return_value = activation + SLOT_ROLLOVER_GRACE_S
+            with self.assertRaises(PedestrianError) as error:
+                self.environment.slot(preceding)
+            self.assertEqual((error.exception.status, error.exception.code), (404, "snapshot_unavailable"))
 
     def test_budget_is_charged_before_decompression(self):
         charge = Mock(side_effect=PedestrianError(429, "request_budget_exhausted"))
