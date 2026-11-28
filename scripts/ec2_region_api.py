@@ -242,6 +242,14 @@ class Handler(BaseHTTPRequestHandler):
                    ('X-Raster-Row', region.row), ('X-Raster-Col', region.col),
                    ('X-Raster-Height', region.height), ('X-Raster-Width', region.width),
                    ('X-Raster-Dtype', info['dtype']), ('X-Raster-Nodata', info['nodata'])]
+        if region.layer == 'wind':
+            try:
+                index = json.loads((self.server.root / name_at(region.stamp) / 'index.json').read_text())
+                method = index.get('wind_model', {}).get('method', 'jma-msm-diagnostic')
+                if re.fullmatch(r'[a-z0-9-]{1,64}', method):
+                    headers.append(('X-Raster-Wind-Model', method))
+            except (OSError, ValueError):
+                pass
         return 200, payload, 'application/zstd', headers
 
     def charge(self, identity, blocks):

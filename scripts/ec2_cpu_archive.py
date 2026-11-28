@@ -19,6 +19,7 @@ from cloud_model import decode_clouds
 from ec2_archive_audit import save_audit
 from ec2_backfill import restore_replay
 from ec2_blocks import BLOCK, dimension, pack_name, read_block, write_pack
+from ec2_cfd_archive import WindOverlay, make_overlay
 from ec2_format import (FRAMES, INPUTS, INTERVAL, LAYERS, TILE, current_slot, name_at,
                         oldest_slot, require_space, retain, shard_tiles, shards, slot_lock,
                         sync_directory, time_of, utc, write_index)
@@ -29,6 +30,7 @@ from regional_store import FORCING_STEP, NORTH, WEST
 from regional_weather import forcing
 
 MESH = CLASSES = BOUNDS = SKY = WIND = ATMOS = OUTPUT = None
+CFD = None
 BATCH_TILES = 16
 SHARD_GROUP = 3
 WIND_INDEX = tuple(LAYERS).index("wind")
@@ -107,8 +109,11 @@ def evaluate(pool, workers, row, col, size):
 
 
 def write_layer(job):
-    lane, index, path = job
-    write_pack(path, OUTPUT[index][lane])
+    lane, index, path, row, col = job
+    output = OUTPUT[index][lane]
+    if CFD is not None and index == WIND_INDEX:
+        CFD.apply_to(output, row, col)
+    write_pack(path, output)
 
 
 def batches(entries, size):
@@ -162,7 +167,7 @@ def write_group(pool, group, path, night_reference):
         pool.map(compute_rows, [(lane, first, min(first + BLOCK, TILE), WEST + col, NORTH + row, TILE, mode)
                                 for lane, (row, col, _) in enumerate(batch) for first in range(0, TILE, BLOCK)],
                  chunksize=1)
-        pool.map(write_layer, [(lane, index, file) for lane, (_, _, packs) in enumerate(batch)
+        pool.map(write_layer, [(lane, index, file, row, col) for lane, (row, col, packs) in enumerate(batch)
                                for index, file in packs], chunksize=1)
     for target, temporary in targets:
         sync_directory(temporary)
@@ -171,7 +176,9 @@ def write_group(pool, group, path, night_reference):
     return len(tiles)
 
 
-def frame(stamp, workers, destination=FRAMES, cloud_file=None, archived_weather=None, night_reference=None, stop_at=None):
+def frame(stamp, workers, destination=FRAMES, cloud_file=None, archived_weather=None,
+          night_reference=None, stop_at=None, cfd_workers=0):
+    global CFD
     path = destination / name_at(stamp)
     path.mkdir(parents=True, exist_ok=True)
     if (path / "index.json").is_file():
@@ -194,6 +201,21 @@ def frame(stamp, workers, destination=FRAMES, cloud_file=None, archived_weather=
             weather, cloud = data["forcing"], data["cloud"].tobytes() or None
     else:
         weather, cloud = archived_weather
+    overlay_path = path / "cfd-wind.npz"
+    CFD = None
+    wind_model = {"method": "jma-msm-diagnostic", "height_m": 10}
+    if overlay_path.is_file():
+        CFD = WindOverlay.load(overlay_path)
+    elif cfd_workers and not any(path.glob("y*-x*")):
+        began = time.monotonic()
+        CFD = make_overlay(INPUTS / "jma-msm.npz", stamp, workers=cfd_workers, cache=INPUTS / "cfd-roofs")
+        CFD.save(overlay_path)
+        print(f"CFD {path.name} {len(CFD.wind)}/{CFD.planned} patches seconds={time.monotonic()-began:.2f}",
+              flush=True)
+    if CFD is not None:
+        wind_model = {"method": "nested-finite-volume-pressure-projection", "cell_m": 8, "height_m": 10,
+                      "planned": CFD.planned, "solved": len(CFD.wind), "failed": len(CFD.failed),
+                      "outside": "jma-msm-diagnostic", "thermal_buoyancy": False}
     prepare(stamp, TILE, weather, cloud, BATCH_TILES)
     pending = [(row, col, name) for row, col, name in shards() if not (path / name).is_dir()]
     with mp.get_context("fork").Pool(workers) as pool:
@@ -208,8 +230,9 @@ def frame(stamp, workers, destination=FRAMES, cloud_file=None, archived_weather=
                   f"seconds={time.monotonic()-t0:.2f}", flush=True)
     elapsed = time.time() - start
     origin = "ec2-cpu-replay" if archived_weather is not None else "ec2-cpu-warp"
-    write_index(path, stamp, origin, elapsed, bool(cloud), night_reference)
+    write_index(path, stamp, origin, elapsed, bool(cloud), night_reference, wind_model)
     (path / "weather.npz").unlink(missing_ok=True)
+    overlay_path.unlink(missing_ok=True)
     started.unlink()
     print(f"COMPUTED {utc(stamp).isoformat()} seconds={elapsed:.2f} cloud={bool(cloud)}", flush=True)
 
@@ -262,7 +285,7 @@ def benchmark(stamp, workers, edge, cloud_file):
         evaluate(pool, workers, row, col, edge)
     computed = time.monotonic()
     with ThreadPoolExecutor(3) as compression:
-        for task in [compression.submit(write_layer, (0, i, destination / pack_name(row, col, layer)))
+        for task in [compression.submit(write_layer, (0, i, destination / pack_name(row, col, layer), row, col))
                      for i, layer in enumerate(LAYERS)]:
             task.result()
     sync_directory(destination)
@@ -305,6 +328,7 @@ def repair_history(now, workers):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=64)
+    parser.add_argument("--cfd-workers", type=int, default=int(os.environ.get("TOKYO_CFD_WORKERS", "0")))
     parser.add_argument("--benchmark", action="store_true")
     parser.add_argument("--bench-size", type=int, default=TILE)
     parser.add_argument("--once", action="store_true")
@@ -315,6 +339,8 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.workers <= args.bench_size <= TILE:
         parser.error("Invalid benchmark size or worker count")
+    if not 0 <= args.cfd_workers <= args.workers:
+        parser.error("CFD worker count must be between zero and --workers")
     if args.replay and (args.once or args.benchmark or args.cloud):
         parser.error("--replay uses a directory of complete historical inputs")
     if args.validation and not args.once:
@@ -337,10 +363,10 @@ def main():
         return
     if args.once:
         if args.validation:
-            frame(stamp, args.workers, Path("validation"), args.cloud)
+            frame(stamp, args.workers, Path("validation"), args.cloud, cfd_workers=args.cfd_workers)
         else:
             with slot_lock(stamp):
-                frame(stamp, args.workers, cloud_file=args.cloud)
+                frame(stamp, args.workers, cloud_file=args.cloud, cfd_workers=args.cfd_workers)
         return
     while True:
         stamp = current_slot()
@@ -348,7 +374,7 @@ def main():
         try:
             with slot_lock(stamp):
                 completed = (FRAMES / name_at(stamp) / "index.json").is_file()
-                frame(stamp, args.workers)
+                frame(stamp, args.workers, cfd_workers=args.cfd_workers)
                 if not completed and (FRAMES / name_at(stamp) / "index.json").is_file():
                     save_audit(FRAMES, stamp)
             repair_history(stamp, args.workers)
