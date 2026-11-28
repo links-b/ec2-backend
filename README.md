@@ -56,6 +56,37 @@ flowchart LR
 - Compute, API, and bake access S3 using TLS through the VPC gateway endpoint and their own IAM roles. Compute writes the checked shards before publishing each slot's index. The API verifies each mirror before making it visible and retains the complete 48-slot window during rollover. [Amazon S3 gateway endpoints](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html) · [Raster storage](docs/ec2-regional-storage.md) · [Compute and API split](infra/split/README.md)
 - The baker publishes immutable, SHA-256-addressed assets and then writes `incoming/static/lighting/current.json` using an AWS SigV4-authenticated request. The API verifies the manifest and files before atomically selecting the new lighting data release. [Production checkpoints](docs/production-goals.md)
 
+#### API request and response
+
+```mermaid
+sequenceDiagram
+    participant Client as iOS URLSession or CLI curl
+    participant ALB as Internet-facing ALB
+    participant API as Private API on TCP 8765
+    participant Data as Local EBS files and SQLite indexes
+    Client->>ALB: Begin TLS on 443
+    ALB-->>Client: Present server certificate and request a client certificate
+    Client->>ALB: Present enrolled client certificate and prove key possession
+    alt Client certificate rejected
+        ALB-->>Client: TLS handshake failure before HTTP
+    else Client certificate verified
+        ALB-->>Client: TLS established
+        Client->>ALB: HTTPS GET /v1/...
+        Note over ALB: Associated regional AWS WAF evaluates the HTTP request
+        alt WAF rate limit reached
+            ALB-->>Client: HTTP 429 over HTTPS
+        else WAF allows request
+            ALB->>API: Internal HTTP GET on TCP 8765
+            API->>Data: Read published raster, map, asset, or route data
+            Data-->>API: File bytes or index records
+            API-->>ALB: HTTP status, headers, and encoded payload
+            ALB-->>Client: HTTPS response with status, headers, and payload
+        end
+    end
+```
+
+The same HTTPS entry point delivers `application/zstd` for `/v1/region`, `application/geo+json` for `/v1/routes/walking`, and `image/ktx2` for the default `/v1/lighting/texture` format. Background S3 sync and installation update the local files independently of request handling. [Client API reference](docs/api.md)
+
 ### Deploy / control plane
 
 ```mermaid
