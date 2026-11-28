@@ -71,6 +71,20 @@ class RegionApiTests(unittest.TestCase):
             finally:
                 server.shutdown()
 
+    def test_configured_aggregate_budget_keeps_per_certificate_limit(self):
+        with patch.object(api.time, 'monotonic', return_value=10) as clock:
+            limits = api.Limits(global_rate=90, global_burst=1800)
+            for index in range(75):
+                self.assertTrue(limits.take(bytes([index]), 24))
+            self.assertFalse(limits.take(b'other', 1))
+            clock.return_value = 11
+            self.assertTrue(limits.take(b'other', 90))
+            self.assertFalse(limits.take(b'new', 1))
+            clock.return_value = 20
+            self.assertTrue(limits.take(b'one', 120))
+            self.assertFalse(limits.take(b'one', 1))
+            self.assertTrue(limits.take(b'new', 1))
+
     def test_previous_48_slots_are_visible_while_next_slot_is_incomplete(self):
         now = current_slot()
         root = self.server.root
