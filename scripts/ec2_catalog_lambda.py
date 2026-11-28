@@ -11,6 +11,7 @@ import re
 import time
 from urllib.parse import unquote_plus
 
+from ec2_catalog_assets import PlateauAssets
 from ec2_format import INTERVAL, SLOT_COUNT, SLOT_PATTERN, current_slot, time_of
 from ec2_grid import grid_metadata
 from ec2_map_data import SHA256, MapDataError, encode_json, overlaps, parse_bbox, response
@@ -19,7 +20,8 @@ from ec2_snapshot_catalog import KEY as SNAPSHOT_KEY, listing
 
 MAP_ROUTES = frozenset(("/v1/grid", "/v1/osm/tiles", "/v1/plateau/tiles"))
 SNAPSHOT_ROUTES = frozenset(("/v1/snapshots", "/v1/snapshot"))
-ROUTES = MAP_ROUTES | SNAPSHOT_ROUTES
+ASSET_ROUTES = frozenset(("/v1/plateau/buildings", "/v1/plateau/mesh"))
+ROUTES = MAP_ROUTES | SNAPSHOT_ROUTES | ASSET_ROUTES
 DEFAULT_KEY = "catalogs/v1/current.json"
 MAX_CATALOG_BYTES = 2 * 1024**2
 MAX_RESPONSE_BYTES = 950_000
@@ -28,18 +30,23 @@ CATALOG_CACHE_S = 30
 LOG = logging.getLogger("regional-catalog")
 _catalog = None
 _client = None
+_assets = None
+
+
+def s3_client():
+    global _client
+    if _client is None:
+        import boto3
+        from botocore.config import Config
+        _client = boto3.client("s3", config=Config(connect_timeout=1, read_timeout=2,
+                                                  retries={"total_max_attempts": 1}))
+    return _client
 
 
 def read_object(key):
-    global _client
     bucket = os.environ["CATALOG_BUCKET"]
     try:
-        if _client is None:
-            import boto3
-            from botocore.config import Config
-            _client = boto3.client("s3", config=Config(connect_timeout=1, read_timeout=2,
-                                                      retries={"total_max_attempts": 1}))
-        source = _client.get_object(Bucket=bucket, Key=key, ChecksumMode="ENABLED")
+        source = s3_client().get_object(Bucket=bucket, Key=key, ChecksumMode="ENABLED")
         with closing(source["Body"]) as body:
             size = source["ContentLength"]
             if type(size) is not int or not 0 < size <= MAX_CATALOG_BYTES:
@@ -159,7 +166,7 @@ def query_fields(event, path, accepted):
     return fields
 
 
-def result(status, payload, headers=(), content_type="application/json"):
+def result(status, payload, headers=(), content_type="application/json", *, binary=False):
     values = {"Content-Type": [content_type], "X-Content-Type-Options": ["nosniff"]}
     for name, value in headers:
         values[name] = [value]
@@ -167,7 +174,24 @@ def result(status, payload, headers=(), content_type="application/json"):
     if status == 503:
         values["Retry-After"] = ["1"]
     return {"statusCode": status, "statusDescription": f"{status} {HTTPStatus(status).phrase}",
-            "isBase64Encoded": False, "multiValueHeaders": values, "body": payload.decode("utf-8")}
+            "isBase64Encoded": binary, "multiValueHeaders": values,
+            "body": b64encode(payload).decode("ascii") if binary else payload.decode("utf-8")}
+
+
+def asset_result(event, path, headers):
+    global _assets
+    accepted = {"tile"} if path == "/v1/plateau/buildings" else {"tile", "lod"}
+    fields = query_fields(event, path, accepted)
+    if (not re.fullmatch(r"[0-9]{8}", fields.get("tile", ""))
+            or path == "/v1/plateau/mesh" and fields.get("lod") != "overview"):
+        raise MapDataError(400, "invalid_plateau_tile")
+    revision = read_catalog()["map_manifest_sha256"]
+    bucket = os.environ["CATALOG_BUCKET"]
+    if _assets is None or _assets.bucket != bucket:
+        _assets = PlateauAssets(s3_client(), bucket)
+    request = {"If-None-Match": ",".join(headers.get("if-none-match", ()))}
+    status, payload, kind, outgoing = _assets.serve(path, fields, revision, request)
+    return result(status, payload, outgoing, kind, binary=status == 200)
 
 
 def process(event):
@@ -183,6 +207,8 @@ def process(event):
         leaf_fingerprint(headers.get(LEAF_HEADER.lower(), []))
     except ValueError as exc:
         raise MapDataError(403, str(exc)) from exc
+    if path in ASSET_ROUTES:
+        return asset_result(event, path, headers)
     if path in SNAPSHOT_ROUTES:
         return snapshot_result(event, path)
     if path == "/v1/grid":

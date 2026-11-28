@@ -142,3 +142,41 @@ class CatalogLambdaTests(unittest.TestCase):
             for incomplete in (items, dict(list(items.items())[:-1]), []):
                 with patch.object(api, "read_object", return_value={"schema": 1, "slots": incomplete}):
                     self.assertEqual(api.handler(self.event("/v1/snapshots"), None)["statusCode"], 503)
+
+    def test_asset_gzip_preserves_bytes_etag_and_empty_conditional(self):
+        from base64 import b64decode
+        from gzip import compress
+
+        packed = compress(b'{"type":"FeatureCollection","features":[]}')
+        source = Mock(bucket="readonly-service-catalog")
+        tag = '"' + sha256(packed).hexdigest() + '"'
+        mime = "application/geo+json"
+        source.serve.side_effect = [
+            (200, packed, mime, [("ETag", tag), ("Content-Encoding", "gzip")]),
+            (304, b"", mime, [("ETag", tag)]),
+        ]
+        path = "/v1/plateau/buildings"
+        query = {"tile": ["53394611"]}
+        with patch.object(api, "_assets", source), patch.object(api, "read_catalog",
+                                                                return_value={"map_manifest_sha256": "a" * 64}):
+            event = self.event(path, multiValueQueryStringParameters=query)
+            reply = api.handler(event, None)
+            self.assertEqual(reply["statusCode"], 200)
+            self.assertTrue(reply["isBase64Encoded"])
+            self.assertEqual(b64decode(reply["body"]), packed)
+            self.assertEqual(reply["multiValueHeaders"]["ETag"], [tag])
+            event["multiValueHeaders"]["if-none-match"] = [tag]
+            reply = api.handler(event, None)
+            self.assertEqual((reply["statusCode"], reply["isBase64Encoded"], reply["body"]), (304, False, ""))
+        self.assertEqual(source.serve.call_args.args[-1], {"If-None-Match": tag})
+
+    def test_excludes_full_mesh_and_invalid_tile_before_catalog_read(self):
+        with patch.object(api, "read_catalog") as catalog:
+            for path, fields in (
+                ("/v1/plateau/mesh", {"tile": ["53394611"]}),
+                ("/v1/plateau/mesh", {"tile": ["53394611"], "lod": ["full"]}),
+                ("/v1/plateau/buildings", {"tile": ["../wrong"]}),
+            ):
+                event = self.event(path, multiValueQueryStringParameters=fields)
+                self.assertEqual(api.handler(event, None)["statusCode"], 400)
+            catalog.assert_not_called()

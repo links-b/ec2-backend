@@ -20,6 +20,10 @@ Parameters:
     Type: String
     Default: 'off'
     AllowedValues: ['off', pilot, live]
+  AssetRouteStage:
+    Type: String
+    Default: 'off'
+    AllowedValues: ['off', pilot, live]
   CatalogMemoryMiB:
     Type: Number
     Default: 768
@@ -41,7 +45,14 @@ Rules:
     Assertions:
       - Assert: !Equals [!Ref RegisterLambdaTarget, 'true']
         AssertDescription: Register the Lambda target before adding a listener rule.
+  AssetsNeedRegisteredTarget:
+    RuleCondition: !Not [!Equals [!Ref AssetRouteStage, 'off']]
+    Assertions:
+      - Assert: !Equals [!Ref RegisterLambdaTarget, 'true']
+        AssertDescription: Register the Lambda target before adding asset routes.
 Conditions:
+  AddAssetRoutes: !Not [!Equals [!Ref AssetRouteStage, 'off']]
+  AssetPilot: !Equals [!Ref AssetRouteStage, pilot]
   AddSnapshotRoute: !Not [!Equals [!Ref SnapshotRouteStage, 'off']]
   SnapshotPilot: !Equals [!Ref SnapshotRouteStage, pilot]
   RegisterTarget: !Equals [!Ref RegisterLambdaTarget, 'true']
@@ -70,6 +81,10 @@ Resources:
             NoncurrentVersionExpiration: {NoncurrentDays: 7}
           - Id: RetainRecentSnapshotCatalogVersions
             Prefix: snapshots/v1/current.json
+            Status: Enabled
+            NoncurrentVersionExpiration: {NoncurrentDays: 7}
+          - Id: RetainRecentAssetVersions
+            Prefix: assets/v1/
             Status: Enabled
             NoncurrentVersionExpiration: {NoncurrentDays: 7}
   CatalogBucketPolicy:
@@ -120,6 +135,9 @@ Resources:
             Resource:
               - !Sub '${CatalogBucket.Arn}/catalogs/v1/current.json'
               - !Sub '${CatalogBucket.Arn}/snapshots/v1/current.json'
+              - !Sub '${CatalogBucket.Arn}/assets/v1/*/index.json'
+              - !Sub '${CatalogBucket.Arn}/assets/v1/*/plans.pack'
+              - !Sub '${CatalogBucket.Arn}/assets/v1/*/overview.pack'
   CatalogLogs:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -144,6 +162,9 @@ Resources:
                 Resource:
                   - !Sub '${CatalogBucket.Arn}/catalogs/v1/current.json'
                   - !Sub '${CatalogBucket.Arn}/snapshots/v1/current.json'
+                  - !Sub '${CatalogBucket.Arn}/assets/v1/*/index.json'
+                  - !Sub '${CatalogBucket.Arn}/assets/v1/*/plans.pack'
+                  - !Sub '${CatalogBucket.Arn}/assets/v1/*/overview.pack'
               - Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
                 Resource: !GetAtt CatalogLogs.Arn
@@ -250,6 +271,52 @@ Resources:
           - Field: http-header
             HttpHeaderConfig:
               HttpHeaderName: X-Regional-Snapshot-Pilot
+              Values: ['lambda-v1']
+          - !Ref AWS::NoValue
+      Actions:
+        - Type: forward
+          TargetGroupArn: !Ref CatalogTarget
+  PlateauBuildingsRoute:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Condition: AddAssetRoutes
+    DependsOn: CatalogInvocation
+    Properties:
+      ListenerArn: !Ref ListenerArn
+      Priority: 12
+      Conditions:
+        - Field: http-request-method
+          HttpRequestMethodConfig: {Values: [GET]}
+        - Field: path-pattern
+          PathPatternConfig: {Values: [/v1/plateau/buildings]}
+        - !If
+          - AssetPilot
+          - Field: http-header
+            HttpHeaderConfig:
+              HttpHeaderName: X-Regional-Asset-Pilot
+              Values: ['lambda-v1']
+          - !Ref AWS::NoValue
+      Actions:
+        - Type: forward
+          TargetGroupArn: !Ref CatalogTarget
+  PlateauOverviewRoute:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Condition: AddAssetRoutes
+    DependsOn: CatalogInvocation
+    Properties:
+      ListenerArn: !Ref ListenerArn
+      Priority: 13
+      Conditions:
+        - Field: http-request-method
+          HttpRequestMethodConfig: {Values: [GET]}
+        - Field: path-pattern
+          PathPatternConfig: {Values: [/v1/plateau/mesh]}
+        - Field: query-string
+          QueryStringConfig: {Values: [{Key: lod, Value: overview}]}
+        - !If
+          - AssetPilot
+          - Field: http-header
+            HttpHeaderConfig:
+              HttpHeaderName: X-Regional-Asset-Pilot
               Values: ['lambda-v1']
           - !Ref AWS::NoValue
       Actions:
