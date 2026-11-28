@@ -113,13 +113,34 @@ def snap_keys(points):
     return bins[..., 1] * GRID_STRIDE + bins[..., 0]
 
 
+class RouteAdmission:
+    """Bound both in-flight graph searches and threads waiting for a graph search."""
+
+    def __init__(self, running, waiting=0, wait_s=0):
+        self.running = BoundedSemaphore(running)
+        self.outstanding = BoundedSemaphore(running + waiting)
+        self.wait_s = wait_s
+
+    def acquire(self, blocking=True):
+        if not self.outstanding.acquire(blocking=False):
+            return False
+        if self.running.acquire(timeout=self.wait_s if blocking else 0):
+            return True
+        self.outstanding.release()
+        return False
+
+    def release(self):
+        self.running.release()
+        self.outstanding.release()
+
+
 class PedestrianData:
     def __init__(self, root):
         self.root = Path(root)
         self.loaded_root = self.source = self.bounds = self.graph = None
         self.lock = Lock()
-        self.route_worker = BoundedSemaphore(1)
-        self.environment_worker = BoundedSemaphore(1)
+        self.route_worker = RouteAdmission(2, waiting=3, wait_s=.22)
+        self.environment_worker = RouteAdmission(1)
 
     def dataset(self, routing=False):
         try:
@@ -218,7 +239,7 @@ class PedestrianData:
         if preferred and environment is None:
             raise PedestrianError(503, "route_environment_unavailable")
         worker = self.environment_worker if preferred else self.route_worker
-        if not worker.acquire(blocking=False):
+        if not worker.acquire():
             raise PedestrianError(503, "walking_route_busy")
         extra = {}
         try:

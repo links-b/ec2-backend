@@ -379,7 +379,7 @@ A successful `application/geo+json` response is a GeoJSON `FeatureCollection` wi
 | `estimated_duration_s` | Moving time estimate at 1.3 m/s, in seconds. Crossings, stops and personal pace can change actual time. |
 | `start_snap_m`, `end_snap_m` | Distance from each requested position to the snapped route endpoint. |
 
-Show the snap offsets when they affect the handoff to the route. Connectors from the requested coordinates to the graph are outside route distance and geometry. `404 walking_route_not_found` means no connected path was found within limits. `422 outside_osm_coverage`, `no_walkable_segment`, `route_span_too_large` and `route_search_limit` identify cases where the coordinates or search bounds need adjustment. `503 osm_data_unavailable` applies if the offline dataset is unavailable. Retry `503 walking_route_busy` after the response's indicated delay.
+Show the snap offsets when they affect the handoff to the route. Connectors from the requested coordinates to the graph are outside route distance and geometry. `404 walking_route_not_found` means no connected path was found within limits. `422 outside_osm_coverage`, `no_walkable_segment`, `route_span_too_large` and `route_search_limit` identify cases where the coordinates or search bounds need adjustment. `503 osm_data_unavailable` applies if the offline dataset is unavailable. Each API host runs at most two ordinary walking searches and queues up to three more for 220 ms. Retry `503 walking_route_busy` after the response's indicated delay.
 
 #### Environmental route profiles
 
