@@ -31,9 +31,10 @@ Parameters:
     MaxValue: 2048
   CatalogConcurrency:
     Type: Number
-    Default: 5
-    MinValue: 1
+    Default: 0
+    MinValue: 0
     MaxValue: 100
+    Description: Reserved concurrency for this function; zero uses the regional unreserved pool.
 Rules:
   RouteNeedsRegisteredTarget:
     RuleCondition: !Not [!Equals [!Ref RouteStage, 'off']]
@@ -51,6 +52,7 @@ Rules:
       - Assert: !Equals [!Ref RegisterLambdaTarget, 'true']
         AssertDescription: Register the Lambda target before adding asset routes.
 Conditions:
+  ReserveCatalogConcurrency: !Not [!Equals [!Ref CatalogConcurrency, '0']]
   AddAssetRoutes: !Not [!Equals [!Ref AssetRouteStage, 'off']]
   AssetPilot: !Equals [!Ref AssetRouteStage, pilot]
   AddSnapshotRoute: !Not [!Equals [!Ref SnapshotRouteStage, 'off']]
@@ -122,6 +124,14 @@ Resources:
             Resource:
               - !Sub '${CatalogBucket.Arn}/catalogs/v1/current.json'
               - !Sub '${CatalogBucket.Arn}/snapshots/v1/current.json'
+          - Sid: ProtectPublishedAssetsFromDeletion
+            Effect: Deny
+            Principal: '*'
+            Action: [s3:DeleteObject, s3:DeleteObjectVersion]
+            Resource:
+              - !Sub '${CatalogBucket.Arn}/assets/v1/*/index.json'
+              - !Sub '${CatalogBucket.Arn}/assets/v1/*/plans.pack'
+              - !Sub '${CatalogBucket.Arn}/assets/v1/*/overview.pack'
   ServingCatalogPublisher:
     Type: AWS::IAM::Policy
     Properties:
@@ -178,7 +188,7 @@ Resources:
       Role: !GetAtt CatalogRole.Arn
       MemorySize: !Ref CatalogMemoryMiB
       Timeout: 5
-      ReservedConcurrentExecutions: !Ref CatalogConcurrency
+      ReservedConcurrentExecutions: !If [ReserveCatalogConcurrency, !Ref CatalogConcurrency, !Ref AWS::NoValue]
       Environment:
         Variables:
           CATALOG_BUCKET: !Ref CatalogBucket
@@ -193,7 +203,7 @@ Resources:
   CatalogThrottles:
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmDescription: Regional catalog exhausted the dedicated Lambda concurrency
+      AlarmDescription: Regional catalog Lambda invocations were throttled
       Namespace: AWS/Lambda
       MetricName: Throttles
       Dimensions: [{Name: FunctionName, Value: !Ref CatalogFunction}]
