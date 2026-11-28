@@ -117,7 +117,7 @@ def validate_files(kind, items, expected):
             raise ValueError(f"Invalid lighting slot path {path}")
         datetime.strptime(slot[1], "%Y%m%dT%H%M%SZ")
     if kind == "lighting":
-        size_limits = {path: (2 if path in expected else 3) * 1024**3 for path in paths}
+        size_limits = {path: (2 if path in expected else 5) * 1024**3 for path in paths}
         if any(item["bytes"] > size_limits[item["path"]] for item in items):
             raise ValueError("Lighting geometry or slot exceeds its file size limit")
 
