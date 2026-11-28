@@ -35,8 +35,12 @@ for path in /v1/grid /v1/osm/tiles /v1/plateau/tiles; do
      multiValueHeaders:{"x-amzn-mtls-clientcert-leaf":["-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----"]},
      multiValueQueryStringParameters:{},isBase64Encoded:false,body:""}' > "$dir/event"
   aws lambda invoke --function-name "$fn" --payload "fileb://$dir/event" "$dir/response" > "$dir/invoke.json"
-  jq -e 'has("FunctionError") | not' "$dir/invoke.json" >/dev/null
-  jq -e '.statusCode == 200 and (.body | fromjson | type == "object")' "$dir/response" >/dev/null
+  if ! jq -e 'has("FunctionError") | not' "$dir/invoke.json" >/dev/null ||
+     ! jq -e '.statusCode == 200 and (.body | fromjson | type == "object")' "$dir/response" >/dev/null; then
+    printf 'Candidate failed for %s: ' "$path" >&2
+    jq -c '{status:.statusCode, errorType:.errorType}' "$dir/response" >&2
+    exit 1
+  fi
   echo "Verified candidate $path"
 done
 version=$(aws lambda publish-version --function-name "$fn" --code-sha256 "$digest" --query Version --output text)

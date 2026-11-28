@@ -209,11 +209,8 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: [lambda:UpdateFunctionCode, lambda:GetFunction, lambda:GetFunctionConfiguration,
-                         lambda:InvokeFunction, lambda:PublishVersion]
+                         lambda:InvokeFunction, lambda:PublishVersion, lambda:GetAlias, lambda:UpdateAlias]
                 Resource: !GetAtt CatalogFunction.Arn
-              - Effect: Allow
-                Action: [lambda:GetAlias, lambda:UpdateAlias]
-                Resource: !Ref CatalogAlias
 Outputs:
   CatalogBucketName: {Value: !Ref CatalogBucket}
   FunctionName: {Value: !Ref CatalogFunction}
