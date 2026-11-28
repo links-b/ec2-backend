@@ -68,3 +68,21 @@ class WeatherInputTests(unittest.TestCase):
             cloud.write_bytes(struct.pack("<I", len(meta)) + meta + bytes(4))
             with self.assertRaisesRegex(ValueError, "Invalid cloud"):
                 read_cloud(cloud)
+
+    def test_cloud_metadata_requires_the_same_number_types_that_renderers_use(self):
+        with TemporaryDirectory() as directory:
+            cloud = Path(directory) / "cloud.bin"
+            metadata = {"observed": "2026-11-28T04:00:00+00:00", "size": 1, "span": 42,
+                        "cloud_depth_max_m": 3200, "wind": [[0, 0], [1.2, 0], [2, 0]]}
+
+            def save():
+                encoded = json.dumps(metadata).encode()
+                cloud.write_bytes(struct.pack("<I", len(encoded)) + encoded + bytes(4))
+
+            save()
+            self.assertEqual(read_cloud(cloud)[1], 1795838400)
+            for key, invalid in (("span", "42"), ("cloud_depth_max_m", True), ("wind", [["2", 0]] * 3)):
+                with self.subTest(key=key), patch.dict(metadata, {key: invalid}):
+                    save()
+                    with self.assertRaisesRegex(ValueError, "Invalid cloud"):
+                        read_cloud(cloud)

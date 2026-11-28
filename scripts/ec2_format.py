@@ -27,6 +27,8 @@ SLOT_BYTES = WORLD ** 2 * BYTES_PER_CELL
 INTERVAL = 1800
 SLOT_COUNT = 24 * 3600 // INTERVAL
 SLOT_PATTERN = re.compile(r"\d{8}T\d{6}Z")
+MAX_INDEX_BYTES = 256 * 1024
+MAX_SHARD_BYTES = 15 * 1024**3
 
 
 def current_slot(value=None):

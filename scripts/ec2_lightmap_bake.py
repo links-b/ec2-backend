@@ -14,6 +14,7 @@ import warp as wp
 
 from cloud_model import decode_clouds
 from ec2_geo import unproject
+from ec2_weather_input import read_cloud, read_jma
 from gi_kernel import (Atmosphere, Grid, Hit, cosine_direction, direct_light, sky,
                        sunlight_transmission, surface, tangent, trace)
 from mesh_scene import MESH_DIR, load_geometry
@@ -88,8 +89,7 @@ def _smoothstep(low, high, value):
 
 
 def _cloud_fraction(source, stamp, east, south):
-    with np.load(source, allow_pickle=False) as archived:
-        cloud = interpolate_jma((archived["stamps"], archived["data"]), stamp)[..., 0]
+    cloud = interpolate_jma(read_jma(Path(source), stamp), stamp)[..., 0]
     x, z = (east - WEST) / FORCING_STEP, (south - NORTH) / FORCING_STEP
     if not (0 <= x <= cloud.shape[1] - 1 and 0 <= z <= cloud.shape[0] - 1):
         raise ValueError("Lightmap tile is outside the JMA cloud grid")
@@ -106,8 +106,9 @@ def _lighting(when, center, cloud_file, weather):
     metadata = {"source": "clear-sky", "sun_east_up_south": list(sun)}
     pixels, header, shifts = None, None, np.zeros((3, 2))
     if cloud_file:
-        pixels, header = decode_clouds(Path(cloud_file).read_bytes())
-        age = (when - datetime.fromisoformat(header["observed"])).total_seconds()
+        payload, observed = read_cloud(Path(cloud_file))
+        pixels, header = decode_clouds(payload)
+        age = when.timestamp() - observed
         if not 0 <= age <= 4200:
             raise ValueError("Satellite cloud observation must be within 70 minutes before the bake slot")
         shifts = np.asarray(header["wind"]) * min(age, 1200.)

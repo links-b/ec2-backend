@@ -65,11 +65,15 @@ def read_cloud(path):
             raise ValueError("Invalid cloud header size")
         _, header = decode_clouds(payload)
         observed = datetime.fromisoformat(header["observed"])
-        wind = np.asarray(header["wind"], dtype=float)
-        span, depth = float(header["span"]), float(header["cloud_depth_max_m"])
-        if (observed.utcoffset() is None or not (1 <= header["size"] <= 4096)
-                or wind.shape != (3, 2) or not np.isfinite(wind).all()
-                or not np.isfinite([span, depth]).all() or span <= 0 or depth <= 0):
+        wind = header["wind"]
+        span, depth = header["span"], header["cloud_depth_max_m"]
+        if not (isinstance(wind, list) and len(wind) == 3
+                and all(isinstance(pair, list) and len(pair) == 2 for pair in wind)):
+            raise ValueError("Invalid cloud wind vectors")
+        numbers = [span, depth, *(value for pair in wind for value in pair)]
+        if (observed.utcoffset() is None or type(header["size"]) is not int or not 1 <= header["size"] <= 4096
+                or any(type(value) not in (int, float) for value in numbers)
+                or not np.isfinite(np.asarray(numbers, dtype=float)).all() or span <= 0 or depth <= 0):
             raise ValueError("Invalid cloud grid metadata")
         return payload, int(observed.timestamp())
     except (struct.error, KeyError, TypeError, OverflowError) as error:
