@@ -93,3 +93,31 @@ def read_window(stamp, layer, row, col, height, width, root=FRAMES):
             read_tile_window(shard / pack_name(r, c, layer), dtype, (y - r, x - c, end_y - r, end_x - c),
                              cells[y - row:end_y - row, x - col:end_x - col])
     return cells
+
+
+def point_blocks(points):
+    groups = {}
+    for i, (row, col) in enumerate(points):
+        tile_row, y = divmod(row, TILE)
+        tile_col, x = divmod(col, TILE)
+        block_row, y = divmod(y, BLOCK)
+        block_col, x = divmod(x, BLOCK)
+        key = (tile_row * TILE, tile_col * TILE, block_row, block_col)
+        groups.setdefault(key, []).append((i, y, x))
+    return groups
+
+
+def read_points(folder, groups, count):
+    if not (folder / "index.json").is_file():
+        raise FileNotFoundError(folder)
+    result = [{} for _ in range(count)]
+    decoder = zstd.ZstdDecompressor()
+    for (row, col, block_row, block_col), points in groups.items():
+        shard = folder / f"y{row // SHARD * SHARD:06d}-x{col // SHARD * SHARD:06d}"
+        for layer, info in LAYERS.items():
+            with (shard / pack_name(row, col, layer)).open("rb") as source:
+                values = read_block(source.fileno(), decoder, block_row, block_col, np.dtype(info["dtype"]))
+            for i, y, x in points:
+                value = int(values[y, x])
+                result[i][layer] = None if value == info["nodata"] else value
+    return result

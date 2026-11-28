@@ -2,4 +2,5 @@
 import math
 
 LAT, LON = 35.68124, 139.76713
-RADIUS = 6378137 * math.cos(math.radians(LAT))
+EARTH_RADIUS = 6_378_137
+RADIUS = EARTH_RADIUS * math.cos(math.radians(LAT))
