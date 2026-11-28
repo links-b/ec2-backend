@@ -58,7 +58,7 @@ flowchart LR
 - The baker publishes immutable, SHA-256-addressed releases and then writes the mutable `incoming/static/lighting/current.json` pointer using an AWS SigV4-authenticated S3 request. The API host verifies the manifest and files before atomically selecting the new lighting release. Baked slots advertise independent coverage and texture versions. [Lighting release checkpoints](docs/production-goals.md)
 - A merge to protected `main` triggers the GitHub deployment. OIDC grants a short-lived AWS role to upload the locked release and invoke a fixed Systems Manager document. Compute and API hosts verify the release digest, install from offline wheels with `uv`, and restart their own units. [Deployment runbook](docs/deploy.md)
 
-Production compute, storage, and serving run on AWS. The source-collector handover retires the remaining local ingestion units after AWS inputs are verified on the compute host. The parent workspace still contains the viewer and the `ec2-backend/` Git submodule.
+Production ingestion, compute, storage, and serving run on AWS. The parent workspace contains the viewer and the `ec2-backend/` Git submodule.
 
 ## Environmental output
 
