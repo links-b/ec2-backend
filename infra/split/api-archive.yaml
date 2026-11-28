@@ -1,0 +1,228 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Isolated API reader with private, role-scoped S3 raster transfer
+Parameters:
+  VpcId: {Type: 'AWS::EC2::VPC::Id'}
+  PrivateSubnetId: {Type: 'AWS::EC2::Subnet::Id'}
+  ApiImageId: {Type: 'AWS::EC2::Image::Id'}
+  ApiInstanceType: {Type: String, Default: c7i.large}
+  ApiVolumeGiB: {Type: Number, Default: 150}
+  AlbListenerArn: {Type: String}
+  EnablePrewarmListenerRule:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+  AlbSecurityGroupId: {Type: 'AWS::EC2::SecurityGroup::Id'}
+  SsmEndpointSecurityGroupId: {Type: 'AWS::EC2::SecurityGroup::Id'}
+  S3PrefixListId: {Type: String}
+  S3GatewayEndpointId: {Type: String}
+  ComputeRoleName: {Type: String}
+  BootstrapBucket: {Type: String}
+  DeployArtifactBucket: {Type: String}
+Conditions:
+  UsePrewarmListenerRule: !Equals [!Ref EnablePrewarmListenerRule, 'true']
+Resources:
+  ArchiveBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireArchivedRasters
+            Prefix: frames/
+            Status: Enabled
+            ExpirationInDays: 3
+            NoncurrentVersionExpiration: {NoncurrentDays: 1}
+            AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}
+  ArchiveTransportPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ArchiveBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: RequireTLS
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt ArchiveBucket.Arn, !Sub '${ArchiveBucket.Arn}/*']
+            Condition:
+              Bool: {'aws:SecureTransport': 'false'}
+          - Sid: RequirePrivateDataEndpoint
+            Effect: Deny
+            Principal: '*'
+            Action: [s3:ListBucket, s3:GetObject, s3:PutObject, s3:AbortMultipartUpload]
+            Resource: [!GetAtt ArchiveBucket.Arn, !Sub '${ArchiveBucket.Arn}/*']
+            Condition:
+              StringNotEquals: {'aws:SourceVpce': !Ref S3GatewayEndpointId}
+          - Sid: OnlyComputePublishes
+            Effect: Deny
+            Principal: '*'
+            Action: [s3:PutObject, s3:AbortMultipartUpload]
+            Resource: !Sub '${ArchiveBucket.Arn}/frames/*'
+            Condition:
+              ArnNotEquals:
+                aws:PrincipalArn: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ComputeRoleName}'
+  ComputeArchivePublisher:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: PublishRegionalRasterFrames
+      Roles: [!Ref ComputeRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt ArchiveBucket.Arn
+            Condition:
+              StringLike: {'s3:prefix': ['frames', 'frames/*']}
+          - Effect: Allow
+            Action: [s3:GetObject, s3:PutObject, s3:AbortMultipartUpload]
+            Resource: !Sub '${ArchiveBucket.Arn}/frames/*'
+  ServeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRole
+            Principal: {Service: ec2.amazonaws.com}
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore'
+      Policies:
+        - PolicyName: ReadRegionalRasterFrames
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt ArchiveBucket.Arn
+                Condition:
+                  StringLike: {'s3:prefix': ['frames', 'frames/*']}
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub '${ArchiveBucket.Arn}/frames/*'
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${BootstrapBucket}/incoming/bootstrap/serve/*'
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BootstrapBucket}/incoming/static/map/*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BootstrapBucket}/incoming/static/routing/*'
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${DeployArtifactBucket}/releases/*'
+  ServeProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref ServeRole]
+  ServeSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Regional API target, limited to ALB ingress and AWS endpoint egress
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8765
+          ToPort: 8765
+          SourceSecurityGroupId: !Ref AlbSecurityGroupId
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          DestinationSecurityGroupId: !Ref SsmEndpointSecurityGroupId
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          DestinationPrefixListId: !Ref S3PrefixListId
+  SsmFromServe:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref SsmEndpointSecurityGroupId
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      SourceSecurityGroupId: !GetAtt ServeSecurityGroup.GroupId
+  ServeInstance:
+    Type: AWS::EC2::Instance
+    DependsOn: SsmFromServe
+    Properties:
+      ImageId: !Ref ApiImageId
+      InstanceType: !Ref ApiInstanceType
+      IamInstanceProfile: !Ref ServeProfile
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: false
+          SubnetId: !Ref PrivateSubnetId
+          GroupSet: [!GetAtt ServeSecurityGroup.GroupId]
+          DeleteOnTermination: true
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            Encrypted: true
+            DeleteOnTermination: true
+            VolumeType: gp3
+            VolumeSize: !Ref ApiVolumeGiB
+      Tags:
+        - Key: Name
+          Value: tokyo-regional-api-serve
+        - Key: Role
+          Value: regional-api-serve
+  AlbToServe:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref AlbSecurityGroupId
+      IpProtocol: tcp
+      FromPort: 8765
+      ToPort: 8765
+      DestinationSecurityGroupId: !GetAtt ServeSecurityGroup.GroupId
+  ApiTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    DependsOn: AlbToServe
+    Properties:
+      VpcId: !Ref VpcId
+      Port: 8765
+      Protocol: HTTP
+      TargetType: instance
+      Targets:
+        - Id: !Ref ServeInstance
+      HealthCheckPath: /health
+      HealthCheckIntervalSeconds: 10
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      TargetGroupAttributes:
+        - Key: deregistration_delay.timeout_seconds
+          Value: '15'
+  PrewarmAssociation:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Condition: UsePrewarmListenerRule
+    Properties:
+      ListenerArn: !Ref AlbListenerArn
+      Priority: 4096
+      Conditions:
+        - Field: path-pattern
+          PathPatternConfig: {Values: [/internal/serve-health]}
+      Actions:
+        - Type: forward
+          TargetGroupArn: !Ref ApiTargetGroup
+Outputs:
+  ApiTargetGroupArn: {Value: !Ref ApiTargetGroup}
+  ArchiveBucketName: {Value: !Ref ArchiveBucket}
+  ServeInstanceId: {Value: !Ref ServeInstance}
+  ServePrivateIp: {Value: !GetAtt ServeInstance.PrivateIp}
+  ServeRoleArn: {Value: !GetAtt ServeRole.Arn}
+  ServeSecurityGroupId: {Value: !GetAtt ServeSecurityGroup.GroupId}

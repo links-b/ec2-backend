@@ -14,6 +14,13 @@ Parameters:
   PublicRouteTableId:
     Type: String
     Default: ''
+  DedicatedTargetGroupArn:
+    Type: String
+    Default: ''
+  AllowLegacyBackendIngress:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
   BackendInstance:
     Type: AWS::EC2::Instance::Id
   BackendSecurityGroup:
@@ -35,6 +42,8 @@ Parameters:
     Type: String
     Default: 0.0.0.0/0
 Conditions:
+  UseDedicatedTarget: !Not [!Equals [!Ref DedicatedTargetGroupArn, '']]
+  UseLegacyIngress: !Equals [!Ref AllowLegacyBackendIngress, 'true']
   HasCaVersion: !Not [!Equals [!Ref ClientCaVersion, '']]
   CreateTargetAzSubnet: !Not [!Equals [!Ref TargetAzPublicSubnetCidr, '']]
 Resources:
@@ -71,6 +80,7 @@ Resources:
           ToPort: 8765
           DestinationSecurityGroupId: !Ref BackendSecurityGroup
   BackendIngress:
+    Condition: UseLegacyIngress
     Type: AWS::EC2::SecurityGroupIngress
     Properties:
       GroupId: !Ref BackendSecurityGroup
@@ -139,7 +149,6 @@ Resources:
       CaCertificatesBundleS3ObjectVersion: !If [HasCaVersion, !Ref ClientCaVersion, !Ref 'AWS::NoValue']
   Backend:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
-    DependsOn: BackendIngress
     Properties:
       VpcId: !Ref VpcId
       Port: 8765
@@ -183,14 +192,14 @@ Resources:
           PathPatternConfig: {Values: [/v1/snapshots, /v1/region]}
       Actions:
         - Type: forward
-          TargetGroupArn: !Ref Backend
+          TargetGroupArn: !If [UseDedicatedTarget, !Ref DedicatedTargetGroupArn, !Ref Backend]
 Outputs:
   EdgeDnsName:
     Value: !GetAtt Edge.DNSName
   EdgeArn:
     Value: !Ref Edge
   TargetGroupArn:
-    Value: !Ref Backend
+    Value: !If [UseDedicatedTarget, !Ref DedicatedTargetGroupArn, !Ref Backend]
   WebAclArn:
     Value: !GetAtt Firewall.Arn
   ListenerArn:

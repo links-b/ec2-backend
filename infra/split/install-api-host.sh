@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Execute as root on the private AWS API host, from the verified bootstrap directory.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+root=/srv/tokyo-serve
+bucket=$1
+deploy_bucket=$2
+[[ "$bucket" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]
+install -d -m 0755 "$root" "$root/scripts"
+install -d -m 0755 -o ec2-user -g ec2-user "$root/frames"
+tar -xzf "$here/runtime.tar.gz" -C "$root"
+ln -sfn cpython-3.11.14-linux-x86_64-gnu "$root/runtime"
+install -m 0755 "$here/uv" /usr/local/bin/uv
+install -m 0644 "$here"/scripts/*.py "$root/scripts/"
+/usr/local/bin/uv venv --offline --python "$root/runtime/bin/python3.11" "$root/.venv"
+/usr/local/bin/uv pip sync --offline --no-index --require-hashes --find-links "$here/wheels" \
+  --python "$root/.venv/bin/python" "$here/api.requirements"
+install -m 0644 "$here/tokyo-regional-api.service" /etc/systemd/system/tokyo-regional-api.service
+install -m 0644 "$here/tokyo-frame-mirror.service" /etc/systemd/system/tokyo-frame-mirror.service
+printf 'TOKYO_ARCHIVE_BUCKET=%s\n' "$bucket" > /etc/tokyo-frame-archive
+chmod 0644 /etc/tokyo-frame-archive
+bash "$here/deploy/install-host.sh" "$deploy_bucket" /usr/local/bin/uv serve
+install -m 0755 "$here/install-static-data.py" /usr/local/libexec/tokyo-ec2-deploy/
+systemctl enable --now tokyo-regional-api.service tokyo-frame-mirror.service
+curl --fail --silent --retry 4 --retry-connrefused http://127.0.0.1:8765/health
