@@ -18,3 +18,5 @@ uv run --no-sync --project "$release" python "$release/scripts/ec2_cfd_tile.py" 
 ```
 
 On the 128-vCPU EC2 host, this 1,024 × 1,024 m check used four PLATEAU mesh files and actual JMA MSM forcing. At noon JST on November 28, 2026, the 10 m output ranged from −243 to +293 mm/s in air, with 389 distinct values. The pressure residual fell from 0.04815 to 0.00000404 s⁻¹ RMS. The solver took 3.70 seconds, and cold Warp setup and geometry rasterization took 2.45 seconds.
+
+A cold full sweep of the same forecast on 64 workers took 10 minutes 38 seconds. It solved 692 patches and found no buildings in the other three planned patches. Air at 10 m ranged from −402 to +796 mm/s across the solved patches. The 64 workers kept an average of 62.7 logical CPUs busy on the 64-core, 128-thread instance. Warm-starting the pressure projection reduced iteration counts by 35–42% in representative tiles, with at most 1 mm/s change at the original convergence tolerance.

@@ -23,8 +23,11 @@ GRID_STRIDE = 200_000
 MAX_SNAP_M = 150
 MAX_DIRECT_M = 12_000
 MAX_PATH_M = 25_000
-MAX_EXPANSIONS = 65_000
-MAX_VISIT_SECONDS = 1.0
+MAX_EXPANSIONS = 180_000
+MAX_VISIT_SECONDS = 1.35
+SNAP_BAND_M = 30
+MAX_SNAP_PER_BAND = 32
+SNAP_COST = 5
 MAX_GEOMETRY_POINTS = 8000
 ATTRIBUTION = "© OpenStreetMap contributors"
 SEARCH_PATH = "/v1/places/search"
@@ -138,7 +141,7 @@ class PedestrianData:
                         FROM (SELECT name, place_id FROM names
                               WHERE name >= ? AND name < ? ORDER BY name LIMIT 1500)
                         UNION ALL
-                        SELECT place_id, 2 FROM (
+                        SELECT place_id, 4 FROM (
                               SELECT place_id FROM names JOIN places ON place_id = places.id
                               WHERE names.name = ? AND places.category IN
                               ('railway/station', 'railway/halt', 'public_transport/station') LIMIT 100)
@@ -165,7 +168,7 @@ class PedestrianData:
         def rank(row):
             key, _, _, name, _, lon, lat, priority = row
             proximity = distance(nearby, (lon, lat)) if nearby else 0
-            return -ranks[key], (proximity, -priority) if nearby else (-priority, proximity), name, key
+            return -ranks[key], -priority, proximity, name, key
 
         features = []
         for _, kind, osm_id, name, category, lon, lat, _ in sorted(records, key=rank)[:int(limit)]:
@@ -217,7 +220,7 @@ class WalkingGraph:
         x, y = self.nodes[vertex]
         return float(x) / E7, float(y) / E7
 
-    def snap(self, point):
+    def snaps(self, point):
         x, y = (int(value * E7) // GRID for value in point)
         keys = np.array([(y + dy) * GRID_STRIDE + x + dx for dy in (-1, 0, 1) for dx in (-1, 0, 1)])
         low = np.searchsorted(self.snap_keys, keys, side="left")
@@ -233,14 +236,25 @@ class WalkingGraph:
         t = np.clip(np.divide(-np.sum(left * vector, axis=1), lengths,
                               out=np.zeros_like(lengths), where=lengths > 0), 0.0, 1.0)
         offsets = np.sum((left + t[:, None] * vector) ** 2, axis=1)
-        best = int(np.argmin(offsets))
-        error = math.sqrt(offsets[best])
-        if error > MAX_SNAP_M:
+        nearby = np.flatnonzero(offsets <= MAX_SNAP_M**2)
+        if not len(nearby):
             raise PedestrianError(422, "no_walkable_segment")
-        edge = int(found[best])
-        along = float(t[best])
-        snapped = tuple(segments[best, 0] + along * (segments[best, 1] - segments[best, 0]))
-        return edge, along, snapped, error
+        options, bins, bands = [], {}, {}
+        for index in nearby[np.argsort(offsets[nearby], kind="stable")]:
+            error = math.sqrt(offsets[index])
+            band = int(error / SNAP_BAND_M)
+            if bands.get(band, 0) == MAX_SNAP_PER_BAND:
+                continue
+            edge = int(found[index])
+            along = float(t[index])
+            snapped = tuple(segments[index, 0] + along * (segments[index, 1] - segments[index, 0]))
+            key = (int(snapped[0] * METRES_PER_X / 8), int(snapped[1] * METRES_PER_Y / 8))
+            if bins.get(key, 0) >= 2:
+                continue
+            bins[key] = bins.get(key, 0) + 1
+            bands[band] = bands.get(band, 0) + 1
+            options.append((edge, along, snapped, error))
+        return options
 
     def exits(self, edge, t, incoming=False):
         left, right, mask = map(int, self.edges[edge])
@@ -253,21 +267,51 @@ class WalkingGraph:
             exits[right] = length * (1 - t)
         return exits
 
+    def connectors(self, options, incoming):
+        neighbors = {}
+        for option in options:
+            edge, along, _, error = option
+            for node, cost in self.exits(edge, along, incoming=incoming).items():
+                total = cost + SNAP_COST * error
+                if node not in neighbors or total < neighbors[node][0]:
+                    neighbors[node] = (total, option)
+        return neighbors
+
     def route(self, start, end):
-        first_edge, t0, p0, first_error = self.snap(start)
-        last_edge, t1, p1, last_error = self.snap(end)
-        if first_edge == last_edge:
-            direction = 1 if t1 >= t0 else 2
-            if self.edges[first_edge, 2] & direction or t0 == t1:
-                return [geography(p0), geography(p1)], distance(p0, p1), first_error, last_error
-        starts = self.exits(first_edge, t0)
-        ends = self.exits(last_edge, t1, incoming=True)
-        best_cost, end_vertex = MAX_PATH_M, None
-        next_nodes = [(cost + distance(self.point(node), p1), cost, node) for node, cost in starts.items()]
+        first, last = self.snaps(start), self.snaps(end)
+        deadline = monotonic() + MAX_VISIT_SECONDS
+        try:
+            closest = self.search(first[:1], last[:1], end, min(deadline, monotonic() + .22), 30_000)
+            if closest is not None:
+                return closest
+        except PedestrianError as error:
+            if error.code != "route_search_limit":
+                raise
+        spread = max(5, distance(start, end) * .35)
+        first = [option for option in first if option[3] <= max(first[0][3], spread)]
+        last = [option for option in last if option[3] <= max(last[0][3], spread)]
+        route = self.search(first, last, end, deadline, MAX_EXPANSIONS)
+        if route is None:
+            raise PedestrianError(404, "walking_route_not_found")
+        return route
+
+    def search(self, first, last, end, deadline, max_expansions):
+        starts, ends = self.connectors(first, False), self.connectors(last, True)
+        best_cost, end_vertex, direct = MAX_PATH_M + 2 * MAX_SNAP_M * SNAP_COST, None, None
+        incoming = {option[0]: option for option in last}
+        for edge, t0, p0, first_error in first:
+            if edge in incoming:
+                _, t1, p1, last_error = incoming[edge]
+                direction = 1 if t1 >= t0 else 2
+                length = distance(p0, p1)
+                cost = length + SNAP_COST * (first_error + last_error)
+                if cost < best_cost and (self.edges[edge, 2] & direction or t0 == t1):
+                    direct = [geography(p0), geography(p1)], length, first_error, last_error
+                    best_cost = cost
+        next_nodes = [(cost + distance(self.point(node), end), cost, node) for node, (cost, _) in starts.items()]
         next_nodes.sort()
         previous = {node: None for node in starts}
-        best = dict(starts)
-        deadline = monotonic() + MAX_VISIT_SECONDS
+        best = {node: cost for node, (cost, _) in starts.items()}
         expansions = 0
         while next_nodes:
             priority, cost, vertex = heappop(next_nodes)
@@ -275,10 +319,10 @@ class WalkingGraph:
                 break
             if cost > best[vertex]:
                 continue
-            if vertex in ends and cost + ends[vertex] <= best_cost:
-                best_cost, end_vertex = cost + ends[vertex], vertex
+            if vertex in ends and cost + ends[vertex][0] < best_cost:
+                best_cost, end_vertex = cost + ends[vertex][0], vertex
             expansions += 1
-            if expansions > MAX_EXPANSIONS or (expansions % 128 == 0 and monotonic() > deadline):
+            if expansions > max_expansions or (expansions % 128 == 0 and monotonic() > deadline):
                 raise PedestrianError(422, "route_search_limit")
             origin = self.point(vertex)
             for adjacent in self.adjacency[self.offsets[vertex]:self.offsets[vertex + 1]]:
@@ -287,12 +331,13 @@ class WalkingGraph:
                 total = cost + distance(origin, target)
                 if total >= best.get(neighbor, best_cost):
                     continue
-                estimate = total + distance(target, p1)
+                estimate = total + distance(target, end)
                 if estimate < best_cost:
                     previous[neighbor], best[neighbor] = vertex, total
                     heappush(next_nodes, (estimate, total, neighbor))
         if end_vertex is None:
-            raise PedestrianError(404, "walking_route_not_found")
+            return direct
+        _, _, p1, last_error = ends[end_vertex][1]
         result = [geography(p1)]
         while end_vertex is not None:
             if len(result) > MAX_GEOMETRY_POINTS:
@@ -300,8 +345,14 @@ class WalkingGraph:
             point = geography(self.point(end_vertex))
             if result[-1] != point:
                 result.append(point)
+            if previous[end_vertex] is None:
+                break
             end_vertex = previous[end_vertex]
+        _, _, p0, first_error = starts[end_vertex][1]
+        length = best_cost - SNAP_COST * (first_error + last_error)
+        if length > MAX_PATH_M:
+            raise PedestrianError(422, "route_search_limit")
         first = geography(p0)
         if result[-1] != first or len(result) == 1:
             result.append(first)
-        return result[::-1], best_cost, first_error, last_error
+        return result[::-1], max(0, length), first_error, last_error

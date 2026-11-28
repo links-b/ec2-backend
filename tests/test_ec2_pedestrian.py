@@ -68,6 +68,22 @@ class PedestrianTest(unittest.TestCase):
         self.assertEqual(len(route["geometry"]["coordinates"]), 2)
         self.assertAlmostEqual(route["properties"]["distance_m"], 9, delta=.2)
 
+    def test_fallback_from_disconnected_segment(self):
+        nodes = np.round(E7 * np.array([
+            [139.7600, 35.6800], [139.7603, 35.6800], [139.7606, 35.6800],
+            [139.7600, 35.6801], [139.7601, 35.6801],
+        ])).astype("i4")
+        edges = np.array([[0, 1, 3], [1, 2, 3], [3, 4, 3]], dtype="i4")
+        keys = snap_keys((nodes[edges[:, 0]].astype("i8") + nodes[edges[:, 1]]) // 2)
+        for name, item in (("nodes", nodes), ("edges", edges), ("adjacency", np.array([1, 0, 2, 1, 4, 3])),
+                           ("offsets", np.array([0, 1, 3, 4, 5, 6])), ("snap_edges", np.argsort(keys)),
+                           ("snap_keys", np.sort(keys))):
+            np.save(self.root / f"{name}.npy", item, allow_pickle=False)
+        route = self.service.route("from_lon=139.76004&from_lat=35.6801&to_lon=139.7606&to_lat=35.68")
+        result = route["features"][0]
+        self.assertEqual(result["geometry"]["coordinates"][0], [139.76004, 35.68])
+        self.assertAlmostEqual(result["properties"]["start_snap_m"], 11.1, delta=.15)
+
     def test_invalid_request_and_unavailable_data(self):
         for query, code in (("q=word&lat=35.0", "invalid_search"), ("q=word&limit=21", "invalid_limit"),
                             ("q=word&q=duplicate", "invalid_query"), ("q=word&lat=nan&lon=35", "invalid_coordinate")):

@@ -316,7 +316,7 @@ Local text retrieval ranks exact name and alias matches before prefix and substr
 Request a mapped walking route between two WGS84 coordinates. Provide `from_lat`, `from_lon`, `to_lat` and `to_lon`. The API uses the offline OSM walking graph and shortest mapped distance. Each end snaps to an eligible segment within 150 m. Straight-line separation is limited to 12 km, with a 25 km path-length cap and a bounded search. Use closer waypoints to divide longer requests.
 
 ```http
-GET /v1/routes/walking?from_lat=35.68124&from_lon=139.76713&to_lat=35.67655&to_lon=139.75947
+GET /v1/routes/walking?from_lat=35.68117&from_lon=139.76530&to_lat=35.67655&to_lon=139.75947
 ```
 
 A successful `application/geo+json` response is a GeoJSON `FeatureCollection` with `profile: "walking"`, `source`, and `attribution`. Its single `LineString` contains snapped route vertices in travel order from start to end, using longitude then latitude. The feature has these properties.
