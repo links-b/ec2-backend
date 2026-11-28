@@ -25,7 +25,7 @@ MAX_CATALOG_BYTES = 2 * 1024**2
 MAX_RESPONSE_BYTES = 950_000
 MAX_TARGET = 768
 CATALOG_CACHE_S = 30
-LOG = logging.getLogger("catalog-api")
+LOG = logging.getLogger("regional-catalog")
 _catalog = None
 _client = None
 

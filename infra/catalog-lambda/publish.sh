@@ -23,11 +23,17 @@ fn=$CATALOG_FUNCTION_NAME
 zip=$1
 digest=$(openssl dgst -sha256 -binary "$zip" | openssl base64 -A)
 aws lambda get-alias --function-name "$fn" --name live > "$dir/live.json"
-if [[ $(jq -r .Description "$dir/live.json") == "sha256:$digest" ]]; then
+aws lambda get-function-configuration --function-name "$fn" > "$dir/config.json"
+memory=$(jq -er .MemorySize "$dir/config.json")
+active_description=$(jq -r .Description "$dir/live.json")
+description="sha256:$digest;memory:$memory"
+if [[ $active_description == "$description" ]]; then
   echo "Catalog Lambda artifact is already active"
   exit 0
 fi
-aws lambda update-function-code --function-name "$fn" --zip-file "fileb://$zip" >/dev/null
+if [[ $(jq -er .CodeSha256 "$dir/config.json") != "$digest" ]]; then
+  aws lambda update-function-code --function-name "$fn" --zip-file "fileb://$zip" >/dev/null
+fi
 aws lambda wait function-updated-v2 --function-name "$fn"
 slot=""
 for path in /v1/grid /v1/osm/tiles /v1/plateau/tiles /v1/snapshots /v1/snapshot; do
@@ -51,8 +57,12 @@ for path in /v1/grid /v1/osm/tiles /v1/plateau/tiles /v1/snapshots /v1/snapshot;
   fi
   echo "Verified candidate $path"
 done
-version=$(aws lambda publish-version --function-name "$fn" --code-sha256 "$digest" --query Version --output text)
+aws lambda get-function-configuration --function-name "$fn" > "$dir/config.json"
+[[ $(jq -er .MemorySize "$dir/config.json") == "$memory" ]]
+config_revision=$(jq -er .RevisionId "$dir/config.json")
+version=$(aws lambda publish-version --function-name "$fn" --code-sha256 "$digest" \
+  --revision-id "$config_revision" --query Version --output text)
 revision=$(jq -er .RevisionId "$dir/live.json")
 aws lambda update-alias --function-name "$fn" --name live --function-version "$version" \
-  --description "sha256:$digest" --revision-id "$revision" >/dev/null
+  --description "$description" --revision-id "$revision" >/dev/null
 echo "Activated catalog Lambda version $version"

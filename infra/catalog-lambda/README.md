@@ -71,3 +71,7 @@ on a slot that aged out.
 
 `CatalogConcurrency` reserves capacity on the shared function. Size it within
 the region's unreserved-pool constraints and watch `Throttles` and p95 duration.
+`CatalogMemoryMiB` sets both memory and CPU allocation. Apply a change to the
+stack before re-running the protected deployment, which verifies the selected
+configuration and pins it in the next immutable version. The stack adds a
+two-of-three-minute alarm on reserved-concurrency throttles.
