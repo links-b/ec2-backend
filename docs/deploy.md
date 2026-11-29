@@ -75,3 +75,27 @@ A source checkout without the wheel uses the Python solver for local
 development. To run the same native contract tests from a source checkout,
 set `TOKYO_WALKING_NATIVE_LIBRARY` to the absolute path of the built
 `search.so`.
+
+## Azabudai street-object meshes
+
+The Azabudai layer uses the existing PLATEAU catalog and mesh release. The
+full mesh is served by EC2 and the overview by the existing Lambda asset pack.
+Both draw the same procedural street objects alongside the PLATEAU building
+scene. The source is the pinned Hikagemichi handoff and the Kantō OSM extract.
+
+1. Fetch the source branch with
+   `git fetch origin data/hikagemichi-azabudai`. Generate the placements with
+   `uv run --locked --with osmium python scripts/ec2_hikagemichi_placements.py /tmp/placements.json --osm-pbf /path/to/kanto.osm.pbf`.
+2. The repository includes the original model templates. To regenerate them
+   using Blender, run
+   `blender --background --factory-startup --python scripts/ec2_blender_hikagemichi.py -- --output assets/hikagemichi/mesh_templates.json`.
+3. Build a new immutable map release from an unmodified base using
+   `uv run python scripts/ec2_add_hikagemichi_mesh.py /path/to/base-map /path/to/new-map /tmp/placements.json`.
+   The command reports the manifest SHA-256. Stage under
+   `incoming/static/map/<manifest-sha256>/` and upload the manifest after its
+   referenced objects. Activate via the existing `install-static-data.py`
+   procedure with the configured ingest bucket and manifest digest.
+4. Query `/v1/plateau/tiles?bbox=139.7405,35.6615,139.743,35.664` with mTLS.
+   Download a tile with `street_objects` at both LODs, and check that the
+   response ETags match the catalog. Confirm that both GLB scene graphs
+   contain the original building geometry and the supplemental group.

@@ -277,11 +277,11 @@ Call this helper only when the total byte count and index have already been chec
 Absolute UV Index, UV dose, diffuse and total irradiance, surface temperature, air temperature, and horizontal wind are outside this data contract. Retain the distinction between missing data and low exposure. Building interiors and model edges can produce missing values. Building shadow detail is limited by the PLATEAU coverage and geometry vintage. Sun and wind can change between slots, and measurements taken in the field can differ from the model. Detailed wind in PLATEAU is solved on an 8 m grid and sampled onto the 1 m raster. The regional terrain-following solver uses JMA MSM inputs on a 20 km horizontal lattice, with 25 m vertical layers. Older slots can carry earlier JMA diagnostics. [Urban wind model](cfd-wind.md) · [Regional wind model](cfd-regional-wind.md) · [EPA UV Index definition](https://www.epa.gov/sunsafety/learn-about-uv-index)
 
 
-## Building meshes
+## Building and street-object meshes
 
 ### `GET /v1/plateau/tiles`
 
-Get the PLATEAU mesh catalog and the source/version information for Tokyo's 2022 CityGML v2 LOD1 buildings. Omit `bbox` for the complete inventory or filter with `bbox=west,south,east,north` in WGS84 longitude and latitude. The response includes `dataset`, `source`, `license`, `attribution`, `source_lod`, `mesh_format`, `axis_order`, `unit`, `vertical_reference`, `world_crs`, `world_origin` and `tiles`. An empty `tiles` array means no mesh tile intersects the requested area.
+Get the PLATEAU mesh catalog and the source/version information for Tokyo's 2022 CityGML v2 LOD1 buildings. Omit `bbox` for the complete inventory or filter with `bbox=west,south,east,north` in WGS84 longitude and latitude. The response includes `dataset`, `source`, `license`, `attribution`, `source_lod`, `mesh_format`, `axis_order`, `unit`, `vertical_reference`, `world_crs`, `world_origin` and `tiles`. An empty `tiles` array means no mesh tile intersects the requested area. When present, `street_object_layer` describes the supplemental Azabudai layer, its source revision, attribution, and vertical reference.
 
 ```http
 GET /v1/plateau/tiles?bbox=139.755,35.675,139.779,35.690
@@ -293,21 +293,33 @@ Each catalog tile has these fields.
 | --- | --- |
 | `id` | Eight-digit Japanese mesh code as a string. |
 | `bounds` | WGS84 bounding box `[west, south, east, north]`. |
-| `origin` | Tile northwest corner in WGS84 `[longitude, latitude]`. |
-| `origin_world_m` | Tile northwest corner in the local Tokyo plane `[east, south]` metres. |
+| `origin` | Tile mesh anchor in WGS84 `[longitude, latitude]`. The anchor stays fixed when the tile bounds expand. |
+| `origin_world_m` | Tile mesh anchor in the local Tokyo plane `[east, south]` metres. |
 | `buildings` | Number of buildings in the full-detail tile. |
+| `street_objects` | Optional count of supplemental street-object nodes included in both mesh detail levels. |
 | `lods` | `full` and `overview` objects containing `bytes` on the wire, `decoded_bytes`, `etag`, `vertices`, `triangles` and the mesh `path`. The catalog's `etag` is the bare digest. |
 | `building_plans` | Optional 2D building asset with `features`, wire `bytes`, `etag` and `path`. |
 
 ### `GET /v1/plateau/mesh`
 
-Read one mesh using a catalog tile ID. Set `lod=overview` for the lighter view or `lod=full` for the full rendered mesh. Omit `lod` for `full`. Both visual detail levels come from PLATEAU LOD1. The overview keeps up to 100 prioritized buildings per tile.
+Read one mesh using a catalog tile ID. Set `lod=overview` for the lighter view or `lod=full` for the full rendered mesh. Omit `lod` for `full`. Both building detail levels come from PLATEAU LOD1. The overview keeps up to 100 prioritized buildings per tile.
 
 ```http
 GET /v1/plateau/mesh?tile=53394611&lod=overview
 ```
 
 Responses use `model/gltf-binary` (glTF 2.0 binary, or GLB) with HTTP `Content-Encoding: gzip`. URL loading clients can receive an already-decoded GLB payload, whose first four bytes are ASCII `glTF`. The GLB axes are +X east, +Y up and +Z south in metres. For a local vertex `(vx, vy, vz)`, use `x = origin_world_m[0] + vx`, `z = origin_world_m[1] + vz` to align it with the raster. Heights follow the normalized flat building base, so use `vy` as relative height in the urban scene. Use a glTF-capable renderer for the building layer. The API can return `404 map_tile_not_found` if the requested detail level is unavailable. [Khronos glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
+
+When a tile advertises `street_objects`, its scene contains the existing
+building nodes and a separate group named `hikagemichi-azabudai` in both LODs.
+Render the whole scene to show crossings, stairs, traffic signals, entrances,
+station exits, elevators, vertical connections and accessible-toilet markers.
+Each supplemental node has an `extras.layer` value of `hikagemichi-azabudai`,
+along with `kind`, `source_id`, `source` and `confidence`. Some nodes also carry
+the source's floor label or the basis for crossing markings and orientation.
+These are schematic models at ground-projected positions. Entrance anchors
+may be sidewalk viewpoints from the handoff. Model dimensions, heights and
+ground alignment are illustrative. Bbox filtering selects whole tiles.
 
 ### `GET /v1/plateau/buildings`
 
