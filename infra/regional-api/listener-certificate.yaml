@@ -1,0 +1,18 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Attach an alternate server certificate to the existing mutual TLS API listener.
+Parameters:
+  ListenerArn:
+    Type: String
+    Description: ARN of the existing HTTPS listener with mutual authentication in verify mode.
+    AllowedPattern: 'arn:aws:elasticloadbalancing:[a-z0-9-]+:[0-9]{12}:listener/app/.+'
+  CertificateArn:
+    Type: String
+    Description: ARN of the server certificate whose SAN covers the API hostname.
+    AllowedPattern: 'arn:aws:acm:[a-z0-9-]+:[0-9]{12}:certificate/[a-z0-9-]+'
+Resources:
+  EndpointCertificate:
+    Type: AWS::ElasticLoadBalancingV2::ListenerCertificate
+    Properties:
+      ListenerArn: !Ref ListenerArn
+      Certificates:
+        - CertificateArn: !Ref CertificateArn
