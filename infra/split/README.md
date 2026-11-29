@@ -130,7 +130,11 @@ ALB・配信ターゲットそれぞれの HTTP 5xx を監視する。アラー�
 専用配信 EC2 では、systemd の `TOKYO_API_WORKERS`、`TOKYO_API_ADMISSION_MS`、
 `TOKYO_API_ACCEPT_BACKLOG` で受け入れ枠を調整する。初期値は同時処理 8 件、
 空き待ちの上限 80 ms、TCP backlog 64 件。
-全体予算は `TOKYO_API_GLOBAL_CREDITS_PER_SECOND` を毎秒 90 クレジット、
+通常リクエストの全体予算は `TOKYO_API_GLOBAL_CREDITS_PER_SECOND` を毎秒 90 クレジット、
 `TOKYO_API_GLOBAL_BURST` を 1,800 に設定する。証明書ごとの 120 クレジットの
 上限と毎分 120 クレジットの補充も併用する。未設定の単体実行には毎秒 20、
 バースト 1,200 の既定値を適用する。
+地図・照明アセットの全体予算は `TOKYO_API_ASSET_GLOBAL_CREDITS_PER_SECOND` を毎秒
+128 クレジット、`TOKYO_API_ASSET_GLOBAL_BURST` を 512 に設定する。証明書ごとに
+毎秒 32 クレジットを上限 128 まで補充する。同時にアセットを処理できる件数は
+HTTP ワーカーの半数（最小 1 件）で、本番の 8 ワーカーでは 4 件となる。

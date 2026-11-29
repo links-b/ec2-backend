@@ -38,15 +38,21 @@ MAX_RAW_BYTES = 2 * 1024 ** 2
 MAX_EDGE = 1024
 MAX_IDENTITIES = 1024
 MAX_SAMPLES = 16
+ASSET_CLIENT_RATE = 32
+ASSET_CLIENT_BURST = 128
+ASSET_GLOBAL_RATE = 128
+ASSET_GLOBAL_BURST = 512
 RASTER_ROUTES = ('/v1/snapshots', '/v1/snapshot', '/v1/grid', '/v1/region', '/v1/samples')
-PUBLIC_ROUTES = {*RASTER_ROUTES, *MAP_ROUTES, *LIGHTMAP_ROUTES, SEARCH_PATH, ROUTE_PATH, EXPLORE_PATH, LOOP_JOB_PATH}
+ASSET_ROUTES = frozenset(MAP_ROUTES) | frozenset(LIGHTMAP_ROUTES)
+PUBLIC_ROUTES = {*RASTER_ROUTES, *ASSET_ROUTES, SEARCH_PATH, ROUTE_PATH, EXPLORE_PATH, LOOP_JOB_PATH}
 LOG = logging.getLogger('regional-api')
 
 
 class RequestError(Exception):
-    def __init__(self, status, message):
+    def __init__(self, status, message, *, retry_after=None):
         super().__init__(message)
         self.status = status
+        self.retry_after = retry_after
 
 
 def block_span(start, length):
@@ -136,7 +142,7 @@ def client_identity(headers):
 
 
 class Limits:
-    """Charge real source blocks, with a global ceiling and bounded per-certificate state."""
+    """Charge work credits with a global ceiling and bounded per-certificate state."""
     def __init__(self, global_rate=20, global_burst=1200, *, client_rate=2, client_burst=120):
         self.clients = OrderedDict()
         self.global_rate = global_rate
@@ -147,28 +153,35 @@ class Limits:
         self.lock = Lock()
 
     def take(self, identity, cost):
+        return self.take_with_retry(identity, cost) is None
+
+    def take_with_retry(self, identity, cost):
+        """Return the delay in seconds when either bucket cannot pay the charge."""
         with self.lock:
             now = time.monotonic()
             while self.clients and now - next(iter(self.clients.values()))[1] >= 60:
                 self.clients.popitem(last=False)
             if identity not in self.clients and len(self.clients) >= MAX_IDENTITIES:
-                return False
+                oldest_seen = next(iter(self.clients.values()))[1]
+                return math.ceil(60 - (now - oldest_seen))
             credits, seen = self.clients.get(identity, (self.client_burst, now))
             global_credits, global_seen = self.global_bucket
             credits = min(self.client_burst, credits + (now - seen) * self.client_rate)
             global_credits = min(self.global_burst, global_credits + (now - global_seen) * self.global_rate)
             if min(credits, global_credits) < cost:
-                return False
+                return math.ceil(max(1, (cost - credits) / self.client_rate,
+                                     (cost - global_credits) / self.global_rate))
             self.clients[identity] = (credits - cost, now)
             self.clients.move_to_end(identity)
             self.global_bucket = global_credits - cost, now
-            return True
+            return None
 
 
 class RegionalServer(ThreadingHTTPServer):
     def __init__(self, address, root, workers, map_root=Path('map-data'), pedestrian_root=Path('pedestrian-data'),
                  lighting_root=Path('lighting-data'), *, admission_timeout=0.020, backlog=16,
-                 global_rate=20, global_burst=1200, telemetry=None):
+                 global_rate=20, global_burst=1200, asset_global_rate=ASSET_GLOBAL_RATE,
+                 asset_global_burst=ASSET_GLOBAL_BURST, telemetry=None):
         self.request_queue_size = backlog
         self.admission_timeout = admission_timeout
         self.root = root
@@ -178,10 +191,13 @@ class RegionalServer(ThreadingHTTPServer):
         self.lightmaps = LightmapData(lighting_root)
         self.readiness = DataReadiness(root, map_root, pedestrian_root, lighting_root)
         self.limits = Limits(global_rate, global_burst)
+        self.asset_limits = Limits(asset_global_rate, asset_global_burst,
+                                   client_rate=ASSET_CLIENT_RATE, client_burst=ASSET_CLIENT_BURST)
         self.telemetry = telemetry
         self.telemetry_body_slots = BoundedSemaphore(2)
         self.telemetry_limits = Limits(global_rate=4, global_burst=16, client_rate=1/30, client_burst=2)
         self.worker_slots = BoundedSemaphore(workers)
+        self.asset_worker_slots = BoundedSemaphore(max(1, workers // 2))
         super().__init__(address, Handler)
 
     def server_close(self):
@@ -245,11 +261,20 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def do_GET(self):
+        asset_request = self.path.partition('?')[0] in ASSET_ROUTES
+        asset_slot = asset_request and self.server.asset_worker_slots.acquire(blocking=False)
         try:
-            status, payload, content_type, headers = self.route()
+            self.serve_get(asset_request and not asset_slot)
+        finally:
+            if asset_slot:
+                self.server.asset_worker_slots.release()
+
+    def serve_get(self, asset_busy):
+        try:
+            status, payload, content_type, headers = self.route(asset_busy=asset_busy)
         except (RequestError, MapDataError, PedestrianError) as exc:
             status, payload, content_type = exc.status, json.dumps({'error': str(exc)}).encode(), 'application/json'
-            headers = [('Retry-After', 1)] if status in (429, 503) else []
+            headers = [('Retry-After', getattr(exc, 'retry_after', None) or 1)] if status in (429, 503) else []
         except (OSError, ValueError, zstd.ZstdError):
             LOG.error('API data read failed')
             status, payload, content_type, headers = 503, b'{"error":"temporarily_unavailable"}', 'application/json', []
@@ -384,7 +409,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get_all('Transfer-Encoding') or self.headers.get_all('Content-Length') not in (None, ['0']):
             raise RequestError(400, 'request_body_not_supported')
 
-    def route(self):
+    def route(self, *, asset_busy=False):
         self.check_empty_request()
         if self.path == '/health':
             if not self.server.root.is_dir():
@@ -400,10 +425,11 @@ class Handler(BaseHTTPRequestHandler):
         identity = client_identity(self.headers)
         if path == LOOP_JOB_PATH:
             return self.loop_job(query, identity)
-        if path in MAP_ROUTES:
-            return self.server.map_data.handle(path, query, self.headers, lambda cost: self.charge(identity, cost))
-        if path in LIGHTMAP_ROUTES:
-            return self.server.lightmaps.handle(path, query, self.headers, lambda cost: self.charge(identity, cost))
+        if path in ASSET_ROUTES:
+            if asset_busy:
+                raise RequestError(503, 'asset_delivery_busy')
+            source = self.server.map_data if path in MAP_ROUTES else self.server.lightmaps
+            return source.handle(path, query, self.headers, lambda cost: self.charge_asset(identity, cost))
         if path in (SEARCH_PATH, ROUTE_PATH, EXPLORE_PATH):
             if path == SEARCH_PATH:
                 self.charge(identity, 4)
@@ -515,6 +541,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self.server.limits.take(identity, blocks):
             raise RequestError(429, 'request_budget_exhausted')
 
+    def charge_asset(self, identity, cost):
+        retry_after = self.server.asset_limits.take_with_retry(identity, cost)
+        if retry_after is not None:
+            raise RequestError(429, 'asset_budget_exhausted', retry_after=retry_after)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -532,20 +563,25 @@ def main():
         backlog = int(os.environ.get('TOKYO_API_ACCEPT_BACKLOG', '16'))
         global_rate = int(os.environ.get('TOKYO_API_GLOBAL_CREDITS_PER_SECOND', '20'))
         global_burst = int(os.environ.get('TOKYO_API_GLOBAL_BURST', '1200'))
+        asset_global_rate = int(os.environ.get('TOKYO_API_ASSET_GLOBAL_CREDITS_PER_SECOND', ASSET_GLOBAL_RATE))
+        asset_global_burst = int(os.environ.get('TOKYO_API_ASSET_GLOBAL_BURST', ASSET_GLOBAL_BURST))
     except ValueError:
         parser.error('API admission and work-budget settings require integers')
     if not (1 <= workers <= 32 and 0 <= admission_ms <= 250 and 1 <= backlog <= 256):
         parser.error('API admission settings are outside their supported range')
     if global_rate <= 0 or global_burst <= 0:
         parser.error('API global rate and burst must be positive')
+    if asset_global_rate <= 0 or asset_global_burst < 8:
+        parser.error('API asset global rate must be positive and burst must be at least 8')
     logging.basicConfig(level=logging.INFO)
-    LOG.info('admission workers=%s wait_ms=%s backlog=%s rate=%s burst=%s',
-             workers, admission_ms, backlog, global_rate, global_burst)
+    LOG.info('admission workers=%s wait_ms=%s backlog=%s rate=%s burst=%s asset_rate=%s asset_burst=%s',
+             workers, admission_ms, backlog, global_rate, global_burst, asset_global_rate, asset_global_burst)
     telemetry = TelemetryCollector.from_environment()
     try:
         with RegionalServer((args.bind, args.port), args.root, workers, args.map_root, args.pedestrian_root,
                             args.lighting_root, admission_timeout=admission_ms / 1000, backlog=backlog,
-                            global_rate=global_rate, global_burst=global_burst, telemetry=telemetry) as server:
+                            global_rate=global_rate, global_burst=global_burst, asset_global_rate=asset_global_rate,
+                            asset_global_burst=asset_global_burst, telemetry=telemetry) as server:
             server.serve_forever()
     finally:
         if telemetry is not None:

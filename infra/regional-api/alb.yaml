@@ -56,6 +56,14 @@ Parameters:
     Type: Number
     Default: 1200
     MinValue: 10
+  WafAssetIpRequestsPerMinute:
+    Type: Number
+    Default: 480
+    MinValue: 10
+  WafAssetSharedEgressRequestsPerMinute:
+    Type: Number
+    Default: 4800
+    MinValue: 10
   AllowedClientCidr:
     Type: String
     Default: 0.0.0.0/0
@@ -136,6 +144,14 @@ Resources:
       Scope: REGIONAL
       IPAddressVersion: IPV4
       Addresses: !Ref ApprovedSharedEgressCidrs
+  AssetPaths:
+    Type: AWS::WAFv2::RegexPatternSet
+    Properties:
+      Scope: REGIONAL
+      RegularExpressionList:
+        - '^/v1/osm/(tiles|tile)$'
+        - '^/v1/plateau/(tiles|mesh|buildings)$'
+        - '^/v1/lighting/(slots|tiles|mesh|texture)$'
   Firewall:
     Type: AWS::WAFv2::WebACL
     Properties:
@@ -159,10 +175,23 @@ Resources:
               Limit: !Ref WafIpRequestsPerMinute
               ScopeDownStatement: !If
                 - HasApprovedSharedEgress
+                - AndStatement:
+                    Statements:
+                      - NotStatement:
+                          Statement:
+                            RegexPatternSetReferenceStatement:
+                              Arn: !GetAtt AssetPaths.Arn
+                              FieldToMatch: {UriPath: {}}
+                              TextTransformations: [{Priority: 0, Type: NONE}]
+                      - NotStatement:
+                          Statement:
+                            IPSetReferenceStatement: {Arn: !GetAtt SharedEgress.Arn}
                 - NotStatement:
                     Statement:
-                      IPSetReferenceStatement: {Arn: !GetAtt SharedEgress.Arn}
-                - !Ref AWS::NoValue
+                      RegexPatternSetReferenceStatement:
+                        Arn: !GetAtt AssetPaths.Arn
+                        FieldToMatch: {UriPath: {}}
+                        TextTransformations: [{Priority: 0, Type: NONE}]
           VisibilityConfig:
             CloudWatchMetricsEnabled: true
             MetricName: regional-raster-per-ip
@@ -181,10 +210,76 @@ Resources:
                 EvaluationWindowSec: 60
                 Limit: !Ref WafSharedEgressRequestsPerMinute
                 ScopeDownStatement:
-                  IPSetReferenceStatement: {Arn: !GetAtt SharedEgress.Arn}
+                  AndStatement:
+                    Statements:
+                      - NotStatement:
+                          Statement:
+                            RegexPatternSetReferenceStatement:
+                              Arn: !GetAtt AssetPaths.Arn
+                              FieldToMatch: {UriPath: {}}
+                              TextTransformations: [{Priority: 0, Type: NONE}]
+                      - IPSetReferenceStatement: {Arn: !GetAtt SharedEgress.Arn}
             VisibilityConfig:
               CloudWatchMetricsEnabled: true
               MetricName: regional-raster-shared-egress-per-ip
+              SampledRequestsEnabled: false
+          - !Ref AWS::NoValue
+        - Name: AssetPerIp
+          Priority: 2
+          Action:
+            Block:
+              CustomResponse:
+                ResponseCode: 429
+                ResponseHeaders: [{Name: Retry-After, Value: '5'}]
+          Statement:
+            RateBasedStatement:
+              AggregateKeyType: IP
+              EvaluationWindowSec: 60
+              Limit: !Ref WafAssetIpRequestsPerMinute
+              ScopeDownStatement: !If
+                - HasApprovedSharedEgress
+                - AndStatement:
+                    Statements:
+                      - RegexPatternSetReferenceStatement:
+                          Arn: !GetAtt AssetPaths.Arn
+                          FieldToMatch: {UriPath: {}}
+                          TextTransformations: [{Priority: 0, Type: NONE}]
+                      - NotStatement:
+                          Statement:
+                            IPSetReferenceStatement: {Arn: !GetAtt SharedEgress.Arn}
+                - RegexPatternSetReferenceStatement:
+                    Arn: !GetAtt AssetPaths.Arn
+                    FieldToMatch: {UriPath: {}}
+                    TextTransformations: [{Priority: 0, Type: NONE}]
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: regional-raster-asset-per-ip
+            SampledRequestsEnabled: false
+        - !If
+          - HasApprovedSharedEgress
+          - Name: AssetSharedEgressPerIp
+            Priority: 3
+            Action:
+              Block:
+                CustomResponse:
+                  ResponseCode: 429
+                  ResponseHeaders: [{Name: Retry-After, Value: '5'}]
+            Statement:
+              RateBasedStatement:
+                AggregateKeyType: IP
+                EvaluationWindowSec: 60
+                Limit: !Ref WafAssetSharedEgressRequestsPerMinute
+                ScopeDownStatement:
+                  AndStatement:
+                    Statements:
+                      - RegexPatternSetReferenceStatement:
+                          Arn: !GetAtt AssetPaths.Arn
+                          FieldToMatch: {UriPath: {}}
+                          TextTransformations: [{Priority: 0, Type: NONE}]
+                      - IPSetReferenceStatement: {Arn: !GetAtt SharedEgress.Arn}
+            VisibilityConfig:
+              CloudWatchMetricsEnabled: true
+              MetricName: regional-raster-asset-shared-egress-per-ip
               SampledRequestsEnabled: false
           - !Ref AWS::NoValue
   FirewallAssociation:
