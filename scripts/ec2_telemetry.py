@@ -1,12 +1,14 @@
 """Coarsened, opt-in observation counts and the isolated DSQL writer."""
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from ipaddress import IPv4Address, IPv4Network
 import json
 import logging
 import os
 from queue import Empty, Full, Queue
 import random
 import re
+import socket
 from threading import Event, Thread
 from time import monotonic, sleep
 
@@ -19,7 +21,9 @@ CELLS = WORLD // CELL_M
 JST = timezone(timedelta(hours=9))
 CLIENTS = ('ios', 'android', 'web', 'cli', 'other')
 PROFILES = ('walking', 'shade', 'shade_wind')
-PRIVATE_HOST = re.compile(r'[a-z0-9]{26}\.dsql-[a-z0-9]+\.ap-northeast-1\.on\.aws')
+PRIVATE_HOST = re.compile(r'[a-z0-9]{26}\.(dsql-[a-z0-9]+)\.ap-northeast-1\.on\.aws')
+PRIVATE_NETWORKS = tuple(IPv4Network(network) for network in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'))
+DSQL_PORT = 5432
 LOG = logging.getLogger('regional-api.telemetry')
 
 
@@ -57,22 +61,41 @@ def observations(payload, day):
 
 
 class DsqlCounts:
-    def __init__(self, hostname):
-        if PRIVATE_HOST.fullmatch(hostname) is None:
+    def __init__(self, hostname, regional_address=None):
+        match = PRIVATE_HOST.fullmatch(hostname)
+        if match is None:
             raise ValueError('DSQL requires a Tokyo PrivateLink hostname')
+        if regional_address is not None:
+            service = re.escape(match.group(1))
+            pattern = rf'vpce-[0-9a-f]{{17}}-[a-z0-9]{{1,32}}\.{service}\.ap-northeast-1\.vpce\.amazonaws\.com'
+            if re.fullmatch(pattern, regional_address) is None:
+                raise ValueError('DSQL address must be the regional PrivateLink endpoint for this service')
         self.hostname = hostname
+        self.regional_address = regional_address
         self.connection = None
         self.opened = 0.
+
+    def private_address(self):
+        addresses = tuple(dict.fromkeys(
+            IPv4Address(info[4][0]) for info in socket.getaddrinfo(
+                self.regional_address, DSQL_PORT, socket.AF_INET, socket.SOCK_STREAM
+            )
+        ))
+        if not addresses or any(not any(address in network for network in PRIVATE_NETWORKS) for address in addresses):
+            raise ValueError('DSQL endpoint must resolve exclusively to private IPv4 addresses')
+        return str(random.choice(addresses))
 
     def connect(self):
         import aurora_dsql_psycopg as dsql
 
         if self.connection is None or self.connection.closed or monotonic() - self.opened >= 3300:
             self.close()
+            # Only the dialed IP changes. The canonical hostname still identifies and authenticates the service.
+            transport = {'hostaddr': self.private_address()} if self.regional_address else {}
             self.connection = dsql.connect(self.hostname, region='ap-northeast-1', user='telemetry_writer',
-                                           dbname='postgres', port=5432, sslmode='verify-full',
+                                           dbname='postgres', port=DSQL_PORT, sslmode='verify-full',
                                            sslrootcert='/etc/pki/tls/certs/ca-bundle.crt',
-                                           connect_timeout=3, autocommit=True)
+                                           connect_timeout=3, autocommit=True, **transport)
             self.opened = monotonic()
         return self.connection
 
@@ -119,9 +142,9 @@ class TelemetryCollector:
         if not hostname:
             return None
         try:
-            return cls(DsqlCounts(hostname))
+            return cls(DsqlCounts(hostname, os.environ.get('TOKYO_TELEMETRY_DSQL_ADDRESS') or None))
         except ValueError:
-            LOG.error('Telemetry disabled because its DSQL hostname is invalid')
+            LOG.error('Telemetry disabled because its DSQL endpoint configuration is invalid')
             return None
 
     def submit(self, keys):

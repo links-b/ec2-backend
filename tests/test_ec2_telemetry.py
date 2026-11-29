@@ -21,6 +21,8 @@ from ec2_telemetry import DsqlCounts, TelemetryCollector, observations
 CERT = quote('-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----')
 AUTH = 'X-Amzn-Mtls-Clientcert-Leaf'
 DAY = date(2026, 11, 29)
+HOST = 'a' * 26 + '.dsql-ab12.ap-northeast-1.on.aws'
+REGIONAL_ADDRESS = 'vpce-0123456789abcdef0-90abc8de.dsql-ab12.ap-northeast-1.vpce.amazonaws.com'
 LOCATION = {'event': 'location', 'consent': True, 'client': 'ios', 'cell': [84, 91]}
 ROUTE = {'event': 'route_search', 'consent': True, 'client': 'ios', 'profile': 'shade',
          'origin': [84, 91], 'destination': [85, 92]}
@@ -60,8 +62,7 @@ class TestTelemetry(unittest.TestCase):
         sink.prune.assert_called_once()
 
     def test_official_connector_produces_verified_libpq_options(self):
-        host = 'a' * 26 + '.dsql-ab12.ap-northeast-1.on.aws'
-        sink = DsqlCounts(host)
+        sink = DsqlCounts(HOST)
         options = {}
 
         def check_connection(**parameters):
@@ -70,14 +71,36 @@ class TestTelemetry(unittest.TestCase):
             options.update(conninfo.conninfo_to_dict(conninfo.make_conninfo(**parameters)))
             return MagicMock(closed=False)
 
-        with patch('dsql_core.token_manager.TokenManager.get_token', return_value='ephemeral-test-token'), \
-                patch.object(Connection, 'connect', side_effect=check_connection):
+        with patch('dsql_core.token_manager.TokenManager.get_token', return_value='ephemeral-test-token') as sign, \
+                patch.object(Connection, 'connect', side_effect=check_connection), \
+                patch('ec2_telemetry.socket.getaddrinfo') as lookup:
             self.assertIs(sink.connect(), sink.connect())
-        self.assertEqual(options['host'], host)
+            lookup.assert_not_called()
+            self.assertNotIn('hostaddr', options)
+            lookup.return_value = [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('172.31.12.10', 5432))]
+            DsqlCounts(HOST, REGIONAL_ADDRESS).connect()
+            lookup.assert_called_once_with(REGIONAL_ADDRESS, 5432, socket.AF_INET, socket.SOCK_STREAM)
+            self.assertEqual(sign.call_args.args[0]['host'], HOST)
+        self.assertEqual(options['host'], HOST)
+        self.assertEqual(options['hostaddr'], '172.31.12.10')
         self.assertEqual(options['sslmode'], 'verify-full')
         self.assertEqual(options['user'], 'telemetry_writer')
         with self.assertRaises(ValueError):
             DsqlCounts('a' * 26 + '.dsql.ap-northeast-1.on.aws')
+
+    def test_vpce_transport_rejects_other_hosts_and_nonprivate_resolution(self):
+        for invalid in ('172.31.12.10', 'private.example', REGIONAL_ADDRESS.replace('dsql-ab12', 'dsql-other'),
+                        REGIONAL_ADDRESS.replace('90abc8de', '90abc8de-ap-northeast-1c')):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                DsqlCounts(HOST, invalid)
+        sink = DsqlCounts(HOST, REGIONAL_ADDRESS)
+        for invalid in ('8.8.8.8', '169.254.169.254', '127.0.0.1'):
+            with self.subTest(invalid=invalid), patch('ec2_telemetry.socket.getaddrinfo') as lookup:
+                lookup.return_value = [
+                    (socket.AF_INET, socket.SOCK_STREAM, 6, '', (addr, 5432)) for addr in ('10.0.8.15', invalid)
+                ]
+                with self.assertRaises(ValueError):
+                    sink.private_address()
 
     def test_prune_counts_rows_and_retries_only_aborted_transactions(self):
         sink = DsqlCounts('a' * 26 + '.dsql-ab12.ap-northeast-1.on.aws')

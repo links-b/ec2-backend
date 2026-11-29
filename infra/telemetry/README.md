@@ -29,6 +29,14 @@ increments and expiry. It has no table read privilege or admin IAM grant.
    its host to the endpoint ENIs. The host is
    `<cluster-id>.<service-identifier>.ap-northeast-1.on.aws`, with
    `<service-identifier>` the final component of `EndpointServiceName`.
+   If the canonical private DNS name is unavailable in the VPC, inspect the
+   endpoint's regional DNS record with
+   `aws ec2 describe-vpc-endpoints --region ap-northeast-1 --vpc-endpoint-ids "$ENDPOINT_ID" --query 'VpcEndpoints[0].DnsEntries[].DnsName'`.
+   Use its regional `vpce-….<service-identifier>.ap-northeast-1.vpce.amazonaws.com`
+   record in `TOKYO_TELEMETRY_DSQL_ADDRESS`. Keep the canonical cluster hostname in
+   `TOKYO_TELEMETRY_DSQL_HOST` so TLS verification and IAM signing use that
+   identity. The client resolves the regional record to private IPv4 on
+   reconnect. [libpq host and hostaddr](https://www.postgresql.org/docs/current/libpq-connect.html)
 3. From a managed administrative session with access through this endpoint and
    temporary `dsql:DbConnectAdmin` authorization for this cluster, open a
    verified `psql` connection as `admin` to `postgres`. A Systems Manager port
