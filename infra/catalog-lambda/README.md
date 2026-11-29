@@ -99,3 +99,13 @@ payloads on the streaming EC2 API.
 The bucket policy protects committed pack keys and their versions from direct
 deletion. S3 retains the current generation and expires noncurrent versions
 through lifecycle policy. Review references before retiring a published pack.
+
+## Amazon Location search
+
+The exact GET search rule uses the same listener and verified client identity.
+The Lambda execution role can invoke SearchText, Geocode, and SearchNearby on
+the regional Places provider. Requests use the SDK's signed calls and
+single-use results. The normal release job probes the candidate before alias
+promotion. Set `SearchRouteStage=pilot` with the
+`X-Regional-Search-Pilot: location-v2` header to test a real client before
+`live`. Set `SearchRouteStage=off` to restore the EC2 OSM search.

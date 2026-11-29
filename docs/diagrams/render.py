@@ -9,7 +9,7 @@ from html import escape
 from pathlib import Path
 
 import diagrams
-from diagrams import Cluster, Diagram, Edge
+from diagrams import Cluster, Diagram, Edge, Node
 from diagrams.aws.compute import EC2, Lambda
 from diagrams.aws.database import Aurora
 from diagrams.aws.general import Client, InternetAlt1
@@ -50,6 +50,12 @@ NETWORK = {"bgcolor": "#f3f7fc", "color": "#849fba", "fontcolor": "#284767"}
 ZONE = {"bgcolor": "#e9f0f8", "color": "#a2b9cf", "fontcolor": "#284767"}
 CATALOG = "#8b56aa"
 TELEMETRY = "#287561"
+
+
+class AmazonLocationService(Node):
+    # Official AWS Architecture Icons package, July 2026.
+    _icon_dir = str(Path(__file__).resolve().parent / "icons")
+    _icon = "amazon-location-service.png"
 
 
 def figure(output, filename, title):
@@ -152,8 +158,13 @@ def service(output):
         counts = icon(Aurora, "Aurora DSQL\nOpt-in daily counts\n30-day retention", nodeid="dsql")
         catalog_target = icon(
             Lambda,
-            "Catalog and asset Lambda\nShared regional concurrency\nFive metadata routes\nPLATEAU footprints and overview meshes",
+            "Regional API Lambda\nShared regional concurrency\nMetadata, PLATEAU assets and place search",
             nodeid="lambda",
+        )
+        places = icon(
+            AmazonLocationService,
+            "Amazon Location Service\nPlaces V2",
+            nodeid="places",
         )
         logs = icon(Cloudwatch, "CloudWatch\nLambda logs", nodeid="cloudwatch")
 
@@ -180,7 +191,7 @@ def service(output):
         flow(
             edge,
             catalog_target,
-            "exact GET rules\ninvoke and return",
+            "exact GET rules\nincluding /v1/places/search",
             both=True,
             color=CATALOG,
         )
@@ -188,6 +199,13 @@ def service(output):
             catalog_target,
             catalog,
             "read catalogs and\nbounded asset ranges",
+            color=CATALOG,
+        )
+        flow(
+            catalog_target,
+            places,
+            "SigV4 Places requests\nand responses",
+            both=True,
             color=CATALOG,
         )
         flow(catalog_target, logs, "logs", color=CATALOG)

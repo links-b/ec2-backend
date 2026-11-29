@@ -24,6 +24,10 @@ Parameters:
     Type: String
     Default: 'off'
     AllowedValues: ['off', pilot, live]
+  SearchRouteStage:
+    Type: String
+    Default: 'off'
+    AllowedValues: ['off', pilot, live]
   CatalogMemoryMiB:
     Type: Number
     Default: 768
@@ -51,7 +55,14 @@ Rules:
     Assertions:
       - Assert: !Equals [!Ref RegisterLambdaTarget, 'true']
         AssertDescription: Register the Lambda target before adding asset routes.
+  SearchNeedsRegisteredTarget:
+    RuleCondition: !Not [!Equals [!Ref SearchRouteStage, 'off']]
+    Assertions:
+      - Assert: !Equals [!Ref RegisterLambdaTarget, 'true']
+        AssertDescription: Register the Lambda target before adding the search route.
 Conditions:
+  AddSearchRoute: !Not [!Equals [!Ref SearchRouteStage, 'off']]
+  SearchPilot: !Equals [!Ref SearchRouteStage, pilot]
   ReserveCatalogConcurrency: !Not [!Equals [!Ref CatalogConcurrency, '0']]
   AddAssetRoutes: !Not [!Equals [!Ref AssetRouteStage, 'off']]
   AssetPilot: !Equals [!Ref AssetRouteStage, pilot]
@@ -175,6 +186,9 @@ Resources:
                   - !Sub '${CatalogBucket.Arn}/assets/v1/*/index.json'
                   - !Sub '${CatalogBucket.Arn}/assets/v1/*/plans.pack'
                   - !Sub '${CatalogBucket.Arn}/assets/v1/*/overview.pack'
+              - Effect: Allow
+                Action: [geo-places:SearchText, geo-places:Geocode, geo-places:SearchNearby]
+                Resource: !Sub 'arn:${AWS::Partition}:geo-places:${AWS::Region}::provider/default'
               - Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
                 Resource: !GetAtt CatalogLogs.Arn
@@ -328,6 +342,28 @@ Resources:
             HttpHeaderConfig:
               HttpHeaderName: X-Regional-Asset-Pilot
               Values: ['lambda-v1']
+          - !Ref AWS::NoValue
+      Actions:
+        - Type: forward
+          TargetGroupArn: !Ref CatalogTarget
+  PlacesSearchRoute:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Condition: AddSearchRoute
+    DependsOn: CatalogInvocation
+    Properties:
+      ListenerArn: !Ref ListenerArn
+      Priority: 14
+      Conditions:
+        - Field: http-request-method
+          HttpRequestMethodConfig: {Values: [GET]}
+        - Field: path-pattern
+          PathPatternConfig: {Values: [/v1/places/search]}
+        - !If
+          - SearchPilot
+          - Field: http-header
+            HttpHeaderConfig:
+              HttpHeaderName: X-Regional-Search-Pilot
+              Values: ['location-v2']
           - !Ref AWS::NoValue
       Actions:
         - Type: forward
