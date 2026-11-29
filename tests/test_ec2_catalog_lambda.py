@@ -13,14 +13,12 @@ import ec2_catalog_lambda as api
 from ec2_format import INTERVAL, SLOT_COUNT, name_at
 from ec2_grid import grid_metadata
 from ec2_map_data import MapData, encode_json
-from ec2_request_identity import LEAF_HEADER
 from ec2_snapshot_catalog import listing, provenance
 
 
 ACCOUNT = "123456789012"
 TARGET = "tokyo-regional-catalog"
 ARN = f"arn:aws:elasticloadbalancing:ap-northeast-1:{ACCOUNT}:targetgroup/{TARGET}/1234567890abcdef"
-CERTIFICATE = quote("-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----")
 
 
 class CatalogLambdaTests(unittest.TestCase):
@@ -39,7 +37,7 @@ class CatalogLambdaTests(unittest.TestCase):
     def event(self, path, **kwargs):
         return {
             "requestContext": {"elb": {"targetGroupArn": ARN}}, "httpMethod": "GET", "path": path,
-            "multiValueHeaders": {LEAF_HEADER.lower(): [CERTIFICATE]}, **kwargs,
+            "multiValueHeaders": {}, **kwargs,
         }
 
     def test_grid_matches_the_shared_ec2_wire_shape_without_s3(self):
@@ -50,12 +48,9 @@ class CatalogLambdaTests(unittest.TestCase):
         self.assertEqual(json.loads(reply["body"]), grid_metadata())
         self.assertEqual(reply["multiValueHeaders"]["Cache-Control"], ["private, no-store"])
 
-    def test_listener_and_single_verified_client_header_required(self):
-        for event in (self.event("/v1/grid", requestContext={}), self.event("/v1/grid", multiValueHeaders={}),
-                      self.event("/v1/grid", multiValueHeaders={
-                          LEAF_HEADER: [CERTIFICATE], LEAF_HEADER.lower(): [CERTIFICATE],
-                      })):
-            self.assertEqual(api.handler(event, None)["statusCode"], 403)
+    def test_trusted_listener_is_required_with_no_client_certificate(self):
+        self.assertEqual(api.handler(self.event("/v1/grid", requestContext={}), None)["statusCode"], 403)
+        self.assertEqual(api.handler(self.event("/v1/grid"), None)["statusCode"], 200)
 
     def test_non_catalog_paths_and_request_bodies_are_rejected(self):
         self.assertEqual(api.handler(self.event("/v1/region"), None)["statusCode"], 404)

@@ -7,7 +7,7 @@ catalog rule is enabled.
 - `/v1/osm/tiles`
 - `/v1/plateau/tiles`
 
-The HTTPS listener applies its existing mTLS and WAF policies before routing.
+The HTTPS listener applies server TLS and its existing WAF policies before routing.
 The standard `/v1/*` listener rule remains on the serving EC2. Neither a function
 URL nor an API Gateway endpoint is created. The function policy binds ELB
 invocations to the exact target-group ARN and account, and the target group enables
@@ -37,15 +37,14 @@ validates a smaller bound to leave room for headers and JSON encoding.
    routes, and publishes a version before moving the `live` alias. Its role can
    update only the catalog function and alias.
 4. Deploy the existing ALB stack with `RegionalApiRulePriority=100`. Confirm that
-   its catch-all rule still uses the same EC2 target group and all public mTLS
+   its catch-all rule still uses the same EC2 target group and all public HTTPS
    calls remain successful.
 5. In the catalog stack set `RegisterLambdaTarget=true` and keep
    `RouteStage=off` until AWS reports that the alias registration exists. Then
-   set `RouteStage=pilot` and test the same mTLS GET requests with and without
+   set `RouteStage=pilot` and test the same HTTPS GET requests with and without
    the `X-Regional-Catalog-Pilot: lambda-v1` header. The pilot header selects a
    route after the normal listener authentication and WAF. Check payload parity,
-   normal query errors, and that requests without a client certificate cannot
-   reach either target.
+   normal query errors, and that each target accepts HTTPS without a client certificate.
 6. Set `RouteStage=live` after those checks. Verify the exact three paths and an
    EC2-only path such as `/v1/samples`. To roll back, set `RouteStage=off` to
    remove the catalog listener rule and resume serving all paths from EC2.
@@ -102,7 +101,7 @@ through lifecycle policy. Review references before retiring a published pack.
 
 ## Amazon Location search
 
-The exact GET search rule uses the same listener and verified client identity.
+The exact GET search rule uses the same HTTPS listener and WAF boundary.
 The Lambda execution role can invoke SearchText, Geocode, and SearchNearby on
 the regional Places provider. Requests use the SDK's signed calls and
 single-use results. The normal release job probes the candidate before alias

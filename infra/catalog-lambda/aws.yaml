@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Read-only regional map catalogs on the existing mTLS API listener
+Description: Read-only regional map catalogs on the existing HTTPS API listener
 Parameters:
   ListenerArn: {Type: String}
   ServingPublisherRoleName: {Type: String}

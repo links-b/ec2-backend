@@ -20,7 +20,7 @@ LOG = logging.getLogger('regional-api')
 
 
 def job_id(value):
-    if not re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', value, re.I | re.A):
+    if not re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', value, re.I | re.A):
         raise PedestrianError(400, 'invalid_route_job_id')
     return value.lower()
 

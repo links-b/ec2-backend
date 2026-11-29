@@ -10,7 +10,6 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
 from unittest.mock import MagicMock, patch
-from urllib.parse import quote
 
 from psycopg import Connection, Error, conninfo
 from psycopg.errors import SerializationFailure
@@ -18,8 +17,8 @@ from psycopg.errors import SerializationFailure
 from ec2_region_api import RegionalServer
 from ec2_telemetry import DsqlCounts, TelemetryCollector, observations
 
-CERT = quote('-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----')
-AUTH = 'X-Amzn-Mtls-Clientcert-Leaf'
+SOURCE_IP = '192.0.2.10'
+AUTH = 'X-Forwarded-For'
 DAY = date(2026, 11, 29)
 HOST = 'a' * 26 + '.dsql-ab12.ap-northeast-1.on.aws'
 REGIONAL_ADDRESS = 'vpce-0123456789abcdef0-90abc8de.dsql-ab12.ap-northeast-1.vpce.amazonaws.com'
@@ -143,7 +142,7 @@ class TestTelemetryHttp(unittest.TestCase):
         if body is None and method == 'POST':
             body = json.dumps(LOCATION).encode()
         if headers is None:
-            headers = {AUTH: CERT, 'Content-Type': 'application/json; charset=utf-8'}
+            headers = {AUTH: SOURCE_IP, 'Content-Type': 'application/json; charset=utf-8'}
         with closing(HTTPConnection('127.0.0.1', self.server.server_port, timeout=3)) as client:
             client.request(method, path, body, headers)
             with client.getresponse() as response:
@@ -163,7 +162,7 @@ class TestTelemetryHttp(unittest.TestCase):
         self.assertEqual(self.send('/v1/grid', method='GET')[0], 200)
         self.assertFalse(self.inbox.qsize())
 
-    def test_requires_certificate_and_exact_path(self):
+    def test_requires_alb_source_and_exact_path(self):
         self.assertEqual(self.send(headers={'Content-Type': 'application/json'})[0], 403)
         self.assertEqual(self.send('/v1/telemetry?unexpected=1')[0], 404)
         self.assertEqual(self.send('/v1/other')[0], 404)
@@ -172,8 +171,8 @@ class TestTelemetryHttp(unittest.TestCase):
 
     def test_rejects_size_media_and_transfer_encoding(self):
         self.assertEqual(self.send(body=b'x' * 385)[0], 413)
-        self.assertEqual(self.send(headers={AUTH: CERT, 'Content-Type': 'text/plain'})[0], 415)
-        self.assertEqual(self.send(headers={AUTH: CERT, 'Content-Type': 'application/json',
+        self.assertEqual(self.send(headers={AUTH: SOURCE_IP, 'Content-Type': 'text/plain'})[0], 415)
+        self.assertEqual(self.send(headers={AUTH: SOURCE_IP, 'Content-Type': 'application/json',
                                            'Transfer-Encoding': 'chunked'})[0], 400)
         self.sink.submit.assert_not_called()
 
@@ -189,7 +188,7 @@ class TestTelemetryHttp(unittest.TestCase):
         def open_stalled():
             client = socket.create_connection(('127.0.0.1', self.server.server_port), timeout=3)
             self.addCleanup(client.close)
-            client.sendall(f'POST /v1/telemetry HTTP/1.1\r\nHost: localhost\r\n{AUTH}: {CERT}\r\n'
+            client.sendall(f'POST /v1/telemetry HTTP/1.1\r\nHost: localhost\r\n{AUTH}: {SOURCE_IP}\r\n'
                            'Content-Type: application/json\r\nContent-Length: 50\r\n\r\n'.encode())
             self.assertTrue(admitted.get(timeout=2))
             return client
@@ -203,7 +202,7 @@ class TestTelemetryHttp(unittest.TestCase):
     def test_body_timeout_and_errors_do_not_log_body_or_change_readiness(self):
         with self.assertLogs('regional-api', level='INFO') as logged:
             with socket.create_connection(('127.0.0.1', self.server.server_port), timeout=3) as client:
-                client.sendall(f'POST /v1/telemetry HTTP/1.1\r\nHost: localhost\r\n{AUTH}: {CERT}\r\n'
+                client.sendall(f'POST /v1/telemetry HTTP/1.1\r\nHost: localhost\r\n{AUTH}: {SOURCE_IP}\r\n'
                                'Content-Type: application/json\r\nContent-Length: 50\r\n\r\n'
                                'sensitive-body'.encode())
                 with client.makefile('rb') as response:

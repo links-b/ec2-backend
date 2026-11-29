@@ -1,24 +1,17 @@
-"""Parse certificate identity that the ALB verify-mode listener forwarded."""
+"""Read the client address appended by the private API's ALB."""
 
-from hashlib import sha256
-import re
-import ssl
-from urllib.parse import unquote
-
-LEAF_HEADER = "X-Amzn-Mtls-Clientcert-Leaf"
+from ipaddress import IPv4Address
 
 
-def leaf_fingerprint(values):
-    if len(values) != 1 or not isinstance(values[0], str) or len(values[0]) > 12_000:
+CLIENT_IP_HEADER = "X-Forwarded-For"
+
+
+def forwarded_client(values):
+    if len(values) != 1 or not isinstance(values[0], str) or len(values[0]) > 8192:
         raise ValueError("client_identity_required")
+    # The target accepts traffic on this port only from the ALB security group.
+    # Append mode adds the peer's address last, after any caller-supplied values.
     try:
-        pem = unquote(values[0], errors="strict")
-        match = re.fullmatch(r"-----BEGIN CERTIFICATE-----\s+([A-Za-z0-9+/=\s]+)-----END CERTIFICATE-----\s*", pem)
-        if not match:
-            raise ValueError
-        der = ssl.PEM_cert_to_DER_cert(pem.strip())
-        if not der:
-            raise ValueError
+        return IPv4Address(values[0].rsplit(",", 1)[-1].strip()).packed
     except ValueError as exc:
         raise ValueError("invalid_client_identity") from exc
-    return sha256(der).digest()

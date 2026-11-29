@@ -33,7 +33,7 @@ GitHubのロールはこのリポジトリの `main` の不変Subjectを信頼�
 | Raster compute and regional API | [EC2 workflow](../.github/workflows/ec2.yml) after protected-main merge | Verify both SSM targets, the authenticated API and the 48-slot raster window. |
 | Source collector | [Collector workflow](../.github/workflows/collector.yml) and its dedicated SSM document | Verify the upstream observation and archive publication timestamps. |
 | ALB catalog and asset Lambda | [Catalog workflow](../.github/workflows/catalog-lambda.yml) | Probe the candidate before promoting the live alias. |
-| Walking loop jobs | The EC2 workflow ships the worker. Apply the regional ALB stack with the exact `POST`/`DELETE` loop job listener rule. | Use one mTLS certificate to submit, poll and cancel. Verify job ID isolation with a different certificate and confirm synchronous one-way routes still respond. |
+| Walking loop jobs | The EC2 workflow ships the worker. Apply the regional ALB stack with the exact `POST`/`DELETE` loop job listener rule. | Use the same source IPv4 address to submit, poll and cancel. Verify job ID isolation from a different source IPv4 address and confirm synchronous one-way routes still respond. |
 | Map and lighting asset limits | The EC2 workflow ships the application budgets. The operator updates the regional ALB stack to split the WAF budgets. | Verify the independent rate rules and authenticated asset and route responses. [Asset budget rollout](#asset-budget-rollout) |
 | Lighting EC2 and texture encoder | The EC2 workflow publishes the bake application pointer. The operator applies the encoder CloudFormation stack using a checksummed ZIP. | Update the coordinator and encoder together when the codec revision changes. Run a private single-tile canary before switching the bake worker configuration. |
 | Aurora DSQL telemetry | The EC2 workflow ships the API writer. The operator applies the telemetry stack, schema, and systemd configuration. | Verify a synthetic observation through the private API and remove its rows. Enable or disable the exact POST listener rule through the stack. |
@@ -76,15 +76,16 @@ For a rollback, restore the previous edge template with its original parameters
 and use the previous verified EC2 release if the application change also needs
 to be reverted. WAF rate counters reset when a rule's settings change.
 
-## Client certificate revocation
+## HTTPS-only edge rollout
 
-The production listener verifies the enrolled client CA and certificate expiry.
-The 2026-11-29 trust-store check found zero registered certificate revocation
-lists. Individual certificate revocation requires the issuing CA to publish a
-CRL and the operator to register and refresh it on the ALB trust store.
-Manage CRL material outside Git. Verify an active enrolled identity still
-connects and a separately enrolled revoked test identity is refused.
-[AWS ALB trust-store revocations](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/configuring-mtls-with-elb.html#add-revocation-list)
+For an existing mTLS deployment, first enable ALB X-Forwarded-For append mode
+with client ports disabled. Deploy the EC2 and Lambda handlers, then apply the
+regional ALB template with `RequireClientCertificate=false`. The WAF
+rate-limits the original network source and the private EC2 uses the final
+address appended by the ALB. Validate a request with the server CA and no
+client identity from each serving path. The trust store is retained for edge
+rollback with `RequireClientCertificate=true`.
+[AWS ALB forwarded headers](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html)
 
 ## Native walking solver
 
@@ -119,7 +120,7 @@ scene in USDZ. The source is the pinned Hikagemichi handoff and the Kantō OSM e
    `incoming/static/map/<manifest-sha256>/` and upload the manifest after its
    referenced objects. Activate via the existing `install-static-data.py`
    procedure with the configured ingest bucket and manifest digest.
-4. Query `/v1/plateau/tiles?bbox=139.7405,35.6615,139.743,35.664` with mTLS.
+4. Query `/v1/plateau/tiles?bbox=139.7405,35.6615,139.743,35.664` over HTTPS.
    Download a tile with `street_objects` at both LODs, and check that the
    response ETags match the catalog. Confirm that both GLB scene graphs
    contain the original building geometry and the supplemental group.

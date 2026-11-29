@@ -127,7 +127,7 @@ def service(output):
         with Cluster("Application VPC • Tokyo", graph_attr=NETWORK):
             edge = icon(
                 ALB,
-                "Internet-facing ALB\nIPv4 allowlist • mTLS Verify",
+                "Internet-facing ALB\nIPv4 • HTTPS",
                 nodeid="alb",
                 group="request",
             )
@@ -333,7 +333,7 @@ def compute_split(output):
     ):
         client = icon(Client, "iOS / CLI", nodeid="client")
         edge = icon(
-            ALB, "Internet-facing ALB\nmTLS and WAF", nodeid="alb", group="request"
+            ALB, "Internet-facing ALB\nHTTPS and WAF", nodeid="alb", group="request"
         )
         with Cluster("Private subnet • Application VPC", graph_attr=NETWORK):
             api = icon(

@@ -41,7 +41,7 @@ for path in /v1/grid /v1/osm/tiles /v1/plateau/tiles /v1/snapshots /v1/snapshot 
   /v1/plateau/buildings /v1/plateau/mesh /v1/places/search; do
   jq -n --arg path "$path" --arg target "$CATALOG_TARGET_GROUP_ARN" --arg slot "$slot" --arg tile "$tile" '
     {path:$path,httpMethod:"GET",requestContext:{elb:{targetGroupArn:$target}},
-     multiValueHeaders:{"x-amzn-mtls-clientcert-leaf":["-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----"]},
+     multiValueHeaders:{},
      multiValueQueryStringParameters:(if $path == "/v1/snapshot" then {slot:[$slot]}
        elif $path == "/v1/plateau/buildings" then {tile:[$tile]}
        elif $path == "/v1/plateau/mesh" then {tile:[$tile],lod:["overview"]}

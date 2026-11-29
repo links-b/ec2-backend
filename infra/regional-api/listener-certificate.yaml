@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Attach an alternate server certificate to the existing mutual TLS API listener.
+Description: Attach an alternate server certificate to the existing HTTPS API listener.
 Parameters:
   ListenerArn:
     Type: String

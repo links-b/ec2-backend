@@ -6,7 +6,6 @@ from urllib.parse import quote
 import ec2_catalog_lambda as edge
 import ec2_location_search as places
 from ec2_map_data import MapDataError
-from ec2_request_identity import LEAF_HEADER
 
 
 def item(name, identity, lon=139.76, category="train_station", kind="PointOfInterest"):
@@ -78,9 +77,6 @@ class SearchTests(TestCase):
         get_client.return_value.search_text.return_value = {"ResultItems": [item("東京駅", "tokyo")]}
         event = {"httpMethod": "GET", "path": places.PATH,
                  "multiValueQueryStringParameters": {"q": [quote("東京駅")]}}
-        self.assertEqual(edge.handler(event, None)["statusCode"], 403)
-        get_client.assert_not_called()
-        event["multiValueHeaders"] = {LEAF_HEADER.lower(): ["-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----"]}
         reply = edge.handler(event, None)
         self.assertEqual(reply["statusCode"], 200)
         self.assertEqual(reply["multiValueHeaders"]["Cache-Control"], ["private, no-store"])

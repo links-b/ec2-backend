@@ -1,4 +1,4 @@
-"""Serve small, read-only product catalogs on the existing ALB mTLS listener."""
+"""Serve small, read-only product catalogs on the existing ALB HTTPS listener."""
 
 from base64 import b64encode
 from contextlib import closing
@@ -16,7 +16,6 @@ from ec2_format import INTERVAL, SLOT_COUNT, SLOT_PATTERN, current_slot, time_of
 from ec2_location_search import PATH as SEARCH_PATH, search as search_places
 from ec2_grid import grid_metadata
 from ec2_map_data import SHA256, MapDataError, encode_json, overlaps, parse_bbox, response
-from ec2_request_identity import LEAF_HEADER, leaf_fingerprint
 from ec2_snapshot_catalog import KEY as SNAPSHOT_KEY, listing
 
 MAP_ROUTES = frozenset(("/v1/grid", "/v1/osm/tiles", "/v1/plateau/tiles"))
@@ -206,10 +205,6 @@ def process(event):
     headers = event_headers(event)
     if event.get("body") or headers.get("transfer-encoding") or headers.get("content-length", ["0"]) != ["0"]:
         raise MapDataError(400, "request_body_not_supported")
-    try:
-        leaf_fingerprint(headers.get(LEAF_HEADER.lower(), []))
-    except ValueError as exc:
-        raise MapDataError(403, str(exc)) from exc
     if path == SEARCH_PATH:
         fields = query_fields(event, path, {"q", "lat", "lon", "limit"})
         return result(200, encode_json(search_places(fields)), content_type="application/geo+json")

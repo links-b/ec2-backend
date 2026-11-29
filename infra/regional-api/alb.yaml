@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Public mTLS edge for private EC2 regional raster delivery
+Description: Public HTTPS edge for private EC2 regional raster delivery
 Parameters:
   VpcId:
     Type: AWS::EC2::VPC::Id
@@ -37,6 +37,10 @@ Parameters:
     Type: AWS::EC2::SecurityGroup::Id
   ServerCertificateArn:
     Type: String
+  RequireClientCertificate:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
   ClientCaBucket:
     Type: String
   ClientCaKey:
@@ -68,6 +72,7 @@ Parameters:
     Type: String
     Default: 0.0.0.0/0
 Conditions:
+  VerifyClientCertificate: !Equals [!Ref RequireClientCertificate, 'true']
   HasApprovedSharedEgress: !Not [!Equals [!Join [',', !Ref ApprovedSharedEgressCidrs], '']]
   UseDedicatedTarget: !Not [!Equals [!Ref DedicatedTargetGroupArn, '']]
   UseLegacyIngress: !Equals [!Ref AllowLegacyBackendIngress, 'true']
@@ -132,7 +137,9 @@ Resources:
         - Key: routing.http.desync_mitigation_mode
           Value: strictest
         - Key: routing.http.xff_header_processing.mode
-          Value: remove
+          Value: append
+        - Key: routing.http.xff_client_port.enabled
+          Value: 'false'
         - Key: waf.fail_open.enabled
           Value: 'false'
         - Key: idle_timeout.timeout_seconds
@@ -319,10 +326,12 @@ Resources:
       Port: 443
       SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
       Certificates: [{CertificateArn: !Ref ServerCertificateArn}]
-      MutualAuthentication:
-        Mode: verify
-        TrustStoreArn: !Ref TrustStore
-        IgnoreClientCertificateExpiry: false
+      MutualAuthentication: !If
+        - VerifyClientCertificate
+        - Mode: verify
+          TrustStoreArn: !Ref TrustStore
+          IgnoreClientCertificateExpiry: false
+        - Mode: 'off'
       DefaultActions:
         - Type: fixed-response
           FixedResponseConfig:

@@ -6,7 +6,6 @@ from tempfile import TemporaryDirectory
 from threading import Event, Thread
 import unittest
 from unittest.mock import patch
-from urllib.parse import quote
 
 import numpy as np
 import zstandard as zstd
@@ -31,7 +30,7 @@ class RegionApiTests(unittest.TestCase):
         worker.start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
-        self.header = {api.LEAF_HEADER: quote('-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----')}
+        self.header = {api.CLIENT_IP_HEADER: '192.0.2.10'}
 
     def get(self, path, headers=None):
         connection = HTTPConnection('127.0.0.1', self.server.server_port, timeout=2)
@@ -154,7 +153,7 @@ class RegionApiTests(unittest.TestCase):
             finally:
                 server.shutdown()
 
-    def test_configured_aggregate_budget_keeps_per_certificate_limit(self):
+    def test_configured_aggregate_budget_keeps_per_ip_limit(self):
         with patch.object(api.time, 'monotonic', return_value=10) as clock:
             limits = api.Limits(global_rate=90, global_burst=1800)
             for index in range(75):
@@ -322,15 +321,25 @@ class RegionApiTests(unittest.TestCase):
             self.assertEqual(slots[0], name_at(now))
 
     def test_missing_or_malformed_identity(self):
-        for headers in ({}, {api.LEAF_HEADER: 'invalid'}):
+        for headers in ({}, {api.CLIENT_IP_HEADER: 'invalid'}):
             self.assertEqual(self.get('/v1/snapshots', headers)[0], 403)
+
+    def test_client_credit_scope_uses_the_alb_appended_address(self):
+        from ec2_request_identity import forwarded_client
+
+        self.assertEqual(forwarded_client(["203.0.113.5, 192.0.2.10"]),
+                         forwarded_client(["192.0.2.10"]))
+        self.assertNotEqual(forwarded_client(["203.0.113.5, 192.0.2.10"]),
+                            forwarded_client(["203.0.113.5"]))
+        with self.assertRaises(ValueError):
+            forwarded_client(["203.0.113.5, invalid"])
 
     def test_duplicate_identity(self):
         connection = HTTPConnection('127.0.0.1', self.server.server_port, timeout=2)
         try:
             connection.putrequest('GET', '/v1/snapshots')
-            connection.putheader(api.LEAF_HEADER, self.header[api.LEAF_HEADER])
-            connection.putheader(api.LEAF_HEADER, self.header[api.LEAF_HEADER])
+            connection.putheader(api.CLIENT_IP_HEADER, self.header[api.CLIENT_IP_HEADER])
+            connection.putheader(api.CLIENT_IP_HEADER, self.header[api.CLIENT_IP_HEADER])
             connection.endheaders()
             self.assertEqual(connection.getresponse().status, 403)
         finally:
@@ -354,7 +363,7 @@ class RegionApiTests(unittest.TestCase):
         self.assertEqual(take.call_args.args[1], 4)
         self.assertIn(self.slot, json.loads(self.get('/v1/snapshots', self.header)[2])['slots_utc'])
 
-    def test_capacity_and_certificate_budget(self):
+    def test_capacity_and_ip_budget(self):
         for _ in range(self.WORKERS):
             self.assertTrue(self.server.worker_slots.acquire(blocking=False))
         try:

@@ -1,5 +1,5 @@
 [Unit]
-Description=Read-only regional raster API behind the mTLS ALB
+Description=Read-only regional raster API behind the HTTPS ALB
 RequiresMountsFor=/srv/tokyo-compute
 After=network.target
 

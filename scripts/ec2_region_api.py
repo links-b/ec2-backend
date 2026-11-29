@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regional API with bounded reads and opt-in telemetry behind an ALB mTLS verify listener."""
+"""Regional API with bounded reads and opt-in telemetry behind an HTTPS ALB listener."""
 import argparse
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -30,7 +30,7 @@ from ec2_readiness import DataReadiness
 from ec2_snapshot_catalog import completed_slots, in_rollover_grace, listing, provenance
 from ec2_telemetry import (BODY_LIMIT as TELEMETRY_BODY_LIMIT, PATH as TELEMETRY_PATH,
                            TelemetryCollector, observations, receipt_day)
-from ec2_request_identity import LEAF_HEADER, leaf_fingerprint
+from ec2_request_identity import CLIENT_IP_HEADER, forwarded_client
 from ec2_route_environment import RouteEnvironment
 from solar import solar_position
 
@@ -138,13 +138,13 @@ class Region:
 
 def client_identity(headers):
     try:
-        return leaf_fingerprint(headers.get_all(LEAF_HEADER) or [])
+        return forwarded_client(headers.get_all(CLIENT_IP_HEADER) or [])
     except ValueError as exc:
         raise RequestError(403, str(exc)) from exc
 
 
 class Limits:
-    """Charge work credits with a global ceiling and bounded per-certificate state."""
+    """Charge work credits with a global ceiling and bounded per-source-IP state."""
     def __init__(self, global_rate=20, global_burst=1200, *, client_rate=2, client_burst=120):
         self.clients = OrderedDict()
         self.global_rate = global_rate

@@ -8,7 +8,7 @@ from threading import Thread
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 
 import ec2_region_api as api
 from ec2_blocks import point_blocks
@@ -73,11 +73,11 @@ class IOSApiTests(unittest.TestCase):
             with api.RegionalServer(('127.0.0.1', 0), Path(temporary), 4) as server:
                 worker = Thread(target=server.serve_forever, daemon=True)
                 worker.start()
-                leaf = quote('-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----')
+                address = '192.0.2.10'
 
                 def request(path, authenticated=True):
                     with closing(HTTPConnection('127.0.0.1', server.server_port, timeout=2)) as conn:
-                        conn.request('GET', path, headers={api.LEAF_HEADER: leaf} if authenticated else {})
+                        conn.request('GET', path, headers={api.CLIENT_IP_HEADER: address} if authenticated else {})
                         response = conn.getresponse()
                         return response.status, response.headers, response.read()
 
