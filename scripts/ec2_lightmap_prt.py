@@ -255,8 +255,10 @@ class CpuPRT:
         coefficients = np.concatenate(self.chunks(len(arrays[0]), trace_chunk))
         building_coeff = denoise_building(coefficients[:builds], *geometry, self.workers)
         ground_coeff = denoise_ground(coefficients[builds:], ground.shape[0])
-        atomic_npz(path, building=pack_coefficients(building_coeff), ground=pack_coefficients(ground_coeff))
-        return building_coeff, ground_coeff
+        building_packed = pack_coefficients(building_coeff)
+        ground_packed = pack_coefficients(ground_coeff)
+        atomic_npz(path, building=building_packed, ground=ground_packed)
+        return building_packed.astype("f4") / SCALE, ground_packed.astype("f4") / SCALE
 
     def update(self, atlas, cache, path, slot, cloud, jma):
         with np.load(atlas / "texels.npz", allow_pickle=False) as source:
