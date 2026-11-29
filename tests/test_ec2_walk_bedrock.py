@@ -30,9 +30,17 @@ class BedrockLandmarksTest(unittest.TestCase):
 
     @patch.dict("os.environ", {"TOKYO_WALK_BEDROCK_ENABLED": "1"})
     @patch("ec2_walk_bedrock.runtime")
+    def test_accepts_a_fenced_json_array(self, runtime):
+        runtime.return_value.converse.return_value = {
+            "output": {"message": {"content": [{"text": "```json\n[1,0]\n```"}]}},
+        }
+        self.assertEqual(rank_landmarks(CANDIDATES), [1, 0])
+
+    @patch.dict("os.environ", {"TOKYO_WALK_BEDROCK_ENABLED": "1"})
+    @patch("ec2_walk_bedrock.runtime")
     def test_fails_closed_on_invented_ids_or_denied_invocation(self, runtime):
         client = runtime.return_value
-        for output in ("[0, 9]", "[0, 0]", "[0, true]", '{"order":[1,0]}'):
+        for output in ("[0, 9]", "[0, 0]", "[0, true]", '{"order":[1,0]}', "text\n```json\n[1,0]\n```"):
             with self.subTest(output=output):
                 client.converse.return_value = {"output": {"message": {"content": [{"text": output}]}}}
                 with self.assertLogs("regional-api", level="WARNING"):

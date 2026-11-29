@@ -11,12 +11,20 @@ validated IDs. Any other output triggers the local distance-based ranking.
 ## Activation
 
 1. Verify that AWS Organizations permits `bedrock:InvokeModel` on the
-   `jp.amazon.nova-2-lite-v1:0` profile in Tokyo and on its model destinations
-   in Tokyo and Osaka. Run a small Converse probe before rolling out. The
-   profile keeps inference in Japan. [Nova 2 Lite model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html)
+   `us.anthropic.claude-sonnet-4-5-20250929-v1:0` profile from `us-east-1`.
+   On the Workshop Studio account, Converse succeeded from `us-east-1`, while
+   the equivalent Japan profile was denied by the organization policy. The
+   US profile routes public landmark fields to Virginia, Ohio, or Oregon.
+   AWS lists April 8, 2027 as the model's end-of-life date.
+   [Claude Sonnet 4.5 model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-4-5.html)
 2. Deploy [aws.yaml](aws.yaml) in Tokyo with the existing serving host's VPC,
-   private subnet, security group, and role. The stack adds the interface
-   endpoint and scoped runtime access. [Bedrock PrivateLink](https://docs.aws.amazon.com/bedrock/latest/userguide/vpc-interface-endpoints.html)
+   private subnet, security group, and role. It uses cross-region PrivateLink
+   to the US East Bedrock Runtime. The deploy role needs
+   `vpce:AllowMultiRegion`, and the VPC needs DNS support and DNS hostnames.
+   Before activating ranking, confirm that
+   `bedrock-runtime.us-east-1.amazonaws.com` resolves to the endpoint's
+   private IP on the API host and that Converse succeeds under its instance role.
+   [Cross-region AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/aws-services-cross-region-privatelink-support.html)
 3. Deploy the application through the protected-main workflow. Set
    `Environment=TOKYO_WALK_BEDROCK_ENABLED=1` in the root-owned drop-in for
    `tokyo-regional-api.service`. Reload systemd and restart the service.

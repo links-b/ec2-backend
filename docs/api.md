@@ -521,8 +521,10 @@ endpoint. Each candidate has `id` (OSM identity), `name`, `category`,
 and `distance_delta_m` (absolute error against the requested distance). The
 top-level `destination_selection` is `bedrock`, `landmark_fallback`, or
 `network_fallback`. An empty shortlist accompanies the network fallback.
-Bedrock receives public landmark names, categories, and rounded distance
-errors. It returns an ordering of existing candidates.
+When enabled, the US Bedrock inference profile receives public landmark names,
+categories, ordinal candidate IDs, and rounded distance errors. Origin and
+destination coordinates, route geometry, and client identifiers stay on the API
+host. Bedrock returns an ordering of existing candidates.
 
 The feature properties are `distance_m` (actual along-graph distance),
 `target_distance_m`, `estimated_duration_s` (at 1.3 m/s), and `start_snap_m` and
