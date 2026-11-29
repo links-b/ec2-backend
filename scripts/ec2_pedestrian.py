@@ -270,10 +270,12 @@ def gram_query(value):
 
 
 class WalkingGraph:
+    ARRAY_NAMES = ("nodes", "edges", "adjacency", "offsets", "snap_edges", "snap_keys")
+
     def __init__(self, root):
         (self.nodes, self.edges, self.adjacency, self.offsets, self.snap_edges, self.snap_keys) = (
             np.load(root / f"{name}.npy", mmap_mode="r", allow_pickle=False)
-            for name in ("nodes", "edges", "adjacency", "offsets", "snap_edges", "snap_keys")
+            for name in self.ARRAY_NAMES
         )
         self.native = WalkingSearch(self.nodes, self.adjacency, self.offsets) if ASTAR is not None else None
 
