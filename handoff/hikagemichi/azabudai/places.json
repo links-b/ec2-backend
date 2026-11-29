@@ -1,3483 +1,3483 @@
 {
- "town": "azabudai",
- "places": [
-  {
-   "slug": "osm-node-1126262342",
-   "name": "三浦屋",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6671487,
-   "lng": 139.7397046,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1126262342"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420765058",
-   "name": "アーク森ビル内郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6669388,
-   "lng": 139.7397746,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420765058"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420767272",
-   "name": "全特六本木ビル内郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.66385,
-   "lng": 139.739103,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420767272"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420767859",
-   "name": "六本木駅前郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.662285,
-   "lng": 139.732578,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420767859"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420771165",
-   "name": "吉田苞竹記念会館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.663653,
-   "lng": 139.7417064,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420771165"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420772919",
-   "name": "大倉集古館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.666923,
-   "lng": 139.7432191,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420772919"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420776013",
-   "name": "小松ビル内郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.670905,
-   "lng": 139.74213,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420776013"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420783953",
-   "name": "国際医療福祉大学三田病院",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6547149,
-   "lng": 139.7436219,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420783953"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420786730",
-   "name": "機械振興会館内郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.659517,
-   "lng": 139.745102,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420786730"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420787831",
-   "name": "泉屋博古館東京",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.665033,
-   "lng": 139.741068,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420787831"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420789239",
-   "name": "港区立みなと図書館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.659873,
-   "lng": 139.750192,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420789239"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420789259",
-   "name": "港区立麻布図書館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.65756,
-   "lng": 139.735868,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420789259"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420789272",
-   "name": "港虎ノ門三郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.664933,
-   "lng": 139.747824,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420789272"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420796489",
-   "name": "芝公園児童館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.657712,
-   "lng": 139.74888,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420796489"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420797074",
-   "name": "菊池寛実記念智美術館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.666041,
-   "lng": 139.744605,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420797074"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420797393",
-   "name": "虎の門病院",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6687404,
-   "lng": 139.7450297,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420797393"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420800073",
-   "name": "飯倉児童館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.655795,
-   "lng": 139.743547,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420800073"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420800570",
-   "name": "麻布十番郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.655401,
-   "lng": 139.735337,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420800570"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1509876028",
-   "name": "ノザワ電気",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6630635,
-   "lng": 139.7329618,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1509876028"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1834960283",
-   "name": "俳優座劇場",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6638143,
-   "lng": 139.7327132,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1834960283"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-2045969892",
-   "name": "マルエツプチ",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6575035,
-   "lng": 139.74417,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/2045969892"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-2197819596",
-   "name": "Shinanoya",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6585982,
-   "lng": 139.7321077,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/2197819596"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-2197819658",
-   "name": "TSUTAYA",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6589851,
-   "lng": 139.7319736,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/2197819658"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-2401062239",
-   "name": "明治屋",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.662421,
-   "lng": 139.729869,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/2401062239"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-2408510858",
-   "name": "まいばすけっと",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6636429,
-   "lng": 139.7400759,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/2408510858"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-3558402073",
-   "name": "KOJIMA",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.661598,
-   "lng": 139.7372617,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/3558402073"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-3645488747",
-   "name": "TSUTAYA",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6631669,
-   "lng": 139.7448987,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/3645488747"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-3666723662",
-   "name": "福島屋",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6657531,
-   "lng": 139.7395087,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/3666723662"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-3722860917",
-   "name": "ダイエー",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6563053,
-   "lng": 139.7338437,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/3722860917"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-3952711113",
-   "name": "マルエツ",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6650112,
-   "lng": 139.7439755,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/3952711113"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-4032273632",
-   "name": "気象科学館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6656723,
-   "lng": 139.7459572,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/4032273632"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-4731579022",
-   "name": "富士フィルム 写真歴史博物館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6654221,
-   "lng": 139.7301622,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/4731579022"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-4807675725",
-   "name": "サントリー美術館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6664346,
-   "lng": 139.7304575,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/4807675725"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-5037841168",
-   "name": "マルエツプチ",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.665085,
-   "lng": 139.743852,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/5037841168"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-5130825867",
-   "name": "成城石井",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.655619,
-   "lng": 139.7356377,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/5130825867"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-5174014629",
-   "name": "イオン",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6570687,
-   "lng": 139.7429337,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/5174014629"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-5174015225",
-   "name": "Union",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6642886,
-   "lng": 139.7350625,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/5174015225"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-6203282789",
-   "name": "溜池山王",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6715337,
-   "lng": 139.741961,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/6203282789"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-6227812514",
-   "name": "六本木一丁目",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6649728,
-   "lng": 139.738849,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/6227812514"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-6511944763",
-   "name": "麻布十番",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6565014,
-   "lng": 139.7361613,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/6511944763"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-7007531447",
-   "name": "NHK放送博物館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6637251,
-   "lng": 139.7482596,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/7007531447"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-7140328435",
-   "name": "麻布十番",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6551789,
-   "lng": 139.7371506,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/7140328435"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-7777248485",
-   "name": "赤羽橋",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6550406,
-   "lng": 139.7439828,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/7777248485"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-7786715973",
-   "name": "虎ノ門ヒルズ",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6674688,
-   "lng": 139.7477648,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/7786715973"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-7786715974",
-   "name": "神谷町",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.662964,
-   "lng": 139.7450477,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/7786715974"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-7786715975",
-   "name": "六本木",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6628364,
-   "lng": 139.7313268,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/7786715975"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-7791605893",
-   "name": "六本木",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6635758,
-   "lng": 139.7319706,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/7791605893"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-9694477865",
-   "name": "Mitsui Gardens Libray",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6675596,
-   "lng": 139.7370494,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/9694477865"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-10166670514",
-   "name": "麻布区民センター",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6606129,
-   "lng": 139.7348871,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/10166670514"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-10650968288",
-   "name": "成城石井",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6559424,
-   "lng": 139.7420763,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/10650968288"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11145437236",
-   "name": "まいばすけっと",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6626147,
-   "lng": 139.7458158,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11145437236"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11512273700",
-   "name": "teamLab Borderless Museum",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6620024,
-   "lng": 139.7434178,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11512273700"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11559401264",
-   "name": "東京ミッドタウン郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6660367,
-   "lng": 139.7313718,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11559401264"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11633756409",
-   "name": "神保町郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6642057,
-   "lng": 139.745624,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11633756409"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11736273728",
-   "name": "港区立みなと科学館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6655838,
-   "lng": 139.7460106,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11736273728"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-12797400719",
-   "name": "magmabooks",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6670469,
-   "lng": 139.7479608,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/12797400719"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-14047630601",
-   "name": "麻布台ヒルズマーケット",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6620031,
-   "lng": 139.7414182,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/14047630601"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-14047957874",
-   "name": "麻布台ヒルズ郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6609443,
-   "lng": 139.7404072,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/14047957874"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-14361196095",
-   "name": "成城石井",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6674739,
-   "lng": 139.7401325,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/14361196095"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-way-97227325",
-   "name": "サントリーホール",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6667404,
-   "lng": 139.7412215,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM way/97227325"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-way-103007067",
-   "name": "ガレリア",
-   "aliases": [],
-   "kind": "mall",
-   "lat": 35.6661693,
-   "lng": 139.7302909,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM way/103007067"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-way-161726529",
-   "name": "麻布地区総合支所",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6606546,
-   "lng": 139.7350632,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM way/161726529"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-way-209147930",
-   "name": "ブリヂストン美術館永坂分室",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6592183,
-   "lng": 139.7385643,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM way/209147930"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-way-313825516",
-   "name": "三康図書館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6570193,
-   "lng": 139.7466278,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM way/313825516"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-way-754627020",
-   "name": "東京慈恵会医科大学附属病院",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6636732,
-   "lng": 139.7514145,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM way/754627020"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "azabudai-hills",
-   "name": "麻布台ヒルズ",
-   "aliases": [
-    "森JPタワー",
-    "麻布台ヒルズ 森JPタワー",
-    "Azabudai Hills",
-    "AWS",
-    "アマゾンウェブサービス"
-   ],
-   "kind": "mall",
-   "lat": 35.6618,
-   "lng": 139.7421,
-   "address": "東京都港区麻布台1-3-1",
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "score": 10,
-   "sources": [
-    "公式サイト azabudai-hills.com（2026-11-28）"
-   ],
-   "confidence": "low",
-   "notes": "複合施設の本体。AWSジャパンは森JPタワー。神谷町駅と地下で直結"
-  },
-  {
-   "slug": "azabudai-tower-plaza",
-   "name": "麻布台ヒルズ タワープラザ",
-   "aliases": [
-    "タワープラザ"
-   ],
-   "kind": "mall",
-   "lat": 35.6617,
-   "lng": 139.7417,
-   "address": "東京都港区麻布台1-3-1",
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "score": 9,
-   "sources": [
-    "公式サイト azabudai-hills.com（2026-11-28）"
-   ],
-   "confidence": "low",
-   "notes": "森JPタワーの低層部。B1F〜4Fに62店"
-  },
-  {
-   "slug": "azabudai-garden-plaza-a",
-   "name": "麻布台ヒルズ ガーデンプラザA",
-   "aliases": [
-    "ガーデンプラザA"
-   ],
-   "kind": "mall",
-   "lat": 35.6607,
-   "lng": 139.7407,
-   "address": "東京都港区麻布台1-3-1",
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "score": 7,
-   "sources": [
-    "公式サイト azabudai-hills.com（2026-11-28）"
-   ],
-   "confidence": "low",
-   "notes": "公式サイトから手で起こした。外観・入口は未調査"
-  },
-  {
-   "slug": "azabudai-garden-plaza-b",
-   "name": "麻布台ヒルズ ガーデンプラザB",
-   "aliases": [
-    "ガーデンプラザB"
-   ],
-   "kind": "mall",
-   "lat": 35.6603,
-   "lng": 139.7414,
-   "address": "東京都港区麻布台1-3-1",
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "score": 7,
-   "sources": [
-    "公式サイト azabudai-hills.com（2026-11-28）"
-   ],
-   "confidence": "low",
-   "notes": "公式サイトから手で起こした。外観・入口は未調査"
-  },
-  {
-   "slug": "azabudai-garden-plaza-c",
-   "name": "麻布台ヒルズ ガーデンプラザC",
-   "aliases": [
-    "ガーデンプラザC",
-    "麻布台ヒルズマーケット",
-    "ヒルズマーケット"
-   ],
-   "kind": "mall",
-   "lat": 35.6598,
-   "lng": 139.7406,
-   "address": "東京都港区麻布台1-3-1",
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "score": 8,
-   "sources": [
-    "公式サイト azabudai-hills.com（2026-11-28）"
-   ],
-   "confidence": "low",
-   "notes": "B1Fが麻布台ヒルズ マーケット（33店）"
-  },
-  {
-   "slug": "azabudai-garden-plaza-d",
-   "name": "麻布台ヒルズ ガーデンプラザD",
-   "aliases": [
-    "ガーデンプラザD"
-   ],
-   "kind": "mall",
-   "lat": 35.66,
-   "lng": 139.7398,
-   "address": "東京都港区麻布台1-3-1",
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "score": 7,
-   "sources": [
-    "公式サイト azabudai-hills.com（2026-11-28）"
-   ],
-   "confidence": "low",
-   "notes": "公式サイトから手で起こした。外観・入口は未調査"
-  },
-  {
-   "slug": "azabudai-central-green",
-   "name": "麻布台ヒルズ 中央広場",
-   "aliases": [
-    "中央広場"
-   ],
-   "kind": "square",
-   "lat": 35.6606,
-   "lng": 139.741,
-   "address": "東京都港区麻布台1-3-1",
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "score": 6,
-   "sources": [
-    "公式サイト azabudai-hills.com（2026-11-28）"
-   ],
-   "confidence": "low",
-   "notes": "棟と棟の間の広場"
-  },
-  {
-   "slug": "osm-way-849487789",
-   "name": "銀座線 溜池山王駅",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6715414,
-   "lng": 139.7419858,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM way/849487789",
-    "corridorgen が行き先として追加"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1515172686",
-   "name": "法務局前",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.65717,
-   "lng": 139.73921,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1515172686",
-    "corridorgen が行き先として追加"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "azabudai-mori-jp-tower",
-   "name": "麻布台ヒルズ 森JPタワー",
-   "kind": "building",
-   "lat": 35.6616,
-   "lng": 139.7424,
-   "score": 3,
-   "address": "東京都港区麻布台1-3-1",
-   "aliases": [
-    "森JPタワー",
-    "Mori JP Tower",
-    "麻布台ヒルズ森JPタワー",
-    "AWS",
-    "アマゾン ウェブ サービス ジャパン",
-    "Amazon 麻布台オフィス",
-    "AWSジャパン"
-   ],
-   "note": "麻布台ヒルズの一番高い棟（地上64階）。34〜44F が Amazon / AWS ジャパンのオフィスで、来客の受付は 35〜36F。1F に車寄せ、B1 にタクシー乗車場。",
-   "sources": [
-    "公式サイト azabudai-hills.com/access（2026-11-29）",
-    "Amazon プレスリリース 2026-05-18（森JPタワー 34〜44F・受付35〜36F）"
-   ]
-  },
-  {
-   "slug": "kamiyacho-exit-5",
-   "name": "神谷町駅 5番出口",
-   "kind": "subway_entrance",
-   "lat": 35.66215,
-   "lng": 139.74385,
-   "score": 2,
-   "aliases": [
-    "神谷町5番出口",
-    "日比谷線 神谷町 5番"
-   ],
-   "note": "東京メトロ日比谷線 神谷町駅の出口で、麻布台ヒルズに**直結**（公式アクセスページの表記は「5番出口 直結」）。座標は麻布台ヒルズ側の地下通路の位置からの推定で、現地未確認。",
-   "sources": [
-    "公式サイト azabudai-hills.com/access（2026-11-29）",
-    "Amazon プレスリリース 2026-05-18（森JPタワー 34〜44F・受付35〜36F）"
-   ]
-  },
-  {
-   "slug": "roppongi-itchome-exit-4",
-   "name": "六本木一丁目駅 4番出口",
-   "kind": "subway_entrance",
-   "lat": 35.66445,
-   "lng": 139.73975,
-   "score": 2,
-   "aliases": [
-    "六本木一丁目4番出口",
-    "南北線 六本木一丁目 4番"
-   ],
-   "note": "東京メトロ南北線 六本木一丁目駅の出口で、麻布台ヒルズに**直結**（公式アクセスページの表記は「4番出口 直結」）。座標は推定で、現地未確認。",
-   "sources": [
-    "公式サイト azabudai-hills.com/access（2026-11-29）",
-    "Amazon プレスリリース 2026-05-18（森JPタワー 34〜44F・受付35〜36F）"
-   ]
-  },
-  {
-   "slug": "osm-node-1409916790",
-   "name": "芝公園郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6573137,
-   "lng": 139.7517747,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1409916790"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420765587",
-   "name": "三田国際ビル内郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.652934,
-   "lng": 139.744547,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420765587"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420766522",
-   "name": "乃木坂駅前郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.666405,
-   "lng": 139.727715,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420766522"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420767858",
-   "name": "六本木ヒルズ郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.660646,
-   "lng": 139.729262,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420767858"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420771566",
-   "name": "国会内郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.674815,
-   "lng": 139.744224,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420771566"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420777015",
-   "name": "山王パークタワー内郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.673238,
-   "lng": 139.740213,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420777015"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420780885",
-   "name": "新橋児童館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.662156,
-   "lng": 139.754129,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420780885"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420780886",
-   "name": "新橋四郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.664572,
-   "lng": 139.753518,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420780886"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420785393",
-   "name": "東京都済生会中央病院",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.654017,
-   "lng": 139.74363,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420785393"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420786660",
-   "name": "森美術館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.660432,
-   "lng": 139.729261,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420786660"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420789236",
-   "name": "港勤労者医療協会芝病院",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.661017,
-   "lng": 139.753296,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420789236"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420789238",
-   "name": "港区役所",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6580389,
-   "lng": 139.7515632,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420789238"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420789262",
-   "name": "港浜松町郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6565358,
-   "lng": 139.7541844,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420789262"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420796483",
-   "name": "芝三郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.652684,
-   "lng": 139.7489345,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420796483"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420796492",
-   "name": "芝大門郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.659795,
-   "lng": 139.754018,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420796492"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420796501",
-   "name": "芝郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.662878,
-   "lng": 139.75199,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420796501"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420797399",
-   "name": "虎ノ門郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.669717,
-   "lng": 139.7492052,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420797399"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420797777",
-   "name": "西新橋一郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.668155,
-   "lng": 139.751185,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420797777"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420797900",
-   "name": "西麻布郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.660427,
-   "lng": 139.724939,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420797900"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420798238",
-   "name": "赤坂パークビル内郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.672235,
-   "lng": 139.733545,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420798238"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420798240",
-   "name": "赤坂七郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.67021,
-   "lng": 139.732214,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420798240"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420798255",
-   "name": "赤坂通郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.673125,
-   "lng": 139.738584,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420798255"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420799820",
-   "name": "霞が関ビル内郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6715581,
-   "lng": 139.7472407,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420799820"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1420800058",
-   "name": "順和会山王病院",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.669704,
-   "lng": 139.727191,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1420800058"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1508619775",
-   "name": "雄文堂",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6498522,
-   "lng": 139.7449905,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1508619775"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1895720128",
-   "name": "心臓血管研究所付属病院",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6588948,
-   "lng": 139.7272687,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1895720128"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-1926726026",
-   "name": "大門",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6569261,
-   "lng": 139.7547098,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/1926726026"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-2401019744",
-   "name": "Bio C' Bon",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6551686,
-   "lng": 139.734415,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/2401019744"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-2587583887",
-   "name": "新橋書店",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6672733,
-   "lng": 139.7559034,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/2587583887"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-3293716261",
-   "name": "まいばすけっと",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.662047,
-   "lng": 139.755831,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/3293716261"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-3665420120",
-   "name": "まいばすけっと",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6582827,
-   "lng": 139.7271022,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/3665420120"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-4376204494",
-   "name": "日本の酒情報館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6698023,
-   "lng": 139.7525029,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/4376204494"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-4736515321",
-   "name": "肉のハナマサ",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6654641,
-   "lng": 139.7532033,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/4736515321"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-4769477521",
-   "name": "TOHOシネマズ",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6595169,
-   "lng": 139.729227,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/4769477521"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-4784623782",
-   "name": "EX THEATER ROPPONGI",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.66121,
-   "lng": 139.7272667,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/4784623782"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-5130825868",
-   "name": "Picard",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6551556,
-   "lng": 139.734522,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/5130825868"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-5412018876",
-   "name": "コンノデンキ",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6697509,
-   "lng": 139.7328717,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/5412018876"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-5780600743",
-   "name": "西新橋郵便局",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6693419,
-   "lng": 139.7532995,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/5780600743"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-5788520128",
-   "name": "ヤマト運輸",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6691987,
-   "lng": 139.749703,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/5788520128"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-5862534045",
-   "name": "イーエル",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6684734,
-   "lng": 139.749295,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/5862534045"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-6195254304",
-   "name": "霞ケ関",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6725005,
-   "lng": 139.751622,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/6195254304"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-6202341257",
-   "name": "国会議事堂前",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6736889,
-   "lng": 139.7434262,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/6202341257"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-6202373220",
-   "name": "溜池山王",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6729903,
-   "lng": 139.741424,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/6202373220"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-6210190874",
-   "name": "赤坂",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.672174,
-   "lng": 139.7363044,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/6210190874"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-6233834712",
-   "name": "芝公園",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.654237,
-   "lng": 139.7498924,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/6233834712"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-6352945230",
-   "name": "御成門",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6608011,
-   "lng": 139.7513591,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/6352945230"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-6438701664",
-   "name": "TSUTAYA",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6648684,
-   "lng": 139.7565257,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/6438701664"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-6443199834",
-   "name": "乃木坂",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6666986,
-   "lng": 139.7263422,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/6443199834"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-7010306873",
-   "name": "Books and Modern+Blue Sheep Gallery",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6680842,
-   "lng": 139.7286884,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/7010306873"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-7786715964",
-   "name": "国会議事堂前",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6745485,
-   "lng": 139.7455534,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/7786715964"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-7786715969",
-   "name": "虎ノ門",
-   "aliases": [],
-   "kind": "station",
-   "lat": 35.6701871,
-   "lng": 139.750056,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/7786715969"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-9093654625",
-   "name": "芝地区総合支所",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6579754,
-   "lng": 139.7517146,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/9093654625"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-9136616010",
-   "name": "まいばすけっと",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6597264,
-   "lng": 139.7558671,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/9136616010"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-9342367290",
-   "name": "まいばすけっと",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6749393,
-   "lng": 139.7369154,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/9342367290"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-9662187346",
-   "name": "瑞山物産",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6723141,
-   "lng": 139.7383321,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/9662187346"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-10847840531",
-   "name": "赤坂RED/THEATER",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6755167,
-   "lng": 139.7371246,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/10847840531"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11129071894",
-   "name": "ナニワヤ",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6526592,
-   "lng": 139.7341542,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11129071894"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11129188725",
-   "name": "わくわく広場",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6539065,
-   "lng": 139.7344712,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11129188725"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11173683643",
-   "name": "Hatano",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.674073,
-   "lng": 139.7372099,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11173683643"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11262093573",
-   "name": "The History Museum of J-Koreans",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6514755,
-   "lng": 139.737046,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11262093573"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11350667209",
-   "name": "吉池",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6716474,
-   "lng": 139.7383431,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11350667209"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11353664230",
-   "name": "イオン",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6749293,
-   "lng": 139.7368452,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11353664230"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11502747449",
-   "name": "成城石井",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6732241,
-   "lng": 139.7363466,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11502747449"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11559401262",
-   "name": "プレッセプレミアム",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.665706,
-   "lng": 139.7298787,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11559401262"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11563440614",
-   "name": "TOTOギャラリー・間",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6675053,
-   "lng": 139.7268378,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11563440614"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-11563440616",
-   "name": "BookshopTOTO",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6675408,
-   "lng": 139.7264226,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/11563440616"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-13863949701",
-   "name": "三田病院",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6537349,
-   "lng": 139.742467,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/13863949701"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-14351082401",
-   "name": "ゆうあい南麻布",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6512536,
-   "lng": 139.7352712,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/14351082401"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-14351082501",
-   "name": "港区立南麻布いきいきプラザ",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6512764,
-   "lng": 139.7354019,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/14351082501"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-node-14351082601",
-   "name": "麻布地区高齢者相談センター",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6513284,
-   "lng": 139.7352851,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM node/14351082601"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-way-103425086",
-   "name": "国立新美術館",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6650234,
-   "lng": 139.7264998,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM way/103425086"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-way-109503139",
-   "name": "21_21 Design Sight",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6674408,
-   "lng": 139.7304041,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM way/109503139"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-way-146179567",
-   "name": "赤坂ACTシアター",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6728664,
-   "lng": 139.7351475,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM way/146179567"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-way-207324106",
-   "name": "マルエツプチ",
-   "aliases": [],
-   "kind": "store",
-   "lat": 35.6730273,
-   "lng": 139.7368663,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM way/207324106"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "osm-way-215253444",
-   "name": "麻布学園図書館棟",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6549897,
-   "lng": 139.7275863,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM way/215253444"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  },
-  {
-   "slug": "tokyo-tower",
-   "name": "東京タワー",
-   "aliases": [
-    "東京タワー",
-    "タワー"
-   ],
-   "kind": "観光",
-   "lat": 35.658564,
-   "lng": 139.74544,
-   "entrances": [],
-   "note": "フットタウン1階が入口（大展望台は150m）",
-   "confidence": "medium",
-   "sources": [
-    "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
-   ],
-   "status": null,
-   "status_note": null,
-   "verified_at": null
-  },
-  {
-   "slug": "zojoji",
-   "name": "増上寺",
-   "aliases": [
-    "増上寺",
-    "三縁山広度院増上寺"
-   ],
-   "kind": "寺社",
-   "lat": 35.657311,
-   "lng": 139.7498,
-   "entrances": [],
-   "note": "三解脱門（さんげだつもん）が表の入口",
-   "confidence": "medium",
-   "sources": [
-    "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
-   ],
-   "status": null,
-   "status_note": null,
-   "verified_at": null
-  },
-  {
-   "slug": "shiba-park",
-   "name": "芝公園",
-   "aliases": [
-    "芝公園"
-   ],
-   "kind": "公園",
-   "lat": 35.65472,
-   "lng": 139.74864,
-   "entrances": [],
-   "note": "4号地・芝公園グランド側。東京タワーの足元まで芝が続く",
-   "confidence": "medium",
-   "sources": [
-    "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
-   ],
-   "status": null,
-   "status_note": null,
-   "verified_at": null
-  },
-  {
-   "slug": "atago-jinja",
-   "name": "愛宕神社",
-   "aliases": [
-    "愛宕神社",
-    "出世の石段"
-   ],
-   "kind": "寺社",
-   "lat": 35.664926,
-   "lng": 139.748817,
-   "entrances": [],
-   "note": "出世の石段は86段で傾斜が急。西側にエレベーター（愛宕山エレベーター）がある",
-   "confidence": "medium",
-   "sources": [
-    "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
-   ],
-   "status": null,
-   "status_note": null,
-   "verified_at": null
-  },
-  {
-   "slug": "toranomon-hills-mori",
-   "name": "虎ノ門ヒルズ 森タワー",
-   "aliases": [
-    "虎ノ門ヒルズ",
-    "虎ノ門ヒルズ森タワー"
-   ],
-   "kind": "複合施設",
-   "lat": 35.6671,
-   "lng": 139.74944,
-   "entrances": [],
-   "note": "虎ノ門ヒルズ駅と地下で直結",
-   "confidence": "medium",
-   "sources": [
-    "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
-   ],
-   "status": null,
-   "status_note": null,
-   "verified_at": null
-  },
-  {
-   "slug": "roppongi-hills-mori",
-   "name": "六本木ヒルズ 森タワー",
-   "aliases": [
-    "六本木ヒルズ",
-    "森タワー",
-    "六本木ヒルズ森タワー"
-   ],
-   "kind": "複合施設",
-   "lat": 35.660452,
-   "lng": 139.729282,
-   "entrances": [],
-   "note": "日比谷線六本木駅から地下コンコース経由",
-   "confidence": "medium",
-   "sources": [
-    "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
-   ],
-   "status": null,
-   "status_note": null,
-   "verified_at": null
-  },
-  {
-   "slug": "mohri-garden",
-   "name": "毛利庭園",
-   "aliases": [
-    "毛利庭園"
-   ],
-   "kind": "庭園",
-   "lat": 35.660336,
-   "lng": 139.730684,
-   "entrances": [],
-   "note": "六本木ヒルズの中。池のまわりは平ら",
-   "confidence": "medium",
-   "sources": [
-    "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
-   ],
-   "status": null,
-   "status_note": null,
-   "verified_at": null
-  },
-  {
-   "slug": "azabu-juban-shotengai",
-   "name": "麻布十番商店街",
-   "aliases": [
-    "麻布十番商店街",
-    "十番商店街",
-    "麻布十番"
-   ],
-   "kind": "商店街",
-   "lat": 35.65593,
-   "lng": 139.73575,
-   "entrances": [],
-   "note": "麻布十番駅 4番・7番出口の地上。細い道に店が並ぶ",
-   "confidence": "medium",
-   "sources": [
-    "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
-   ],
-   "status": null,
-   "status_note": null,
-   "verified_at": null
-  },
-  {
-   "slug": "arisugawa-park",
-   "name": "有栖川宮記念公園",
-   "aliases": [
-    "有栖川宮記念公園",
-    "有栖川公園"
-   ],
-   "kind": "公園",
-   "lat": 35.65245,
-   "lng": 139.72746,
-   "entrances": [],
-   "note": "高低差が大きい（谷の地形）。都立中央図書館が園内",
-   "confidence": "medium",
-   "sources": [
-    "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
-   ],
-   "status": null,
-   "status_note": null,
-   "verified_at": null
-  },
-  {
-   "slug": "izumi-garden",
-   "name": "泉ガーデン",
-   "aliases": [
-    "泉ガーデン",
-    "泉ガーデンタワー"
-   ],
-   "kind": "複合施設",
-   "lat": 35.664466,
-   "lng": 139.739519,
-   "entrances": [],
-   "note": "六本木一丁目駅と直結。屋根のある通路で坂を登らずに済む",
-   "confidence": "medium",
-   "sources": [
-    "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
-   ],
-   "status": null,
-   "status_note": null,
-   "verified_at": null
-  },
-  {
-   "slug": "ark-hills",
-   "name": "アークヒルズ",
-   "aliases": [
-    "アークヒルズ",
-    "赤坂アークヒルズ"
-   ],
-   "kind": "複合施設",
-   "lat": 35.667039,
-   "lng": 139.74045,
-   "entrances": [],
-   "note": "溜池山王・六本木一丁目から。サントリーホールが同じ敷地",
-   "confidence": "medium",
-   "sources": [
-    "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
-   ],
-   "status": null,
-   "status_note": null,
-   "verified_at": null
-  },
-  {
-   "slug": "azabudai-gallery",
-   "name": "麻布台ヒルズ ギャラリー",
-   "aliases": [
-    "麻布台ヒルズギャラリー",
-    "ギャラリー"
-   ],
-   "kind": "美術館",
-   "lat": 35.662521,
-   "lng": 139.742997,
-   "entrances": [],
-   "note": "ガーデンプラザA の地下1階",
-   "confidence": "medium",
-   "sources": [
-    "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
-   ],
-   "status": null,
-   "status_note": null,
-   "verified_at": null
-  },
-  {
-   "slug": "osm-way-849471857",
-   "name": "千代田線 国会議事堂前駅",
-   "aliases": [],
-   "kind": "public",
-   "lat": 35.6737911,
-   "lng": 139.7436965,
-   "address": null,
-   "status": "open",
-   "exterior": null,
-   "entrances": [],
-   "nearest": {},
-   "landmarks_around": [],
-   "official_access": null,
-   "floors": null,
-   "sources": [
-    "OSM way/849471857",
-    "corridorgen が行き先として追加"
-   ],
-   "confidence": "low",
-   "notes": "OSM から機械で起こした。外観・入口・階は未調査"
-  }
- ],
- "count": 77
+  "town": "azabudai",
+  "places": [
+    {
+      "slug": "osm-node-1126262342",
+      "name": "三浦屋",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6671487,
+      "lng": 139.7397046,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1126262342"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420765058",
+      "name": "アーク森ビル内郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6669388,
+      "lng": 139.7397746,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420765058"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420767272",
+      "name": "全特六本木ビル内郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.66385,
+      "lng": 139.739103,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420767272"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420767859",
+      "name": "六本木駅前郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.662285,
+      "lng": 139.732578,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420767859"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420771165",
+      "name": "吉田苞竹記念会館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.663653,
+      "lng": 139.7417064,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420771165"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420772919",
+      "name": "大倉集古館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.666923,
+      "lng": 139.7432191,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420772919"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420776013",
+      "name": "小松ビル内郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.670905,
+      "lng": 139.74213,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420776013"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420783953",
+      "name": "国際医療福祉大学三田病院",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6547149,
+      "lng": 139.7436219,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420783953"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420786730",
+      "name": "機械振興会館内郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.659517,
+      "lng": 139.745102,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420786730"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420787831",
+      "name": "泉屋博古館東京",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.665033,
+      "lng": 139.741068,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420787831"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420789239",
+      "name": "港区立みなと図書館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.659873,
+      "lng": 139.750192,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420789239"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420789259",
+      "name": "港区立麻布図書館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.65756,
+      "lng": 139.735868,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420789259"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420789272",
+      "name": "港虎ノ門三郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.664933,
+      "lng": 139.747824,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420789272"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420796489",
+      "name": "芝公園児童館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.657712,
+      "lng": 139.74888,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420796489"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420797074",
+      "name": "菊池寛実記念智美術館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.666041,
+      "lng": 139.744605,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420797074"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420797393",
+      "name": "虎の門病院",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6687404,
+      "lng": 139.7450297,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420797393"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420800073",
+      "name": "飯倉児童館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.655795,
+      "lng": 139.743547,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420800073"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420800570",
+      "name": "麻布十番郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.655401,
+      "lng": 139.735337,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420800570"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1509876028",
+      "name": "ノザワ電気",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6630635,
+      "lng": 139.7329618,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1509876028"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1834960283",
+      "name": "俳優座劇場",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6638143,
+      "lng": 139.7327132,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1834960283"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-2045969892",
+      "name": "マルエツプチ",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6575035,
+      "lng": 139.74417,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/2045969892"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-2197819596",
+      "name": "Shinanoya",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6585982,
+      "lng": 139.7321077,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/2197819596"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-2197819658",
+      "name": "TSUTAYA",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6589851,
+      "lng": 139.7319736,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/2197819658"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-2401062239",
+      "name": "明治屋",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.662421,
+      "lng": 139.729869,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/2401062239"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-2408510858",
+      "name": "まいばすけっと",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6636429,
+      "lng": 139.7400759,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/2408510858"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-3558402073",
+      "name": "KOJIMA",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.661598,
+      "lng": 139.7372617,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/3558402073"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-3645488747",
+      "name": "TSUTAYA",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6631669,
+      "lng": 139.7448987,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/3645488747"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-3666723662",
+      "name": "福島屋",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6657531,
+      "lng": 139.7395087,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/3666723662"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-3722860917",
+      "name": "ダイエー",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6563053,
+      "lng": 139.7338437,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/3722860917"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-3952711113",
+      "name": "マルエツ",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6650112,
+      "lng": 139.7439755,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/3952711113"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-4032273632",
+      "name": "気象科学館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6656723,
+      "lng": 139.7459572,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/4032273632"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-4731579022",
+      "name": "富士フィルム 写真歴史博物館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6654221,
+      "lng": 139.7301622,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/4731579022"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-4807675725",
+      "name": "サントリー美術館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6664346,
+      "lng": 139.7304575,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/4807675725"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-5037841168",
+      "name": "マルエツプチ",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.665085,
+      "lng": 139.743852,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/5037841168"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-5130825867",
+      "name": "成城石井",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.655619,
+      "lng": 139.7356377,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/5130825867"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-5174014629",
+      "name": "イオン",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6570687,
+      "lng": 139.7429337,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/5174014629"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-5174015225",
+      "name": "Union",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6642886,
+      "lng": 139.7350625,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/5174015225"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-6203282789",
+      "name": "溜池山王",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6715337,
+      "lng": 139.741961,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/6203282789"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-6227812514",
+      "name": "六本木一丁目",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6649728,
+      "lng": 139.738849,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/6227812514"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-6511944763",
+      "name": "麻布十番",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6565014,
+      "lng": 139.7361613,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/6511944763"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-7007531447",
+      "name": "NHK放送博物館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6637251,
+      "lng": 139.7482596,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/7007531447"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-7140328435",
+      "name": "麻布十番",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6551789,
+      "lng": 139.7371506,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/7140328435"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-7777248485",
+      "name": "赤羽橋",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6550406,
+      "lng": 139.7439828,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/7777248485"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-7786715973",
+      "name": "虎ノ門ヒルズ",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6674688,
+      "lng": 139.7477648,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/7786715973"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-7786715974",
+      "name": "神谷町",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.662964,
+      "lng": 139.7450477,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/7786715974"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-7786715975",
+      "name": "六本木",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6628364,
+      "lng": 139.7313268,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/7786715975"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-7791605893",
+      "name": "六本木",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6635758,
+      "lng": 139.7319706,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/7791605893"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-9694477865",
+      "name": "Mitsui Gardens Libray",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6675596,
+      "lng": 139.7370494,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/9694477865"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-10166670514",
+      "name": "麻布区民センター",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6606129,
+      "lng": 139.7348871,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/10166670514"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-10650968288",
+      "name": "成城石井",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6559424,
+      "lng": 139.7420763,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/10650968288"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11145437236",
+      "name": "まいばすけっと",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6626147,
+      "lng": 139.7458158,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11145437236"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11512273700",
+      "name": "teamLab Borderless Museum",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6620024,
+      "lng": 139.7434178,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11512273700"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11559401264",
+      "name": "東京ミッドタウン郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6660367,
+      "lng": 139.7313718,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11559401264"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11633756409",
+      "name": "神保町郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6642057,
+      "lng": 139.745624,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11633756409"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11736273728",
+      "name": "港区立みなと科学館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6655838,
+      "lng": 139.7460106,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11736273728"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-12797400719",
+      "name": "magmabooks",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6670469,
+      "lng": 139.7479608,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/12797400719"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-14047630601",
+      "name": "麻布台ヒルズマーケット",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6620031,
+      "lng": 139.7414182,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/14047630601"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-14047957874",
+      "name": "麻布台ヒルズ郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6609443,
+      "lng": 139.7404072,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/14047957874"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-14361196095",
+      "name": "成城石井",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6674739,
+      "lng": 139.7401325,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/14361196095"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-way-97227325",
+      "name": "サントリーホール",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6667404,
+      "lng": 139.7412215,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/97227325"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-way-103007067",
+      "name": "ガレリア",
+      "aliases": [],
+      "kind": "mall",
+      "lat": 35.6661693,
+      "lng": 139.7302909,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/103007067"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-way-161726529",
+      "name": "麻布地区総合支所",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6606546,
+      "lng": 139.7350632,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/161726529"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-way-209147930",
+      "name": "ブリヂストン美術館永坂分室",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6592183,
+      "lng": 139.7385643,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/209147930"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-way-313825516",
+      "name": "三康図書館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6570193,
+      "lng": 139.7466278,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/313825516"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-way-754627020",
+      "name": "東京慈恵会医科大学附属病院",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6636732,
+      "lng": 139.7514145,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/754627020"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "azabudai-hills",
+      "name": "麻布台ヒルズ",
+      "aliases": [
+        "森JPタワー",
+        "麻布台ヒルズ 森JPタワー",
+        "Azabudai Hills",
+        "AWS",
+        "アマゾンウェブサービス"
+      ],
+      "kind": "mall",
+      "lat": 35.6618,
+      "lng": 139.7421,
+      "address": "東京都港区麻布台1-3-1",
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "score": 10,
+      "sources": [
+        "公式サイト azabudai-hills.com（2026-11-28）"
+      ],
+      "confidence": "low",
+      "notes": "複合施設の本体。AWSジャパンは森JPタワー。神谷町駅と地下で直結"
+    },
+    {
+      "slug": "azabudai-tower-plaza",
+      "name": "麻布台ヒルズ タワープラザ",
+      "aliases": [
+        "タワープラザ"
+      ],
+      "kind": "mall",
+      "lat": 35.6617,
+      "lng": 139.7417,
+      "address": "東京都港区麻布台1-3-1",
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "score": 9,
+      "sources": [
+        "公式サイト azabudai-hills.com（2026-11-28）"
+      ],
+      "confidence": "low",
+      "notes": "森JPタワーの低層部。B1F〜4Fに62店"
+    },
+    {
+      "slug": "azabudai-garden-plaza-a",
+      "name": "麻布台ヒルズ ガーデンプラザA",
+      "aliases": [
+        "ガーデンプラザA"
+      ],
+      "kind": "mall",
+      "lat": 35.6607,
+      "lng": 139.7407,
+      "address": "東京都港区麻布台1-3-1",
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "score": 7,
+      "sources": [
+        "公式サイト azabudai-hills.com（2026-11-28）"
+      ],
+      "confidence": "low",
+      "notes": "公式サイトから手で起こした。外観・入口は未調査"
+    },
+    {
+      "slug": "azabudai-garden-plaza-b",
+      "name": "麻布台ヒルズ ガーデンプラザB",
+      "aliases": [
+        "ガーデンプラザB"
+      ],
+      "kind": "mall",
+      "lat": 35.6603,
+      "lng": 139.7414,
+      "address": "東京都港区麻布台1-3-1",
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "score": 7,
+      "sources": [
+        "公式サイト azabudai-hills.com（2026-11-28）"
+      ],
+      "confidence": "low",
+      "notes": "公式サイトから手で起こした。外観・入口は未調査"
+    },
+    {
+      "slug": "azabudai-garden-plaza-c",
+      "name": "麻布台ヒルズ ガーデンプラザC",
+      "aliases": [
+        "ガーデンプラザC",
+        "麻布台ヒルズマーケット",
+        "ヒルズマーケット"
+      ],
+      "kind": "mall",
+      "lat": 35.6598,
+      "lng": 139.7406,
+      "address": "東京都港区麻布台1-3-1",
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "score": 8,
+      "sources": [
+        "公式サイト azabudai-hills.com（2026-11-28）"
+      ],
+      "confidence": "low",
+      "notes": "B1Fが麻布台ヒルズ マーケット（33店）"
+    },
+    {
+      "slug": "azabudai-garden-plaza-d",
+      "name": "麻布台ヒルズ ガーデンプラザD",
+      "aliases": [
+        "ガーデンプラザD"
+      ],
+      "kind": "mall",
+      "lat": 35.66,
+      "lng": 139.7398,
+      "address": "東京都港区麻布台1-3-1",
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "score": 7,
+      "sources": [
+        "公式サイト azabudai-hills.com（2026-11-28）"
+      ],
+      "confidence": "low",
+      "notes": "公式サイトから手で起こした。外観・入口は未調査"
+    },
+    {
+      "slug": "azabudai-central-green",
+      "name": "麻布台ヒルズ 中央広場",
+      "aliases": [
+        "中央広場"
+      ],
+      "kind": "square",
+      "lat": 35.6606,
+      "lng": 139.741,
+      "address": "東京都港区麻布台1-3-1",
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "score": 6,
+      "sources": [
+        "公式サイト azabudai-hills.com（2026-11-28）"
+      ],
+      "confidence": "low",
+      "notes": "棟と棟の間の広場"
+    },
+    {
+      "slug": "osm-way-849487789",
+      "name": "銀座線 溜池山王駅",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6715414,
+      "lng": 139.7419858,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/849487789",
+        "corridorgen が行き先として追加"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1515172686",
+      "name": "法務局前",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.65717,
+      "lng": 139.73921,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1515172686",
+        "corridorgen が行き先として追加"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "azabudai-mori-jp-tower",
+      "name": "麻布台ヒルズ 森JPタワー",
+      "kind": "building",
+      "lat": 35.6616,
+      "lng": 139.7424,
+      "score": 3,
+      "address": "東京都港区麻布台1-3-1",
+      "aliases": [
+        "森JPタワー",
+        "Mori JP Tower",
+        "麻布台ヒルズ森JPタワー",
+        "AWS",
+        "アマゾン ウェブ サービス ジャパン",
+        "Amazon 麻布台オフィス",
+        "AWSジャパン"
+      ],
+      "note": "麻布台ヒルズの一番高い棟（地上64階）。34〜44F が Amazon / AWS ジャパンのオフィスで、来客の受付は 35〜36F。1F に車寄せ、B1 にタクシー乗車場。",
+      "sources": [
+        "公式サイト azabudai-hills.com/access（2026-11-29）",
+        "Amazon プレスリリース 2026-05-18（森JPタワー 34〜44F・受付35〜36F）"
+      ]
+    },
+    {
+      "slug": "kamiyacho-exit-5",
+      "name": "神谷町駅 5番出口",
+      "kind": "subway_entrance",
+      "lat": 35.66215,
+      "lng": 139.74385,
+      "score": 2,
+      "aliases": [
+        "神谷町5番出口",
+        "日比谷線 神谷町 5番"
+      ],
+      "note": "東京メトロ日比谷線 神谷町駅の出口で、麻布台ヒルズに**直結**（公式アクセスページの表記は「5番出口 直結」）。座標は麻布台ヒルズ側の地下通路の位置からの推定で、現地未確認。",
+      "sources": [
+        "公式サイト azabudai-hills.com/access（2026-11-29）",
+        "Amazon プレスリリース 2026-05-18（森JPタワー 34〜44F・受付35〜36F）"
+      ]
+    },
+    {
+      "slug": "roppongi-itchome-exit-4",
+      "name": "六本木一丁目駅 4番出口",
+      "kind": "subway_entrance",
+      "lat": 35.66445,
+      "lng": 139.73975,
+      "score": 2,
+      "aliases": [
+        "六本木一丁目4番出口",
+        "南北線 六本木一丁目 4番"
+      ],
+      "note": "東京メトロ南北線 六本木一丁目駅の出口で、麻布台ヒルズに**直結**（公式アクセスページの表記は「4番出口 直結」）。座標は推定で、現地未確認。",
+      "sources": [
+        "公式サイト azabudai-hills.com/access（2026-11-29）",
+        "Amazon プレスリリース 2026-05-18（森JPタワー 34〜44F・受付35〜36F）"
+      ]
+    },
+    {
+      "slug": "osm-node-1409916790",
+      "name": "芝公園郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6573137,
+      "lng": 139.7517747,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1409916790"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420765587",
+      "name": "三田国際ビル内郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.652934,
+      "lng": 139.744547,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420765587"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420766522",
+      "name": "乃木坂駅前郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.666405,
+      "lng": 139.727715,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420766522"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420767858",
+      "name": "六本木ヒルズ郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.660646,
+      "lng": 139.729262,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420767858"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420771566",
+      "name": "国会内郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.674815,
+      "lng": 139.744224,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420771566"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420777015",
+      "name": "山王パークタワー内郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.673238,
+      "lng": 139.740213,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420777015"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420780885",
+      "name": "新橋児童館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.662156,
+      "lng": 139.754129,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420780885"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420780886",
+      "name": "新橋四郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.664572,
+      "lng": 139.753518,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420780886"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420785393",
+      "name": "東京都済生会中央病院",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.654017,
+      "lng": 139.74363,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420785393"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420786660",
+      "name": "森美術館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.660432,
+      "lng": 139.729261,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420786660"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420789236",
+      "name": "港勤労者医療協会芝病院",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.661017,
+      "lng": 139.753296,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420789236"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420789238",
+      "name": "港区役所",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6580389,
+      "lng": 139.7515632,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420789238"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420789262",
+      "name": "港浜松町郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6565358,
+      "lng": 139.7541844,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420789262"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420796483",
+      "name": "芝三郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.652684,
+      "lng": 139.7489345,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420796483"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420796492",
+      "name": "芝大門郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.659795,
+      "lng": 139.754018,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420796492"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420796501",
+      "name": "芝郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.662878,
+      "lng": 139.75199,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420796501"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420797399",
+      "name": "虎ノ門郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.669717,
+      "lng": 139.7492052,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420797399"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420797777",
+      "name": "西新橋一郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.668155,
+      "lng": 139.751185,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420797777"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420797900",
+      "name": "西麻布郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.660427,
+      "lng": 139.724939,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420797900"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420798238",
+      "name": "赤坂パークビル内郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.672235,
+      "lng": 139.733545,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420798238"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420798240",
+      "name": "赤坂七郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.67021,
+      "lng": 139.732214,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420798240"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420798255",
+      "name": "赤坂通郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.673125,
+      "lng": 139.738584,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420798255"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420799820",
+      "name": "霞が関ビル内郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6715581,
+      "lng": 139.7472407,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420799820"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1420800058",
+      "name": "順和会山王病院",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.669704,
+      "lng": 139.727191,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1420800058"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1508619775",
+      "name": "雄文堂",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6498522,
+      "lng": 139.7449905,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1508619775"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1895720128",
+      "name": "心臓血管研究所付属病院",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6588948,
+      "lng": 139.7272687,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1895720128"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1926726026",
+      "name": "大門",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6569261,
+      "lng": 139.7547098,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1926726026"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-2401019744",
+      "name": "Bio C' Bon",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6551686,
+      "lng": 139.734415,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/2401019744"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-2587583887",
+      "name": "新橋書店",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6672733,
+      "lng": 139.7559034,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/2587583887"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-3293716261",
+      "name": "まいばすけっと",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.662047,
+      "lng": 139.755831,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/3293716261"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-3665420120",
+      "name": "まいばすけっと",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6582827,
+      "lng": 139.7271022,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/3665420120"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-4376204494",
+      "name": "日本の酒情報館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6698023,
+      "lng": 139.7525029,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/4376204494"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-4736515321",
+      "name": "肉のハナマサ",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6654641,
+      "lng": 139.7532033,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/4736515321"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-4769477521",
+      "name": "TOHOシネマズ",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6595169,
+      "lng": 139.729227,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/4769477521"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-4784623782",
+      "name": "EX THEATER ROPPONGI",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.66121,
+      "lng": 139.7272667,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/4784623782"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-5130825868",
+      "name": "Picard",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6551556,
+      "lng": 139.734522,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/5130825868"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-5412018876",
+      "name": "コンノデンキ",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6697509,
+      "lng": 139.7328717,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/5412018876"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-5780600743",
+      "name": "西新橋郵便局",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6693419,
+      "lng": 139.7532995,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/5780600743"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-5788520128",
+      "name": "ヤマト運輸",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6691987,
+      "lng": 139.749703,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/5788520128"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-5862534045",
+      "name": "イーエル",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6684734,
+      "lng": 139.749295,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/5862534045"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-6195254304",
+      "name": "霞ケ関",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6725005,
+      "lng": 139.751622,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/6195254304"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-6202341257",
+      "name": "国会議事堂前",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6736889,
+      "lng": 139.7434262,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/6202341257"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-6202373220",
+      "name": "溜池山王",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6729903,
+      "lng": 139.741424,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/6202373220"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-6210190874",
+      "name": "赤坂",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.672174,
+      "lng": 139.7363044,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/6210190874"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-6233834712",
+      "name": "芝公園",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.654237,
+      "lng": 139.7498924,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/6233834712"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-6352945230",
+      "name": "御成門",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6608011,
+      "lng": 139.7513591,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/6352945230"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-6438701664",
+      "name": "TSUTAYA",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6648684,
+      "lng": 139.7565257,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/6438701664"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-6443199834",
+      "name": "乃木坂",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6666986,
+      "lng": 139.7263422,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/6443199834"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-7010306873",
+      "name": "Books and Modern+Blue Sheep Gallery",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6680842,
+      "lng": 139.7286884,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/7010306873"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-7786715964",
+      "name": "国会議事堂前",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6745485,
+      "lng": 139.7455534,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/7786715964"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-7786715969",
+      "name": "虎ノ門",
+      "aliases": [],
+      "kind": "station",
+      "lat": 35.6701871,
+      "lng": 139.750056,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/7786715969"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-9093654625",
+      "name": "芝地区総合支所",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6579754,
+      "lng": 139.7517146,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/9093654625"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-9136616010",
+      "name": "まいばすけっと",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6597264,
+      "lng": 139.7558671,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/9136616010"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-9342367290",
+      "name": "まいばすけっと",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6749393,
+      "lng": 139.7369154,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/9342367290"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-9662187346",
+      "name": "瑞山物産",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6723141,
+      "lng": 139.7383321,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/9662187346"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-10847840531",
+      "name": "赤坂RED/THEATER",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6755167,
+      "lng": 139.7371246,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/10847840531"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11129071894",
+      "name": "ナニワヤ",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6526592,
+      "lng": 139.7341542,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11129071894"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11129188725",
+      "name": "わくわく広場",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6539065,
+      "lng": 139.7344712,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11129188725"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11173683643",
+      "name": "Hatano",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.674073,
+      "lng": 139.7372099,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11173683643"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11262093573",
+      "name": "The History Museum of J-Koreans",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6514755,
+      "lng": 139.737046,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11262093573"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11350667209",
+      "name": "吉池",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6716474,
+      "lng": 139.7383431,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11350667209"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11353664230",
+      "name": "イオン",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6749293,
+      "lng": 139.7368452,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11353664230"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11502747449",
+      "name": "成城石井",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6732241,
+      "lng": 139.7363466,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11502747449"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11559401262",
+      "name": "プレッセプレミアム",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.665706,
+      "lng": 139.7298787,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11559401262"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11563440614",
+      "name": "TOTOギャラリー・間",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6675053,
+      "lng": 139.7268378,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11563440614"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-11563440616",
+      "name": "BookshopTOTO",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6675408,
+      "lng": 139.7264226,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/11563440616"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-13863949701",
+      "name": "三田病院",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6537349,
+      "lng": 139.742467,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/13863949701"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-14351082401",
+      "name": "ゆうあい南麻布",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6512536,
+      "lng": 139.7352712,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/14351082401"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-14351082501",
+      "name": "港区立南麻布いきいきプラザ",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6512764,
+      "lng": 139.7354019,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/14351082501"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-14351082601",
+      "name": "麻布地区高齢者相談センター",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6513284,
+      "lng": 139.7352851,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/14351082601"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-way-103425086",
+      "name": "国立新美術館",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6650234,
+      "lng": 139.7264998,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/103425086"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-way-109503139",
+      "name": "21_21 Design Sight",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6674408,
+      "lng": 139.7304041,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/109503139"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-way-146179567",
+      "name": "赤坂ACTシアター",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6728664,
+      "lng": 139.7351475,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/146179567"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-way-207324106",
+      "name": "マルエツプチ",
+      "aliases": [],
+      "kind": "store",
+      "lat": 35.6730273,
+      "lng": 139.7368663,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/207324106"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-way-215253444",
+      "name": "麻布学園図書館棟",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6549897,
+      "lng": 139.7275863,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/215253444"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "tokyo-tower",
+      "name": "東京タワー",
+      "aliases": [
+        "東京タワー",
+        "タワー"
+      ],
+      "kind": "観光",
+      "lat": 35.658564,
+      "lng": 139.74544,
+      "entrances": [],
+      "note": "フットタウン1階が入口（大展望台は150m）",
+      "confidence": "medium",
+      "sources": [
+        "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
+      ],
+      "status": null,
+      "status_note": null,
+      "verified_at": null
+    },
+    {
+      "slug": "zojoji",
+      "name": "増上寺",
+      "aliases": [
+        "増上寺",
+        "三縁山広度院増上寺"
+      ],
+      "kind": "寺社",
+      "lat": 35.657311,
+      "lng": 139.7498,
+      "entrances": [],
+      "note": "三解脱門（さんげだつもん）が表の入口",
+      "confidence": "medium",
+      "sources": [
+        "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
+      ],
+      "status": null,
+      "status_note": null,
+      "verified_at": null
+    },
+    {
+      "slug": "shiba-park",
+      "name": "芝公園",
+      "aliases": [
+        "芝公園"
+      ],
+      "kind": "公園",
+      "lat": 35.65472,
+      "lng": 139.74864,
+      "entrances": [],
+      "note": "4号地・芝公園グランド側。東京タワーの足元まで芝が続く",
+      "confidence": "medium",
+      "sources": [
+        "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
+      ],
+      "status": null,
+      "status_note": null,
+      "verified_at": null
+    },
+    {
+      "slug": "atago-jinja",
+      "name": "愛宕神社",
+      "aliases": [
+        "愛宕神社",
+        "出世の石段"
+      ],
+      "kind": "寺社",
+      "lat": 35.664926,
+      "lng": 139.748817,
+      "entrances": [],
+      "note": "出世の石段は86段で傾斜が急。西側にエレベーター（愛宕山エレベーター）がある",
+      "confidence": "medium",
+      "sources": [
+        "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
+      ],
+      "status": null,
+      "status_note": null,
+      "verified_at": null
+    },
+    {
+      "slug": "toranomon-hills-mori",
+      "name": "虎ノ門ヒルズ 森タワー",
+      "aliases": [
+        "虎ノ門ヒルズ",
+        "虎ノ門ヒルズ森タワー"
+      ],
+      "kind": "複合施設",
+      "lat": 35.6671,
+      "lng": 139.74944,
+      "entrances": [],
+      "note": "虎ノ門ヒルズ駅と地下で直結",
+      "confidence": "medium",
+      "sources": [
+        "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
+      ],
+      "status": null,
+      "status_note": null,
+      "verified_at": null
+    },
+    {
+      "slug": "roppongi-hills-mori",
+      "name": "六本木ヒルズ 森タワー",
+      "aliases": [
+        "六本木ヒルズ",
+        "森タワー",
+        "六本木ヒルズ森タワー"
+      ],
+      "kind": "複合施設",
+      "lat": 35.660452,
+      "lng": 139.729282,
+      "entrances": [],
+      "note": "日比谷線六本木駅から地下コンコース経由",
+      "confidence": "medium",
+      "sources": [
+        "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
+      ],
+      "status": null,
+      "status_note": null,
+      "verified_at": null
+    },
+    {
+      "slug": "mohri-garden",
+      "name": "毛利庭園",
+      "aliases": [
+        "毛利庭園"
+      ],
+      "kind": "庭園",
+      "lat": 35.660336,
+      "lng": 139.730684,
+      "entrances": [],
+      "note": "六本木ヒルズの中。池のまわりは平ら",
+      "confidence": "medium",
+      "sources": [
+        "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
+      ],
+      "status": null,
+      "status_note": null,
+      "verified_at": null
+    },
+    {
+      "slug": "azabu-juban-shotengai",
+      "name": "麻布十番商店街",
+      "aliases": [
+        "麻布十番商店街",
+        "十番商店街",
+        "麻布十番"
+      ],
+      "kind": "商店街",
+      "lat": 35.65593,
+      "lng": 139.73575,
+      "entrances": [],
+      "note": "麻布十番駅 4番・7番出口の地上。細い道に店が並ぶ",
+      "confidence": "medium",
+      "sources": [
+        "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
+      ],
+      "status": null,
+      "status_note": null,
+      "verified_at": null
+    },
+    {
+      "slug": "arisugawa-park",
+      "name": "有栖川宮記念公園",
+      "aliases": [
+        "有栖川宮記念公園",
+        "有栖川公園"
+      ],
+      "kind": "公園",
+      "lat": 35.65245,
+      "lng": 139.72746,
+      "entrances": [],
+      "note": "高低差が大きい（谷の地形）。都立中央図書館が園内",
+      "confidence": "medium",
+      "sources": [
+        "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
+      ],
+      "status": null,
+      "status_note": null,
+      "verified_at": null
+    },
+    {
+      "slug": "izumi-garden",
+      "name": "泉ガーデン",
+      "aliases": [
+        "泉ガーデン",
+        "泉ガーデンタワー"
+      ],
+      "kind": "複合施設",
+      "lat": 35.664466,
+      "lng": 139.739519,
+      "entrances": [],
+      "note": "六本木一丁目駅と直結。屋根のある通路で坂を登らずに済む",
+      "confidence": "medium",
+      "sources": [
+        "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
+      ],
+      "status": null,
+      "status_note": null,
+      "verified_at": null
+    },
+    {
+      "slug": "ark-hills",
+      "name": "アークヒルズ",
+      "aliases": [
+        "アークヒルズ",
+        "赤坂アークヒルズ"
+      ],
+      "kind": "複合施設",
+      "lat": 35.667039,
+      "lng": 139.74045,
+      "entrances": [],
+      "note": "溜池山王・六本木一丁目から。サントリーホールが同じ敷地",
+      "confidence": "medium",
+      "sources": [
+        "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
+      ],
+      "status": null,
+      "status_note": null,
+      "verified_at": null
+    },
+    {
+      "slug": "azabudai-gallery",
+      "name": "麻布台ヒルズ ギャラリー",
+      "aliases": [
+        "麻布台ヒルズギャラリー",
+        "ギャラリー"
+      ],
+      "kind": "美術館",
+      "lat": 35.662521,
+      "lng": 139.742997,
+      "entrances": [],
+      "note": "ガーデンプラザA の地下1階",
+      "confidence": "medium",
+      "sources": [
+        "手入力 2026-11-29（OSM の名前つきの点と公式サイトの位置。現地未確認）"
+      ],
+      "status": null,
+      "status_note": null,
+      "verified_at": null
+    },
+    {
+      "slug": "osm-way-849471857",
+      "name": "千代田線 国会議事堂前駅",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6737911,
+      "lng": 139.7436965,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/849471857",
+        "corridorgen が行き先として追加"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    }
+  ],
+  "count": 165
 }
