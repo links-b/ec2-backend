@@ -77,7 +77,8 @@ class DsqlCounts:
         return self.connection
 
     def write(self, counts):
-        from psycopg.errors import SerializationFailure
+        from aurora_dsql_psycopg import is_occ_error
+        from psycopg import Error
 
         rows = [(*key, increment) for key, increment in sorted(counts.items())]
         conn = self.connect()
@@ -88,9 +89,9 @@ class DsqlCounts:
                         'SELECT telemetry.increment(%s::date, %s::text, %s::smallint, %s::smallint, '
                         '%s::text, %s::text, %s::integer)', rows)
                 return
-            except SerializationFailure:
-                # Aurora DSQL has rejected the entire transaction. Ambiguous failures are not replayed.
-                if attempt == 2:
+            except Error as exc:
+                # An OCC error confirms the transaction was rejected. Do not replay ambiguous failures.
+                if not is_occ_error(exc) or attempt == 2:
                     raise
                 sleep(random.uniform(0.01, 0.04) * (attempt + 1))
 

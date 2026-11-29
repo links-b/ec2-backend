@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 from urllib.parse import quote
 
-from psycopg import Connection, conninfo
+from psycopg import Connection, Error, conninfo
 from psycopg.errors import SerializationFailure
 
 from ec2_region_api import RegionalServer
@@ -89,12 +89,15 @@ class TestTelemetry(unittest.TestCase):
                 self.assertEqual(sink.prune(), affected)
             conn.execute.assert_called_with('SELECT count(*) FROM telemetry.prune()')
             key = (DAY, 'location', 2, 3, 'ios', 'none')
-            update.side_effect = (SerializationFailure(), None)
+            class NativeConflict(Error):
+                sqlstate = 'OC000'
+
+            update.side_effect = (SerializationFailure(), NativeConflict(), None)
             sink.write(Counter({key: 1}))
-            self.assertEqual(update.call_count, 2)
+            self.assertEqual(update.call_count, 3)
             update.reset_mock(side_effect=True)
-            update.side_effect = ConnectionError()
-            with self.assertRaises(ConnectionError):
+            update.side_effect = Error()
+            with self.assertRaises(Error):
                 sink.write(Counter({key: 1}))
             self.assertEqual(update.call_count, 1)
 
