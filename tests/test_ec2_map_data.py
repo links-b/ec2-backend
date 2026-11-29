@@ -10,7 +10,7 @@ from xml.etree import ElementTree
 
 import numpy as np
 
-from ec2_map_data import GLB, MVT, MapData, MapDataError
+from ec2_map_data import GLB, MVT, USDZ, USDZ_FORMAT, MapData, MapDataError
 from ec2_prepare_map_data import glb, plan_feature
 
 
@@ -63,6 +63,17 @@ class MapDataTest(unittest.TestCase):
                                           {"If-None-Match": f'W/"{self.mesh_etag}"'})
         self.assertEqual((status, body), (304, b""))
         self.assertEqual(self.charges, [1, 8, 8])
+
+    def test_mesh_uses_the_active_catalog_format(self):
+        catalog_path = self.root / "plateau/catalog.json"
+        catalog_path.write_text(json.dumps({"mesh_format": USDZ_FORMAT, "tiles": []}))
+        payload = gzip.compress(b"PK USDZ")
+        with sqlite3.connect(self.root / "plateau/buildings.sqlite3") as db:
+            db.execute("UPDATE meshes SET body=?, etag=?", (payload, sha256(payload).hexdigest()))
+        for query in ("tile=53394611", "tile=53394611&format=usdz"):
+            status, body, kind, headers = self.request("/v1/plateau/mesh", query)
+            self.assertEqual((status, body, kind), (200, payload, USDZ))
+            self.assertIn(("Content-Encoding", "gzip"), headers)
 
     def test_osm_uses_north_origin(self):
         status, body, kind, headers = self.request("/v1/osm/tile", "z=3&x=7&y=2")

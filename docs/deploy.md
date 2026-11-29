@@ -81,7 +81,7 @@ set `TOKYO_WALKING_NATIVE_LIBRARY` to the absolute path of the built
 The Azabudai layer uses the existing PLATEAU catalog and mesh release. The
 full mesh is served by EC2 and the overview by the existing Lambda asset pack.
 Both draw the same procedural street objects alongside the PLATEAU building
-scene. The source is the pinned Hikagemichi handoff and the Kantō OSM extract.
+scene in USDZ. The source is the pinned Hikagemichi handoff and the Kantō OSM extract.
 
 1. Fetch the source branch with
    `git fetch origin data/hikagemichi-azabudai`. Generate the placements with
@@ -99,3 +99,13 @@ scene. The source is the pinned Hikagemichi handoff and the Kantō OSM extract.
    Download a tile with `street_objects` at both LODs, and check that the
    response ETags match the catalog. Confirm that both GLB scene graphs
    contain the original building geometry and the supplemental group.
+
+### Convert a map generation to USDZ
+
+After adding the street-object layer, convert the complete staged GLB generation
+with `uv run --locked --with usd-core==25.11 python scripts/ec2_convert_plateau_usdz.py /path/to/glb-map /path/to/usdz-map`.
+The output preserves footprint and OSM data and uses a new manifest digest.
+Roll out the EC2 and catalog Lambda code before activating the new map manifest.
+Validate `model/vnd.usdz+zip`, the decoded archive, and the catalog ETag for
+each LOD after activation. The separate baked-lighting mesh and its UV atlas
+retain their existing GLB contract.

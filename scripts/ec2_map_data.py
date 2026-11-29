@@ -15,6 +15,8 @@ ROUTES = frozenset(("/v1/plateau/tiles", "/v1/plateau/mesh", "/v1/plateau/buildi
                     "/v1/osm/tiles", "/v1/osm/tile"))
 MVT = "application/vnd.mapbox-vector-tile"
 GLB = "model/gltf-binary"
+USDZ = "model/vnd.usdz+zip"
+USDZ_FORMAT = "USDZ"
 MAX_ASSET_BYTES = 4 * 1024**2
 GZIP = b"\x1f\x8b"
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -127,10 +129,16 @@ class MapData:
 
     @staticmethod
     def mesh(root, query, headers):
-        fields = read_query(query, {"tile", "lod"})
+        fields = read_query(query, {"tile", "lod", "format"})
         tile, lod = fields.get("tile", ""), fields.get("lod", "full")
-        if not re.fullmatch(r"[0-9]{8}", tile) or lod not in ("full", "overview"):
+        if (not re.fullmatch(r"[0-9]{8}", tile) or lod not in ("full", "overview")
+                or fields.get("format", "usdz") != "usdz"):
             raise MapDataError(400, "invalid_plateau_tile")
+        catalog_path = root / "catalog.json"
+        mesh_format = metadata(catalog_path.resolve(strict=True)).get("mesh_format") if catalog_path.is_file() else None
+        mime = USDZ if mesh_format == USDZ_FORMAT else GLB
+        if "format" in fields and mime != USDZ:
+            raise MapDataError(404, "map_tile_not_found")
         with reader(root / "buildings.sqlite3") as db:
             record = db.execute(
                 "SELECT body, etag FROM meshes WHERE tile=? AND lod=? AND length(body)<=?",
@@ -138,7 +146,7 @@ class MapData:
             ).fetchone()
         if record is None:
             raise MapDataError(404, "map_tile_not_found")
-        return response(record[0], GLB, headers, 86400, [("Content-Encoding", "gzip")], etag=record[1])
+        return response(record[0], mime, headers, 86400, [("Content-Encoding", "gzip")], etag=record[1])
 
     @staticmethod
     def buildings(root, query, headers):
