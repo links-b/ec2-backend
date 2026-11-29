@@ -30,7 +30,7 @@ for module in (ec2_cpu_archive, ec2_frame_sync, ec2_ingest, ec2_region_api):
     if not Path(module.__file__).resolve().is_relative_to(Path.cwd()):
         raise RuntimeError(f"{module.__name__} was loaded outside the offline release")
 PY
-for suite in test_ec2_region_api.py test_ec2_service_resilience.py test_ec2_telemetry.py test_ec2_pedestrian.py test_ec2_pedestrian_contract.py test_ec2_walking_explore.py; do
+for suite in test_ec2_region_api.py test_ec2_service_resilience.py test_ec2_telemetry.py test_ec2_pedestrian.py test_ec2_pedestrian_contract.py test_ec2_walking_explore.py test_ec2_walk_bedrock.py; do
   test -f "$scratch/tests/$suite"
   "$python" -m unittest discover -s "$scratch/tests" -p "$suite"
 done
