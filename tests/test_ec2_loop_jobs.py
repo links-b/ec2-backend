@@ -6,13 +6,13 @@ from tempfile import TemporaryDirectory
 from threading import Event, Thread
 from time import monotonic, sleep
 import unittest
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 from uuid import uuid4
 
 from ec2_loop_jobs import MAX_PENDING_JOBS, PATH, RETENTION_SECONDS, LoopJobs
 from ec2_pedestrian import ExploreRequest, PedestrianError
 from ec2_region_api import RegionalServer
-from ec2_request_identity import LEAF_HEADER
+from ec2_request_identity import CLIENT_IP_HEADER
 
 
 class LoopJobHTTPTests(unittest.TestCase):
@@ -50,14 +50,14 @@ class LoopJobHTTPTests(unittest.TestCase):
                 return {'type': 'FeatureCollection', 'mode': 'loop', 'features': []}
         raise RuntimeError('Test did not release worker')
 
-    def request(self, method='GET', *, owner='AQID', path=None, body=None, **fields):
+    def request(self, method='GET', *, owner='192.0.2.10', path=None, body=None, **fields):
         if path is None:
             path = PATH
         if not fields:
             fields = {'id': self.id}
         path += '?' + urlencode(fields)
         headers = {} if owner is None else {
-            LEAF_HEADER: quote(f'-----BEGIN CERTIFICATE-----\n{owner}\n-----END CERTIFICATE-----')
+            CLIENT_IP_HEADER: owner
         }
         with closing(HTTPConnection('127.0.0.1', self.server.server_port, timeout=2)) as connection:
             connection.request(method, path, body=body, headers=headers)
@@ -65,7 +65,7 @@ class LoopJobHTTPTests(unittest.TestCase):
                 payload = response.read()
                 return response.status, json.loads(payload) if payload else None, response.headers
 
-    def submit(self, *, owner='AQID', identity=None, target=1200):
+    def submit(self, *, owner='192.0.2.10', identity=None, target=1200):
         return self.request('POST', owner=owner, from_lon='139.7414', from_lat='35.6626', mode='loop',
                             distance_m=target, request_id=identity or self.id)
 
@@ -78,7 +78,7 @@ class LoopJobHTTPTests(unittest.TestCase):
             sleep(.01)
         self.fail('Job did not finish')
 
-    def test_poll_and_idempotent_submission_are_certificate_scoped(self):
+    def test_poll_and_idempotent_submission_are_ip_scoped(self):
         status, body, headers = self.submit(identity=self.id.upper())
         self.assertEqual((status, body), (202, {'id': self.id, 'status': 'queued'}))
         self.assertEqual(headers['Location'], f'{PATH}?id={self.id}')
@@ -88,9 +88,9 @@ class LoopJobHTTPTests(unittest.TestCase):
         self.assertEqual(self.submit()[:2], (202, {'id': self.id, 'status': 'running'}))
         self.assertEqual(self.submit(identity=str(uuid4()))[:2], (429, {'error': 'route_job_already_active'}))
         self.assertEqual(self.submit(target=1500)[:2], (409, {'error': 'route_job_request_mismatch'}))
-        self.assertEqual(self.request(owner='AwIB')[:2], (404, {'error': 'route_job_not_found'}))
+        self.assertEqual(self.request(owner='192.0.2.11')[:2], (404, {'error': 'route_job_not_found'}))
         self.assertEqual(self.request(owner=None)[:2], (403, {'error': 'client_identity_required'}))
-        self.assertEqual(self.request('DELETE', owner='AwIB')[0], 204)
+        self.assertEqual(self.request('DELETE', owner='192.0.2.11')[0], 204)
         self.assertEqual(self.request()[0], 202)
         self.complete.set()
         status, body, headers = self.terminal()
@@ -138,16 +138,14 @@ class LoopJobQueueTests(unittest.TestCase):
         self.addCleanup(jobs.close)
         self.addCleanup(release.set)
         request = ExploreRequest((139.7414, 35.6626), 1200, 'loop', 42)
-        charges = []
-        jobs.submit(b'owner0', 'active', request, charges.append)
+        jobs.submit(b'owner0', 'active', request)
         self.assertTrue(started.wait(1))
         for i in range(MAX_PENDING_JOBS):
-            jobs.submit(str(i).encode(), str(i), request, charges.append)
+            jobs.submit(str(i).encode(), str(i), request)
         with self.assertRaisesRegex(PedestrianError, 'route_job_queue_full'):
-            jobs.submit(b'new', 'new', request, charges.append)
+            jobs.submit(b'new', 'new', request)
         jobs.cancel(b'0', '0')
-        jobs.submit(b'new', 'new', request, charges.append)
-        self.assertEqual(charges, [12] * (MAX_PENDING_JOBS + 2))
+        jobs.submit(b'new', 'new', request)
         self.assertEqual(jobs.poll(b'0', '0')[0], 409)
         clock[0] += RETENTION_SECONDS
         with self.assertRaisesRegex(PedestrianError, 'route_job_not_found'):

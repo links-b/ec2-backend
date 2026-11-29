@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Regional API with bounded reads and opt-in telemetry behind an ALB mTLS verify listener."""
+"""Regional API with bounded reads and opt-in telemetry behind an HTTPS ALB listener."""
 import argparse
-from collections import OrderedDict
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -10,7 +9,7 @@ import math
 import os
 from pathlib import Path
 import re
-from threading import BoundedSemaphore, Lock
+from threading import BoundedSemaphore
 import time
 from urllib.parse import parse_qsl
 
@@ -30,19 +29,14 @@ from ec2_readiness import DataReadiness
 from ec2_snapshot_catalog import completed_slots, in_rollover_grace, listing, provenance
 from ec2_telemetry import (BODY_LIMIT as TELEMETRY_BODY_LIMIT, PATH as TELEMETRY_PATH,
                            TelemetryCollector, observations, receipt_day)
-from ec2_request_identity import LEAF_HEADER, leaf_fingerprint
+from ec2_request_identity import CLIENT_IP_HEADER, forwarded_client
 from ec2_route_environment import RouteEnvironment
 from solar import solar_position
 
 MAX_BLOCKS = 24
 MAX_RAW_BYTES = 2 * 1024 ** 2
 MAX_EDGE = 1024
-MAX_IDENTITIES = 1024
 MAX_SAMPLES = 16
-ASSET_CLIENT_RATE = 32
-ASSET_CLIENT_BURST = 128
-ASSET_GLOBAL_RATE = 128
-ASSET_GLOBAL_BURST = 512
 RASTER_ROUTES = ('/v1/snapshots', '/v1/snapshot', '/v1/grid', '/v1/region', '/v1/samples')
 ASSET_ROUTES = frozenset(MAP_ROUTES) | frozenset(LIGHTMAP_ROUTES)
 PUBLIC_ROUTES = {*RASTER_ROUTES, *ASSET_ROUTES, SEARCH_PATH, ROUTE_PATH, EXPLORE_PATH,
@@ -51,10 +45,9 @@ LOG = logging.getLogger('regional-api')
 
 
 class RequestError(Exception):
-    def __init__(self, status, message, *, retry_after=None):
+    def __init__(self, status, message):
         super().__init__(message)
         self.status = status
-        self.retry_after = retry_after
 
 
 def block_span(start, length):
@@ -101,7 +94,6 @@ class Region:
     col: int
     height: int
     width: int
-    blocks: int
 
     @classmethod
     def parse(cls, query, window_end=None, *, rollover_root=None):
@@ -133,57 +125,20 @@ class Region:
         if (max(height, width) > MAX_EDGE or blocks > MAX_BLOCKS
                 or height * width * LAYERS[args['layer']]['bytes_per_cell'] > MAX_RAW_BYTES):
             raise RequestError(413, 'region_too_large')
-        return cls(stamp, args['layer'], row, col, height, width, blocks)
+        return cls(stamp, args['layer'], row, col, height, width)
 
 
 def client_identity(headers):
     try:
-        return leaf_fingerprint(headers.get_all(LEAF_HEADER) or [])
+        return forwarded_client(headers.get_all(CLIENT_IP_HEADER) or [])
     except ValueError as exc:
         raise RequestError(403, str(exc)) from exc
-
-
-class Limits:
-    """Charge work credits with a global ceiling and bounded per-certificate state."""
-    def __init__(self, global_rate=20, global_burst=1200, *, client_rate=2, client_burst=120):
-        self.clients = OrderedDict()
-        self.global_rate = global_rate
-        self.global_burst = global_burst
-        self.client_rate = client_rate
-        self.client_burst = client_burst
-        self.global_bucket = (global_burst, time.monotonic())
-        self.lock = Lock()
-
-    def take(self, identity, cost):
-        return self.take_with_retry(identity, cost) is None
-
-    def take_with_retry(self, identity, cost):
-        """Return the delay in seconds when either bucket cannot pay the charge."""
-        with self.lock:
-            now = time.monotonic()
-            while self.clients and now - next(iter(self.clients.values()))[1] >= 60:
-                self.clients.popitem(last=False)
-            if identity not in self.clients and len(self.clients) >= MAX_IDENTITIES:
-                oldest_seen = next(iter(self.clients.values()))[1]
-                return math.ceil(60 - (now - oldest_seen))
-            credits, seen = self.clients.get(identity, (self.client_burst, now))
-            global_credits, global_seen = self.global_bucket
-            credits = min(self.client_burst, credits + (now - seen) * self.client_rate)
-            global_credits = min(self.global_burst, global_credits + (now - global_seen) * self.global_rate)
-            if min(credits, global_credits) < cost:
-                return math.ceil(max(1, (cost - credits) / self.client_rate,
-                                     (cost - global_credits) / self.global_rate))
-            self.clients[identity] = (credits - cost, now)
-            self.clients.move_to_end(identity)
-            self.global_bucket = global_credits - cost, now
-            return None
 
 
 class RegionalServer(ThreadingHTTPServer):
     def __init__(self, address, root, workers, map_root=Path('map-data'), pedestrian_root=Path('pedestrian-data'),
                  lighting_root=Path('lighting-data'), *, admission_timeout=0.020, backlog=16,
-                 global_rate=20, global_burst=1200, asset_global_rate=ASSET_GLOBAL_RATE,
-                 asset_global_burst=ASSET_GLOBAL_BURST, telemetry=None):
+                 telemetry=None):
         self.request_queue_size = backlog
         self.admission_timeout = admission_timeout
         self.root = root
@@ -192,12 +147,8 @@ class RegionalServer(ThreadingHTTPServer):
         self.loop_jobs = LoopJobs(self.pedestrian.explore_loop_job)
         self.lightmaps = LightmapData(lighting_root)
         self.readiness = DataReadiness(root, map_root, pedestrian_root, lighting_root)
-        self.limits = Limits(global_rate, global_burst)
-        self.asset_limits = Limits(asset_global_rate, asset_global_burst,
-                                   client_rate=ASSET_CLIENT_RATE, client_burst=ASSET_CLIENT_BURST)
         self.telemetry = telemetry
         self.telemetry_body_slots = BoundedSemaphore(2)
-        self.telemetry_limits = Limits(global_rate=4, global_burst=16, client_rate=1/30, client_burst=2)
         self.worker_slots = BoundedSemaphore(workers)
         self.asset_worker_slots = BoundedSemaphore(max(1, workers // 2))
         super().__init__(address, Handler)
@@ -276,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
             status, payload, content_type, headers = self.route(asset_busy=asset_busy)
         except (RequestError, MapDataError, PedestrianError) as exc:
             status, payload, content_type = exc.status, json.dumps({'error': str(exc)}).encode(), 'application/json'
-            headers = [('Retry-After', getattr(exc, 'retry_after', None) or 1)] if status in (429, 503) else []
+            headers = [('Retry-After', 1)] if status in (429, 503) else []
         except (OSError, ValueError, zstd.ZstdError):
             LOG.error('API data read failed')
             status, payload, content_type, headers = 503, b'{"error":"temporarily_unavailable"}', 'application/json', []
@@ -295,7 +246,7 @@ class Handler(BaseHTTPRequestHandler):
         except RequestError as exc:
             status = exc.status
             payload = json.dumps({'error': str(exc)}).encode()
-            headers = [('Retry-After', 30)] if status == 429 else [('Retry-After', 10)] if status == 503 else []
+            headers = [('Retry-After', 10)] if status == 503 else []
         else:
             status, payload, headers = 202, b'{"status":"accepted"}', []
         try:
@@ -340,13 +291,11 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             raise RequestError(400, 'invalid_route_job_query') from exc
         if self.command == 'DELETE':
-            self.charge(owner, 1)
             self.server.loop_jobs.cancel(owner, identity)
             return 204, b'', 'application/json', []
         if self.command == 'POST':
-            status, data = self.server.loop_jobs.submit(owner, identity, request, lambda cost: self.charge(owner, cost))
+            status, data = self.server.loop_jobs.submit(owner, identity, request)
         else:
-            self.charge(owner, 1)
             status, data = self.server.loop_jobs.poll(owner, identity)
         headers = [('Retry-After', 1), ('Location', f'{LOOP_JOB_PATH}?id={identity}')] if status == 202 else []
         return (status, json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode(),
@@ -355,7 +304,6 @@ class Handler(BaseHTTPRequestHandler):
     def collect_telemetry(self):
         if self.path != TELEMETRY_PATH:
             raise RequestError(404, 'unknown_route')
-        identity = client_identity(self.headers)
         if self.server.telemetry is None:
             raise RequestError(503, 'telemetry_unavailable')
         if self.headers.get_all('Expect'):
@@ -375,8 +323,6 @@ class Handler(BaseHTTPRequestHandler):
         if not self.server.telemetry_body_slots.acquire(blocking=False):
             raise RequestError(503, 'telemetry_unavailable')
         try:
-            if not self.server.telemetry_limits.take(identity, 1):
-                raise RequestError(429, 'telemetry_budget_exhausted')
             deadline = time.monotonic() + 1
             payload = bytearray()
             original_timeout = self.connection.gettimeout()
@@ -424,11 +370,9 @@ class Handler(BaseHTTPRequestHandler):
         path, _, query = self.path.partition('?')
         if path not in PUBLIC_ROUTES:
             raise RequestError(404, 'unknown_route')
-        identity = client_identity(self.headers)
         if path == LOOP_JOB_PATH:
-            return self.loop_job(query, identity)
+            return self.loop_job(query, client_identity(self.headers))
         if path == COOLING_SPOTS_PATH:
-            self.charge(identity, 1)
             try:
                 area = parameters(query, {'area'}).get('area')
             except ValueError as exc:
@@ -440,42 +384,30 @@ class Handler(BaseHTTPRequestHandler):
             if asset_busy:
                 raise RequestError(503, 'asset_delivery_busy')
             source = self.server.map_data if path in MAP_ROUTES else self.server.lightmaps
-            return source.handle(path, query, self.headers, lambda cost: self.charge_asset(identity, cost))
+            return source.handle(path, query, self.headers)
         if path in (SEARCH_PATH, ROUTE_PATH, EXPLORE_PATH):
             if path == SEARCH_PATH:
-                self.charge(identity, 4)
                 data = self.server.pedestrian.search(query)
             elif path == EXPLORE_PATH:
-                self.charge(identity, 12)
                 data = self.server.pedestrian.explore(query)
             else:
-                self.charge(identity, 12)
-                environment = RouteEnvironment(self.server.root, lambda cost: self.charge(identity, cost))
-                data = self.server.pedestrian.route(query, environment)
+                data = self.server.pedestrian.route(query, RouteEnvironment(self.server.root))
             return 200, json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode(), 'application/geo+json', []
         if path == '/v1/snapshots':
-            self.charge(identity, 1)
             if query:
                 raise RequestError(400, 'unexpected_query')
             data = listing(completed_slots(self.server.root))
             return 200, json.dumps(data).encode(), 'application/json', []
         if path == '/v1/grid':
-            self.charge(identity, 1)
             if query:
                 raise RequestError(400, 'unexpected_query')
             return 200, json.dumps(grid_metadata()).encode(), 'application/json', []
         if path == '/v1/snapshot':
-            self.charge(identity, 1)
             return self.snapshot(query)
         if path == '/v1/samples':
-            return self.samples(query, identity)
-        try:
-            root = self.server.root
-            region = Region.parse(query, latest_window(root), rollover_root=root)
-        except RequestError:
-            self.charge(identity, 1)
-            raise
-        self.charge(identity, region.blocks)
+            return self.samples(query)
+        root = self.server.root
+        region = Region.parse(query, latest_window(root), rollover_root=root)
         try:
             cells = read_window(region.stamp, region.layer, region.row, region.col,
                                 region.height, region.width, self.server.root)
@@ -511,7 +443,7 @@ class Handler(BaseHTTPRequestHandler):
         data = provenance(slot, index)
         return 200, json.dumps(data).encode(), 'application/json', []
 
-    def samples(self, query, identity):
+    def samples(self, query):
         try:
             args = parameters(query, {'points', 'slot'})
             raw_points = args['points'].split(';', MAX_SAMPLES)
@@ -532,13 +464,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise RequestError(404, 'snapshot_unavailable')
                 slot = slots[0]
         except (KeyError, ValueError) as exc:
-            self.charge(identity, 1)
             raise RequestError(400, 'invalid_samples') from exc
-        except RequestError:
-            self.charge(identity, 1)
-            raise
         groups = point_blocks(cells)
-        self.charge(identity, len(groups) * len(LAYERS))
         try:
             values = read_points(self.server.root / slot, groups, len(cells))
         except FileNotFoundError as exc:
@@ -547,15 +474,6 @@ class Handler(BaseHTTPRequestHandler):
         samples = [sample_data(loc, cell, value, when)
                    for loc, cell, value in zip(coordinates, cells, values, strict=True)]
         return 200, json.dumps({'slot_utc': slot, 'cell_m': 1, 'samples': samples}).encode(), 'application/json', []
-
-    def charge(self, identity, blocks):
-        if not self.server.limits.take(identity, blocks):
-            raise RequestError(429, 'request_budget_exhausted')
-
-    def charge_asset(self, identity, cost):
-        retry_after = self.server.asset_limits.take_with_retry(identity, cost)
-        if retry_after is not None:
-            raise RequestError(429, 'asset_budget_exhausted', retry_after=retry_after)
 
 
 def main():
@@ -572,27 +490,17 @@ def main():
         workers = int(os.environ.get('TOKYO_API_WORKERS', args.workers))
         admission_ms = int(os.environ.get('TOKYO_API_ADMISSION_MS', '20'))
         backlog = int(os.environ.get('TOKYO_API_ACCEPT_BACKLOG', '16'))
-        global_rate = int(os.environ.get('TOKYO_API_GLOBAL_CREDITS_PER_SECOND', '20'))
-        global_burst = int(os.environ.get('TOKYO_API_GLOBAL_BURST', '1200'))
-        asset_global_rate = int(os.environ.get('TOKYO_API_ASSET_GLOBAL_CREDITS_PER_SECOND', ASSET_GLOBAL_RATE))
-        asset_global_burst = int(os.environ.get('TOKYO_API_ASSET_GLOBAL_BURST', ASSET_GLOBAL_BURST))
     except ValueError:
-        parser.error('API admission and work-budget settings require integers')
+        parser.error('API admission settings require integers')
     if not (1 <= workers <= 32 and 0 <= admission_ms <= 250 and 1 <= backlog <= 256):
         parser.error('API admission settings are outside their supported range')
-    if global_rate <= 0 or global_burst <= 0:
-        parser.error('API global rate and burst must be positive')
-    if asset_global_rate <= 0 or asset_global_burst < 8:
-        parser.error('API asset global rate must be positive and burst must be at least 8')
     logging.basicConfig(level=logging.INFO)
-    LOG.info('admission workers=%s wait_ms=%s backlog=%s rate=%s burst=%s asset_rate=%s asset_burst=%s',
-             workers, admission_ms, backlog, global_rate, global_burst, asset_global_rate, asset_global_burst)
+    LOG.info('admission workers=%s wait_ms=%s backlog=%s', workers, admission_ms, backlog)
     telemetry = TelemetryCollector.from_environment()
     try:
         with RegionalServer((args.bind, args.port), args.root, workers, args.map_root, args.pedestrian_root,
                             args.lighting_root, admission_timeout=admission_ms / 1000, backlog=backlog,
-                            global_rate=global_rate, global_burst=global_burst, asset_global_rate=asset_global_rate,
-                            asset_global_burst=asset_global_burst, telemetry=telemetry) as server:
+                            telemetry=telemetry) as server:
             server.serve_forever()
     finally:
         if telemetry is not None:

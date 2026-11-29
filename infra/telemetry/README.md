@@ -1,10 +1,8 @@
 # Optional anonymous observation counters
 
-The existing mTLS ALB can forward one exact POST to the private regional API.
-The device projects positions onto 2 km cells before sending. The API bounds
-body reads and applies a separate in-memory rate limit, then drops the
-certificate-derived identity and converts the observation into independent
-counter keys. The Aurora DSQL writer holds only coarse counters. Aurora DSQL
+The existing HTTPS ALB can forward one exact POST to the private regional API.
+The device projects positions onto 2 km cells before sending. The API bounds concurrent body reads and converts the observation into
+independent counter keys. The Aurora DSQL writer holds only coarse counters. Aurora DSQL
 retains daily Japan-time aggregates and separate origin and destination counts.
 The API exposes no readout. [iOS API contract](../../docs/api.md#optional-location-and-route-search-telemetry)
 
@@ -19,7 +17,7 @@ increments and expiry. It has no table read privilege or admin IAM grant.
 
 ## Production operation
 
-Production forwards the exact POST through the existing mTLS listener. The
+Production forwards the exact POST through the existing HTTPS listener. The
 application uses the PrivateLink endpoint's regional DNS record for transport
 and the canonical DSQL hostname for TLS verification and token signing. Check
 the stack's `EnableIngress` parameter separately from application deployment.

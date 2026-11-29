@@ -10,13 +10,12 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from urllib.parse import quote
 
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 LIGHTING_SLOT = "20261128T040000Z"
 TILE = "53394611"
-CLIENT_IDENTITY = quote("-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----")
+CLIENT_IDENTITY = "192.0.2.10"
 
 # Binding on port zero avoids the race between reserving and listening on a test port.
 # Signals identify the worker's actual lifetime without substituting a request handler.
@@ -81,7 +80,7 @@ class ServiceResilienceTests(unittest.TestCase):
         self.fail(f"API child did not report its state (exit={self.process.poll()}).\n{self.log.read_text()}")
 
     def get(self, path, headers=None, *, expect_worker=True):
-        request_headers = {"X-Amzn-Mtls-Clientcert-Leaf": CLIENT_IDENTITY, **(headers or {})}
+        request_headers = {"X-Forwarded-For": CLIENT_IDENTITY, **(headers or {})}
         with closing(HTTPConnection("127.0.0.1", self.port, timeout=3)) as connection:
             connection.request("GET", path, headers=request_headers)
             with connection.getresponse() as response:

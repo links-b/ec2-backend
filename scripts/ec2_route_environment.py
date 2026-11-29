@@ -85,9 +85,8 @@ def score(route, penalty, objectives):
 
 
 class RouteEnvironment:
-    def __init__(self, root, charge):
+    def __init__(self, root):
         self.root = root
-        self.charge = charge
 
     def slot(self, requested):
         stamp = None
@@ -145,7 +144,6 @@ class RouteEnvironment:
         distinct = dict.fromkeys(cell for cells in cells_by_route for cell in cells if inside(cell))
         groups = point_blocks(distinct)
         if groups:
-            self.charge(len(groups) * len(LAYERS))
             try:
                 values = read_points(self.root / slot, groups, len(distinct))
             except FileNotFoundError as exc:

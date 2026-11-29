@@ -57,12 +57,12 @@ class HikagemichiMeshTest(unittest.TestCase):
             self.assertEqual(revision, sha256((output / "manifest.json").read_bytes()).hexdigest())
             self.assertNotIn("street_object_layer", json.loads((base / "plateau/catalog.json").read_text()))
             service = MapData(output)
-            result = service.handle("/v1/plateau/tiles", "bbox=139.7409,35.6609,139.7411,35.6611", {}, lambda _: None)
+            result = service.handle("/v1/plateau/tiles", "bbox=139.7409,35.6609,139.7411,35.6611", {})
             item, = json.loads(result[1])["tiles"]
             self.assertEqual((item["buildings"], item["street_objects"]), (1, 1))
             for lod in ("full", "overview"):
                 query = f"tile={TILE}&lod={lod}"
-                status, body, media, pairs = service.handle("/v1/plateau/mesh", query, {}, lambda _: None)
+                status, body, media, pairs = service.handle("/v1/plateau/mesh", query, {})
                 headers = dict(pairs)
                 decoded, binary = read_glb(gzip.decompress(body))
                 previous, old_bin = read_glb(RAW)
@@ -70,7 +70,7 @@ class HikagemichiMeshTest(unittest.TestCase):
                 self.assertEqual((status, media), (200, "model/gltf-binary"))
                 self.assertEqual(headers["ETag"], f'"{item["lods"][lod]["etag"]}"')
                 self.assertEqual(service.handle("/v1/plateau/mesh", query,
-                                                {"If-None-Match": headers["ETag"]}, lambda _: None)[0], 304)
+                                                {"If-None-Match": headers["ETag"]})[0], 304)
                 self.assertEqual(decoded["nodes"][0], previous["nodes"][0])
                 self.assertEqual(binary[:len(old_bin)], old_bin)
                 self.assertEqual(decoded["nodes"][1]["name"], LAYER)

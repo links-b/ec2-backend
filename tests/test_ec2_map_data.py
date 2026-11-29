@@ -41,10 +41,9 @@ class MapDataTest(unittest.TestCase):
             db.execute("CREATE TABLE tiles (zoom_level, tile_column, tile_row, tile_data)")
             db.execute("INSERT INTO tiles VALUES (?,?,?,?)", (3, 7, 5, self.tile))
         self.api = MapData(self.root)
-        self.charges = []
 
     def request(self, path, parameters="", headers=None):
-        return self.api.handle(path, parameters, headers or {}, self.charges.append)
+        return self.api.handle(path, parameters, headers or {})
 
     def test_plateau_discovery_and_mesh_cache(self):
         status, body, _, _ = self.request("/v1/plateau/tiles", "bbox=139.75,35.68,139.76,35.70")
@@ -63,7 +62,6 @@ class MapDataTest(unittest.TestCase):
         status, body, _, _ = self.request("/v1/plateau/mesh", "tile=53394611",
                                           {"If-None-Match": f'W/"{self.mesh_etag}"'})
         self.assertEqual((status, body), (304, b""))
-        self.assertEqual(self.charges, [1, 8, 8])
 
     def test_mesh_uses_the_active_catalog_format(self):
         catalog_path = self.root / "plateau/catalog.json"
@@ -113,14 +111,12 @@ class MapDataTest(unittest.TestCase):
         self.assertIn(("Content-Encoding", "gzip"), headers)
         status, body, _, _ = self.request("/v1/osm/tile", "z=3&x=7&y=5")
         self.assertEqual((status, body), (204, b""))
-        self.assertEqual(self.charges, [4, 4])
 
     def test_building_plans_are_bounded_by_tile(self):
         status, body, kind, headers = self.request("/v1/plateau/buildings", "tile=53394611")
         self.assertEqual((status, kind), (200, "application/geo+json"))
         self.assertEqual(json.loads(gzip.decompress(body))["type"], "FeatureCollection")
         self.assertIn(("Content-Encoding", "gzip"), headers)
-        self.assertEqual(self.charges, [6])
 
     def test_plateau_plan_winding_and_coordinates(self):
         element = ElementTree.fromstring("""

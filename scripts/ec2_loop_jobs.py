@@ -20,7 +20,7 @@ LOG = logging.getLogger('regional-api')
 
 
 def job_id(value):
-    if not re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', value, re.I | re.A):
+    if not re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', value, re.I | re.A):
         raise PedestrianError(400, 'invalid_route_job_id')
     return value.lower()
 
@@ -78,21 +78,19 @@ class LoopJobs:
             raise PedestrianError(503, 'route_job_queue_full')
         del self.records[min(terminal)[1]]
 
-    def submit(self, owner, identity, request, charge):
+    def submit(self, owner, identity, request):
         key = (owner, identity)
         with self.condition:
             self.prune()
             if (job := self.records.get(key)) is not None:
                 if job.request is not None and job.request != request:
                     raise PedestrianError(409, 'route_job_request_mismatch')
-                charge(1)
                 return job.response(identity)
             if self.closed or len(self.pending) >= MAX_PENDING_JOBS:
                 raise PedestrianError(503, 'route_job_queue_full')
             if (any(queued[0] == owner for queued in self.pending)
                     or self.running is not None and self.running[0] == owner):
                 raise PedestrianError(429, 'route_job_already_active')
-            charge(12)
             self.make_room(owner)
             job = self.records[key] = LoopJob(request)
             self.pending.append(key)

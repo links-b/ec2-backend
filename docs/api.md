@@ -2,72 +2,18 @@
 
 The API serves 30-minute environmental snapshots on a 1 m delivery grid, Tokyo PLATEAU building meshes and footprints, baked lighting textures, OpenStreetMap vectors, OSM place lookup, and pedestrian routes. Choose data coverage separately for each product. The environmental grid spans 300 km by 300 km, PLATEAU is limited to the available Tokyo 23-ward geometry, and OSM coverage depends on the published extract.
 
-## Connection and client authentication
+## HTTPS connection
 
-Use HTTPS on port 443, at `https://tokyo-r-edge-b2tcobqhljfo-2137223389.ap-northeast-1.elb.amazonaws.com`. The ALB verifies the provisioned X.509 client certificate during TLS negotiation. Provision an individual client identity with its private key for each installation or managed device. Store that identity in Keychain. Clients send their certificate in the TLS handshake and leave the internal `X-Amzn-Mtls-*` headers to the load balancer. No bearer token, API key, or request signature is required by the API. The WAF and application enforce limits independently. [AWS ALB mutual TLS](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/mutual-authentication.html)
-
-The hostname resolves through public AWS DNS and uses the service’s private server CA. Provision that CA on the managed device. Devices can connect from any IPv4 source address. Validate the server certificate and hostname and keep ATS enabled. With a manually installed root, enable full trust in iOS Certificate Trust Settings. Managed enrollment can provision the root and trust settings. [Apple root certificate trust](https://support.apple.com/en-us/102390)
-
-Use a dedicated `URLSession` for the API and supply the provisioned identity for the client-certificate challenge. Leave server trust to the platform with the managed CA already installed. Supply intermediate certificates if required by your certificate provisioning flow. [Apple URLSession authentication challenge](https://developer.apple.com/documentation/foundation/urlsessiondelegate/urlsession(_:didreceive:completionhandler:)) · [Apple client-certificate credential](https://developer.apple.com/documentation/foundation/urlcredential/init(identity:certificates:persistence:))
-
-```swift
-import Foundation
-import Security
-
-final class TokyoAPITLS: NSObject, URLSessionTaskDelegate {
-    private let host: String
-    private let identity: SecIdentity
-
-    init(host: String, identity: SecIdentity) {
-        self.host = host
-        self.identity = identity
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        didReceive challenge: URLAuthenticationChallenge,
-        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
-    ) {
-        let space = challenge.protectionSpace
-        guard space.authenticationMethod == NSURLAuthenticationMethodClientCertificate else {
-            completionHandler(.performDefaultHandling, nil)
-            return
-        }
-        guard space.host.caseInsensitiveCompare(host) == .orderedSame,
-              challenge.previousFailureCount == 0 else {
-            completionHandler(.cancelAuthenticationChallenge, nil)
-            return
-        }
-        completionHandler(.useCredential,
-                          URLCredential(identity: identity, certificates: nil, persistence: .forSession))
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest,
-        completionHandler: @escaping (URLRequest?) -> Void
-    ) {
-        completionHandler(nil)
-    }
-}
-
-let apiHost = "tokyo-r-edge-b2tcobqhljfo-2137223389.ap-northeast-1.elb.amazonaws.com"
-let session = URLSession(configuration: .ephemeral,
-                         delegate: TokyoAPITLS(host: apiHost, identity: enrolledIdentity),
-                         delegateQueue: nil)
-```
-
-Here `enrolledIdentity` is a `SecIdentity` retrieved using the app's enrollment process. Build request URLs with `URLComponents` and `URLQueryItem`. After setting
-`queryItems`, encode any remaining literal `+` in `percentEncodedQuery` as
-`%2B`; the server interprets an unescaped plus as a space. In curl, use
-`--get --data-urlencode 'q=A+B'` to encode a query value. Use this dedicated
-foreground session so redirect responses surface without forwarding location
-queries or telemetry. [Apple URL query items](https://developer.apple.com/documentation/foundation/nsurlcomponents/queryitems) Use the API hostname directly for SNI and certificate verification.
+Use `https://tokyo-r-edge-b2tcobqhljfo-2137223389.ap-northeast-1.elb.amazonaws.com` on TCP
+443. The API accepts HTTPS from IPv4 clients without a client certificate or
+API credential. Clients validate the server hostname and trust the service's
+private server CA. On managed iOS devices, install and trust the server CA and
+use a standard URLSession with ATS enabled. Build query strings with
+URLComponents and URLQueryItem, percent-encoding literal plus signs as
+`%2B`. [Apple root certificate trust](https://support.apple.com/en-us/102390)
 
 ```sh
-curl --fail-with-body --cacert "$SERVER_CA" --cert "$CLIENT_CERT" --key "$CLIENT_KEY" \
+curl --fail-with-body --cacert "$SERVER_CA" \
   'https://tokyo-r-edge-b2tcobqhljfo-2137223389.ap-northeast-1.elb.amazonaws.com/v1/snapshots'
 ```
 
@@ -75,28 +21,24 @@ curl --fail-with-body --cacert "$SERVER_CA" --cert "$CLIENT_CERT" --key "$CLIENT
 
 Read operations use `GET` with query parameters and an empty body. The walking loop job endpoint uses `POST` and `DELETE` with query parameters and an empty body. The optional telemetry endpoint uses `POST` with a JSON body. The request target permits at most 768 encoded bytes. Timestamps in requests are UTC in compact `YYYYMMDDTHHMMSSZ` format and aligned to `:00` or `:30`. Convert to local time only for display. Substitute a currently listed slot for the example timestamps when trying the requests. Responses are private. For transient GET failures, honor `Retry-After` when present, then use exponential backoff with jitter. Telemetry has its own retry rules. Cancel requests for off-screen tiles and coalesce repeated viewport or sample requests.
 
-The same hostname and mTLS identity apply to every route. AWS WAF applies two independent 60-second rate limits per source IP. The asset limit covers `/v1/osm/{tiles,tile}`, `/v1/plateau/{tiles,mesh,buildings}`, and `/v1/lighting/{slots,tiles,mesh,texture}`. Its default threshold is approximately 480 requests, or 4,800 for approved shared IPv4 egress. The threshold for other requests, including walking routes, loop jobs and place search, is 100 requests, or 1,200 for approved shared IPv4 egress. [AWS WAF rate-based rule behavior](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html)
+The same HTTPS hostname applies to every route. The API has no request-rate quotas.
 
 The ALB invokes Lambda for `GET /v1/grid`, `GET /v1/osm/tiles`, `GET /v1/plateau/tiles`, `GET /v1/snapshots`, `GET /v1/snapshot`, `GET /v1/plateau/buildings`, and `GET /v1/plateau/mesh` with explicit `lod=overview`. The serving instance publishes catalogs and bounded PLATEAU assets to private S3. The ALB also sends place search through Lambda to Amazon Location Service. Full meshes and the remaining endpoints are routed to the EC2 application. The exact telemetry POST uses a separate admission budget on EC2.
 
-For EC2 requests in the asset group, each certificate refills at 32 asset credits per second up to 128, and the shared asset bucket defaults to 128 credits per second up to 512. Lighting catalogs use one credit. Full PLATEAU meshes, lighting meshes, and lighting textures each use eight. OSM vector tiles use four.
-
-For the other EC2 GETs and route jobs, each certificate refills at 2 credits per second up to 120, and the production shared bucket refills at 90 credits per second up to 1,800. Raster requests use one credit per source block touched. Ordinary walking routes and walking exploration each use twelve. Environmental walking routes also charge for sampled raster blocks.
-
-The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An EC2 asset budget rejection uses HTTP 429 with `asset_budget_exhausted` and `Retry-After`. Four of the eight production EC2 request workers can serve assets concurrently. A full asset group returns HTTP 503 with `asset_delivery_busy` and `Retry-After: 1`. An asset rate rejection from WAF uses HTTP 429 with `Retry-After: 5`. An edge rejection can arrive during the TLS handshake or as an HTTP response with a different body format. Read the status and content type before decoding.
+The backend returns `{"error":"machine_readable_code"}` for ordinary errors. Four of the eight production EC2 request workers can serve assets concurrently. A full asset group returns HTTP 503 with `asset_delivery_busy` and `Retry-After: 1`. Read the status and content type before decoding.
 
 | Status | Client handling |
 | --- | --- |
 | `400` | Correct the query, encoding, or unsupported request body. Use each documented parameter once. |
-| `403` | Check device identity, egress allowlist, and enrollment configuration. |
+| `403` | Check the configured HTTPS endpoint and report persistent refusals to the service operator. |
 | `404` | Look up the current snapshot list or tile catalog when the requested resource is unavailable. Route lookup may report no connected route. |
 | `413` | Reduce the request size, raster area or source-block count. |
 | `414` | Shorten the URL. Keep search or point batches bounded. |
 | `422` | Check coverage, endpoint snapping, and distance constraints when routing. |
-| `429` | Pause request generation and retry with backoff. |
+| `429` | Check whether a walking loop job is already active from this IPv4 address. |
 | `503` | Treat the service or product as temporarily unavailable. A busy response can have an empty body. |
 
-TLS failures such as an untrusted server certificate or missing client identity may have no HTTP response. The ALB listener exposes the documented `/v1/` routes. The private target uses `/health` for liveness and `/ready` for data readiness.
+TLS failures such as an untrusted server certificate may have no HTTP response. The ALB listener exposes the documented `/v1/` routes. The private target uses `/health` for liveness and `/ready` for data readiness.
 Use GET with `curl -D - -o /dev/null` to inspect response headers. The edge
 routes the documented methods and has no HEAD or CORS preflight route. For a
 browser application, serve the viewer and its authorized API bridge on the
@@ -230,7 +172,7 @@ Samples retain request order and each point resolves to the cell that contains i
 }
 ```
 
-Use JSON null as missing and show valid zero values separately. Coordinates in the same source block share work. A full 16-point batch spread over 16 blocks uses 48 application credits across three layers.
+Use JSON null as missing and show valid zero values separately. Coordinates in the same source block share work.
 
 ### `GET /v1/region`
 
@@ -440,9 +382,7 @@ On Metal devices supporting `MTLPixelFormat.astc_6x6_srgb`, load the KTX2 contai
 
 Absent exact slots return `404 lighting_slot_not_found`. Absent tiles, surface assets, or atlas revisions return `404 lighting_tile_not_found`. A texture revision that has been replaced returns `404 lighting_texture_revision_not_found`. Invalid query values return `400` with `invalid_lighting_slot`, `invalid_lighting_surface`, `invalid_lighting_atlas`, `invalid_lighting_format`, or `invalid_lighting_revision` as applicable. A temporarily unavailable bake dataset returns `503 lighting_data_unavailable`. Tile catalogs can be refreshed after five minutes. Meshes and revision-pinned texture URLs are privately cacheable for one year and one day respectively, with an immutable directive. Texture URLs without `revision` use a five-minute private cache. The texture revision and HTTP `ETag` bind the encoded bytes to the atlas revision. Send the HTTP `ETag` verbatim as `If-None-Match`. When building a conditional
 request from the bare catalog digest, wrap it in double quotes. Treat texture
-revisions as opaque validation tokens. A conditional request still consumes
-the endpoint's credits, so reuse fresh cache entries and limit simultaneous
-mesh and texture requests to visible tiles.
+revisions as opaque validation tokens. Reuse fresh cache entries and limit simultaneous mesh and texture requests to visible tiles.
 
 The workspace WebGPU viewer applies a display curve that lifts the dark baked
 appearance and softens the brightest sunlit surfaces. It leaves the texture
@@ -469,14 +409,14 @@ GET /v1/osm/tile?z=14&x=14552&y=6451
 
 The content type is `application/vnd.mapbox-vector-tile`. When `Content-Encoding: gzip` is present, follow your HTTP library's content-decoding behavior before decoding the protobuf. Feed the vectors to a renderer that supports MVT and pass the same XYZ indices to its geometry transform. Empty tiles use `204 No Content`. A zoom or tile index outside the defined range returns `400 invalid_tile`. The asset endpoints can return `503 map_data_unavailable` while the data is unavailable. [Mapbox Vector Tile specification](https://github.com/mapbox/vector-tile-spec)
 
-Catalogs and assets can be cached privately according to their response headers. Preserve each `ETag` and use `If-None-Match` for conditional refreshes. A `304` uses the existing cached representation. When an asset renderer cannot attach the app's client certificate, fetch the authenticated tile or mesh through the app's API session and give the decoded asset to the renderer.
+Catalogs and assets can be cached privately according to their response headers. Preserve each `ETag` and use `If-None-Match` for conditional refreshes. A `304` uses the existing cached representation. Fetch the asset through an API session that trusts the server CA.
 
 ## Cooling spots
 
 ### `GET /v1/cooling-spots?area=azabudai`
 
 Returns the curated pilot catalog of places to cool off near Azabudai Hills.
-Use the existing mTLS connection. The request costs one credit and requires
+Use the existing HTTPS connection. The request costs one credit and requires
 `area=azabudai`. Unknown or repeated parameters return
 `400 invalid_cooling_spots_query`. A missing or unsupported area returns
 `400 invalid_cooling_spots_area`.
@@ -574,7 +514,7 @@ Add `profile=shade` to prefer lower modeled direct solar exposure during dayligh
 GET /v1/routes/walking?from_lat=35.68117&from_lon=139.76530&to_lat=35.67655&to_lon=139.75947&profile=shade&slot=20261128T030000Z
 ```
 
-The planner compares the shortest mapped route with up to three alternatives. Each alternative can add up to 35% plus 15 m to that shortest route. The path search has a time and node budget. Each API host admits one environmental route at a time, through a separate admission slot from ordinary walking routes. Retry a busy response after the indicated delay. An alternative with less exposure can win when the saving outweighs its added distance. The planner samples the 1 m raster at intervals up to 8 m along each candidate, merges identical cells, and reads at most 24 source blocks per layer. The request costs 12 walking credits plus one per source block per layer read. For each active objective, the shortest route and every compared alternative need at least 80% valid samples. The scoring formula uses distance multiplied by one plus 1.4 times the average solar penalty and 0.35 times the average wind penalty. A per-point solar penalty is direct solar divided by 1,000 W/m², capped at one. The wind penalty uses absolute vertical wind divided by 500 mm/s, capped at one. A missing cell adds the maximum penalty for that objective. The shortest route remains available when meaningful comparisons cannot be made. Use invalid-profile and slot errors `400 invalid_walking_profile`, `400 invalid_snapshot`, and `404 snapshot_unavailable` as documented above.
+The planner compares the shortest mapped route with up to three alternatives. Each alternative can add up to 35% plus 15 m to that shortest route. The path search has a time and node budget. Each API host admits one environmental route at a time, through a separate admission slot from ordinary walking routes. Retry a busy response after the indicated delay. An alternative with less exposure can win when the saving outweighs its added distance. The planner samples the 1 m raster at intervals up to 8 m along each candidate, merges identical cells, and reads at most 24 source blocks per layer. For each active objective, the shortest route and every compared alternative need at least 80% valid samples. The scoring formula uses distance multiplied by one plus 1.4 times the average solar penalty and 0.35 times the average wind penalty. A per-point solar penalty is direct solar divided by 1,000 W/m², capped at one. The wind penalty uses absolute vertical wind divided by 500 mm/s, capped at one. A missing cell adds the maximum penalty for that objective. The shortest route remains available when meaningful comparisons cannot be made. Use invalid-profile and slot errors `400 invalid_walking_profile`, `400 invalid_snapshot`, and `404 snapshot_unavailable` as documented above.
 
 The response echoes the requested `profile` and includes `features[0].properties.environment` for the two environmental profiles.
 
@@ -666,14 +606,14 @@ GET /v1/routes/walking/explore/jobs?id=4477c94a-f7d4-4ca9-b205-27dc6b9f0322
 DELETE /v1/routes/walking/explore/jobs?id=4477c94a-f7d4-4ca9-b205-27dc6b9f0322
 ```
 
-Submit with the existing `from_lat`, `from_lon`, and `distance_m` fields. Optional `mode` must be `loop` and `seed` has the same meaning as in the synchronous endpoint. Generate a fresh UUID as `request_id` for each walk. Reuse that UUID with the same parameters after an interrupted submission. The UUID becomes the job ID and is returned in lowercase. All three requests use the same mTLS client certificate. IDs and job results are scoped to its leaf certificate.
+Submit with the existing `from_lat`, `from_lon`, and `distance_m` fields. Optional `mode` must be `loop` and `seed` has the same meaning as in the synchronous endpoint. Generate a fresh random UUIDv4 as `request_id` for each walk. Reuse that UUID with the same parameters after an interrupted submission. The UUID becomes the job ID and is returned in lowercase. Keep the UUID private and on the same source IPv4 connection for submission, polling, and cancellation. Job results are scoped to that source address and the UUID. A network change can require starting a new job.
 
 - A queued or running job returns `202` and `{"id":"…","status":"queued"}` or `{"id":"…","status":"running"}`, with `Location` and `Retry-After: 1`. Poll the returned resource at the indicated pace.
 - A completed job returns `200` and the same GeoJSON response as the synchronous loop endpoint. A worker failure returns its HTTP status and a JSON body with `status: "failed"` and `error`. Stop polling a terminal response, including a terminal `503`.
-- An unknown, expired, or other certificate's ID returns `404 route_job_not_found`. Reusing an ID with different input returns `409 route_job_request_mismatch`. A client may have one active job at a time (`429 route_job_already_active`), and the host queues at most four pending jobs (`503 route_job_queue_full`). Each new job costs 12 request credits. Polling, cancellation and idempotent replay cost one credit each.
+- An unknown, expired, or out-of-scope ID returns `404 route_job_not_found`. Reusing an ID with different input returns `409 route_job_request_mismatch`. Each source IPv4 address may have one active job at a time (`429 route_job_already_active`), and the host queues at most four pending jobs (`503 route_job_queue_full`).
 - Send `DELETE` to abandon a job, even if the submit response was lost. The server returns `204`, discards queued work and stops a running search at a bounded search checkpoint. Cancelled polls return `409 route_job_cancelled` with `status: "failed"`.
 
-The serving host keeps job state in process memory for up to five minutes after completion or cancellation, subject to a bounded per-certificate and host history. Restarting the serving process loses outstanding jobs. Start a new job if the user requests another search after an expired or lost job.
+The serving host keeps job state in process memory for up to five minutes after completion or cancellation, subject to a bounded per-source-IP and host history. Restarting the serving process loses outstanding jobs. Start a new job if the user requests another search after an expired or lost job.
 
 ## Displaying route conditions
 
@@ -696,7 +636,7 @@ The environmental inputs include JMA MSM through Open-Meteo and JMA Himawari obs
 ### `POST /v1/telemetry`
 
 Production accepts this best-effort observation after a separate, explicit
-analytics opt-in. Use the existing hostname and enrolled client certificate.
+analytics opt-in. Use the existing HTTPS hostname.
 Send an uncompressed UTF-8 `application/json` body of 384 bytes or fewer with a
 `Content-Length` header. Use the exact URL with an empty query. Send a byte-backed payload, using `URLRequest.httpBody` with `JSONEncoder` or curl with `--data-binary @payload.json` and the JSON content-type header. Avoid streaming bodies, request compression, and `Expect: 100-continue`. Set `consent` to the JSON
 boolean `true` on every submission. The client family is one of `ios`, `android`,
@@ -733,13 +673,10 @@ The API exposes write-only counters. After consent is withdrawn, stop sending an
 | --- | --- |
 | `202` | The observation entered an in-memory queue. It may be lost if the writer or process fails. Discard the queued event locally. |
 | `400`, `404`, `413`, `415`, `417` | Correct the contract or treat telemetry as disabled at the edge. |
-| `403` | Check the existing mTLS enrollment. |
+| `403` | Check the request path and edge policy. |
 | `408` | Stop sending the stalled request. |
-| `429`, `503` | Drop this observation. Honor any `Retry-After` when scheduling future observations and continue the main app flow. |
+| `503` | Drop this observation. Honor any `Retry-After` when scheduling future observations and continue the main app flow. |
 
 Do not retry a report when its outcome is unknown, as a duplicate increments
-the same aggregate again. Each certificate has a burst of 2 reports and
-refills one per 30 seconds, shared across both event types. The API host
-allows a global burst of 16 and refills four reports per second independently
-of the functional route budget. On iOS, use the existing mTLS URLSession for
+the same aggregate again. On iOS, use the existing HTTPS URLSession for
 asynchronous submissions. Stop sending when the user revokes consent.

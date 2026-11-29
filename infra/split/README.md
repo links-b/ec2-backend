@@ -16,7 +16,7 @@ tar として非公開 S3 の `frames/<UTC スロット>/` に送る。各 tar �
 両 EC2 のデータ転送は VPC 内の S3 Gateway Endpoint 経由の HTTPS を使い、
 EC2 間の接続用ポートは開けない。S3 は TLS と指定 VPC Endpoint を必須にし、
 計算ロールだけに `frames/` への書き込みを許可する。配信 EC2 は公開 IP を持たず、
-インバウンド TCP 8765 は既存 ALB の Security Group に限定する。ALB の mTLS・
+インバウンド TCP 8765 は既存 ALB の Security Group に限定する。ALB の HTTPS・
 WAF は既存の構成を使う。
 
 配信 EC2 の初回同期では、10 枠を保持した時点で 150 GiB の gp3 のうち
@@ -93,7 +93,7 @@ UTC 名は 30 分単位を使う。地物だけの世代もインストールで
    ターゲットが `healthy` であることを確認する。データ準備中の新規環境では
    `ServeHealthCheckPath=/health` で起動し、データを検証してから `/ready` に切り替える。
 2. 既存 ALB の `../regional-api/alb.yaml` へ `DedicatedTargetGroupArn` を渡して
-   mTLS の配信先を新ターゲットグループに切り替え、mTLS クライアントから検証する。
+   HTTPS の配信先を新ターゲットグループに切り替え、外部クライアントから検証する。
    同じリクエストがクライアント証明書なしでは TLS 接続時に拒否されることも確認する。
 3. 確認後に、計算 EC2 の `/etc/tokyo-ec2-deploy-role` を `compute` に設定し、
    計算機の API を停止・無効化する。ALB の `AllowLegacyBackendIngress=false` で
@@ -103,9 +103,9 @@ UTC 名は 30 分単位を使う。地物だけの世代もインストールで
    GI テクスチャは配信 EC2 に置かれている。縮退運転に移る場合は計算機の役割を
    `combined` にして API を起動し、既存 ALB の `AllowLegacyBackendIngress=true`
    を適用する。計算 EC2 のローカルで `/health` の HTTP 200 と 48 枠を確認し、
-   `DedicatedTargetGroupArn` を空に戻す。公開 mTLS API でラスターの取得も確認する。
+   `DedicatedTargetGroupArn` を空に戻す。公開 HTTPS API でラスターの取得も確認する。
 
-## 監視と端末証明書の運用
+## 監視と配信処理の上限
 
 CloudWatch の `AWS/ApplicationELB` で、配信ターゲットの `UnHealthyHostCount` と、
 ALB・配信ターゲットそれぞれの HTTP 5xx を監視する。アラームは CloudWatch 上で確認できる。
@@ -114,27 +114,13 @@ ALB・配信ターゲットそれぞれの HTTP 5xx を監視する。アラー�
 徒歩経路インデックス、最新公開 GI 枠のテクスチャと形状を小さく読み取り、
 結果を 30 秒間再利用する。`/health` はプロセスとラスター保存先の稼働確認に使う。
 公開リスナーは両パスを転送しない。ターゲットが 1 台の場合、ALB は全ターゲットが
-異常でも転送を継続する。CloudWatch と認証済み API で障害を検知し、必要に応じて
+異常でも転送を継続する。CloudWatch と HTTPS API で障害を検知し、必要に応じて
 ラスター限定の縮退運転に切り替える。
 [ALB のヘルスチェックとフェイルオープン](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html)
 [ALB のメトリクス](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html)
 
-端末ごとに独立したクライアント証明書を発行し、シリアル番号を記録する。失効が必要な場合は、
-対象シリアル番号を含む発行 CA 署名済みの CRL を非公開 S3 に保存し、
-`add-trust-store-revocations` で既存の ALB Trust Store に登録する。対象端末の拒否と
-継続利用中の端末の成功を確認してから、置き換え済み CRL を
-`remove-trust-store-revocations` で外す。CA 自体を移行する場合は、新旧 CA の信頼を
-重ねてから端末を切り替える。
-[ALB mTLS の失効管理](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/configuring-mtls-with-elb.html)
-
 専用配信 EC2 では、systemd の `TOKYO_API_WORKERS`、`TOKYO_API_ADMISSION_MS`、
 `TOKYO_API_ACCEPT_BACKLOG` で受け入れ枠を調整する。初期値は同時処理 8 件、
 空き待ちの上限 80 ms、TCP backlog 64 件。
-通常リクエストの全体予算は `TOKYO_API_GLOBAL_CREDITS_PER_SECOND` を毎秒 90 クレジット、
-`TOKYO_API_GLOBAL_BURST` を 1,800 に設定する。証明書ごとの 120 クレジットの
-上限と毎分 120 クレジットの補充も併用する。未設定の単体実行には毎秒 20、
-バースト 1,200 の既定値を適用する。
-地図・照明アセットの全体予算は `TOKYO_API_ASSET_GLOBAL_CREDITS_PER_SECOND` を毎秒
-128 クレジット、`TOKYO_API_ASSET_GLOBAL_BURST` を 512 に設定する。証明書ごとに
-毎秒 32 クレジットを上限 128 まで補充する。同時にアセットを処理できる件数は
+同時にアセットを処理できる件数は
 HTTP ワーカーの半数（最小 1 件）で、本番の 8 ワーカーでは 4 件となる。
