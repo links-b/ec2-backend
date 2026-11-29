@@ -65,11 +65,15 @@ class LandmarkRelayTest(unittest.TestCase):
         with patch.object(self.relay, "runtime") as runtime:
             client = runtime.return_value
             client.converse.return_value = {
-                "output": {"message": {"content": [{"text": "```json\n[1,0]\n```"}]}},
+                "stopReason": "tool_use",
+                "output": {"message": {"content": [
+                    {"toolUse": {"name": "rank_landmarks", "input": {"ids": [1, 0]}}},
+                ]}},
             }
             self.assertEqual(self.relay.handler(PAYLOAD, None), [1, 0])
             request = client.converse.call_args.kwargs
             self.assertEqual(request["modelId"], self.relay.MODEL_ID)
+            self.assertEqual(request["toolConfig"]["toolChoice"], {"tool": {"name": "rank_landmarks"}})
             self.assertEqual(json.loads(request["messages"][0]["content"][0]["text"]), PAYLOAD)
             client.converse.reset_mock()
             with self.assertRaisesRegex(ValueError, "invalid landmark fields"):
