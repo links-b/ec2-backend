@@ -49,7 +49,7 @@ def check_routing(root):
     release = root.resolve(strict=True)
     info = json.loads((release / 'metadata.json').read_text())
     graph = WalkingGraph(release)
-    if info.get('schema') != 1 or any(not array.size for array in vars(graph).values()):
+    if info.get('schema') != 1 or any(not getattr(graph, name).size for name in WalkingGraph.ARRAY_NAMES):
         raise ValueError('Invalid walking graph')
     require_row(release / 'places.sqlite3', 'SELECT 1 FROM places LIMIT 1')
 

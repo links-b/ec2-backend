@@ -11,6 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 from threading import Event, Lock
 from types import ModuleType
+import sqlite3
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode
@@ -29,6 +30,7 @@ from ec2_pedestrian import (
     PedestrianError,
     snap_keys,
 )
+from ec2_readiness import check_routing
 
 
 ORIGIN_LON = 139.76
@@ -228,6 +230,13 @@ class WalkingRouteContractTest(unittest.TestCase):
         with patch.object(graph, "native", None), patch("ec2_pedestrian.monotonic", side_effect=now) as clock:
             self.assert_route_error(pedestrian, point(1, 0), point(3179, 0), 422, "route_search_limit")
         self.assertEqual(clock.call_count, 4)
+
+    def test_serving_readiness_accepts_the_native_graph_wrapper(self):
+        self.make_street()
+        with sqlite3.connect(self.root / "places.sqlite3") as db:
+            db.execute("create table if not exists places (id integer)")
+            db.execute("insert into places (id) values (1)")
+        check_routing(self.root)
 
     def test_native_path_preserves_python_result_and_obeys_expired_budget(self):
         graph = self.make_street(nodes=160).dataset(routing=True)[-1]
