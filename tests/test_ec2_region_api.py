@@ -44,10 +44,9 @@ class RegionApiTests(unittest.TestCase):
     def region(self, params='row=9999&col=9999&height=2&width=2'):
         return f'/v1/region?slot={self.slot}&layer=wind&{params}'
 
-    def test_cooling_spots_are_authenticated_and_cacheable(self):
+    def test_cooling_spots_are_public_and_cacheable(self):
         path = '/v1/cooling-spots?area=azabudai'
-        self.assertEqual(self.get(path)[0], 403)
-        status, headers, body = self.get(path, self.header)
+        status, headers, body = self.get(path)
         self.assertEqual(status, 200)
         self.assertEqual(headers['Content-Type'], 'application/geo+json')
         self.assertEqual(headers['Cache-Control'], 'private, max-age=300')
@@ -85,19 +84,13 @@ class RegionApiTests(unittest.TestCase):
                 status, _, body = self.get(f'/v1/cooling-spots{query}', self.header)
                 self.assertEqual((status, json.loads(body)), (400, {'error': error}))
 
-    def test_walk_explore_is_an_authenticated_uncached_geojson_route(self):
+    def test_walk_explore_is_a_public_uncached_geojson_route(self):
         query = 'from_lat=35.66&from_lon=139.74&distance_m=600&mode=loop&seed=42'
         path = f'{api.EXPLORE_PATH}?{query}'
         plan = {'type': 'FeatureCollection', 'profile': 'walking', 'mode': 'loop', 'seed': 42, 'features': []}
-        with patch.object(self.server.pedestrian, 'explore', return_value=plan) as explore, patch.object(
-            self.server.limits, 'take', wraps=self.server.limits.take
-        ) as take:
-            self.assertEqual(self.get(path)[0], 403)
-            explore.assert_not_called()
-            status, headers, body = self.get(path, self.header)
+        with patch.object(self.server.pedestrian, 'explore', return_value=plan) as explore:
+            status, headers, body = self.get(path)
         explore.assert_called_once_with(query)
-        take.assert_called_once()
-        self.assertEqual(take.call_args.args[1], 12)
         self.assertEqual(status, 200)
         self.assertEqual(headers['Content-Type'], 'application/geo+json')
         self.assertEqual(headers['Cache-Control'], 'private, no-store')
@@ -153,68 +146,15 @@ class RegionApiTests(unittest.TestCase):
             finally:
                 server.shutdown()
 
-    def test_configured_aggregate_budget_keeps_per_ip_limit(self):
-        with patch.object(api.time, 'monotonic', return_value=10) as clock:
-            limits = api.Limits(global_rate=90, global_burst=1800)
-            for index in range(75):
-                self.assertTrue(limits.take(bytes([index]), 24))
-            self.assertFalse(limits.take(b'other', 1))
-            clock.return_value = 11
-            self.assertTrue(limits.take(b'other', 90))
-            self.assertFalse(limits.take(b'new', 1))
-            clock.return_value = 20
-            self.assertTrue(limits.take(b'one', 120))
-            self.assertFalse(limits.take(b'one', 1))
-            self.assertTrue(limits.take(b'new', 1))
-
-    def test_assets_and_walking_routes_have_independent_budgets(self):
-        mesh = '/v1/plateau/mesh'
-        texture = '/v1/lighting/texture'
+    def test_sequential_requests_do_not_consume_credits(self):
         plan = {'type': 'FeatureCollection', 'features': []}
-
-        def deliver(_path, _query, _headers, charge):
-            charge(8)
-            return 200, b'{}', 'application/json', []
-
-        with patch.object(api.time, 'monotonic', return_value=10), patch.object(
-            self.server, 'limits', api.Limits()
-        ), patch.object(
-            self.server, 'asset_limits', api.Limits(4, 128, client_rate=32, client_burst=128)
-        ), patch.object(
-            self.server.map_data, 'handle', side_effect=deliver
-        ), patch.object(
-            self.server.lightmaps, 'handle', side_effect=deliver
-        ), patch.object(
-            self.server.pedestrian, 'route', return_value=plan
-        ), patch.object(
-            self.server.pedestrian, 'search', return_value=plan
+        asset = 200, b'{}', 'application/json', []
+        with patch.object(self.server.pedestrian, 'route', return_value=plan), patch.object(
+            self.server.lightmaps, 'handle', return_value=asset,
         ):
-            self.assertEqual(self.get(texture)[0], 403)
-            for _ in range(8):
-                self.assertEqual(self.get(mesh, self.header)[0], 200)
-                self.assertEqual(self.get(texture, self.header)[0], 200)
-            status, headers, body = self.get(texture, self.header)
-            self.assertEqual((status, json.loads(body)), (429, {'error': 'asset_budget_exhausted'}))
-            self.assertEqual(headers['Retry-After'], '2')
-            for _ in range(10):
+            for _ in range(24):
                 self.assertEqual(self.get(api.ROUTE_PATH, self.header)[0], 200)
-            status, headers, body = self.get(api.SEARCH_PATH, self.header)
-            self.assertEqual((status, json.loads(body)), (429, {'error': 'request_budget_exhausted'}))
-            self.assertEqual(headers['Retry-After'], '1')
-
-    def test_exhausted_route_budget_still_allows_assets(self):
-        lighting_root = self.server.root / 'lighting'
-        lighting_root.mkdir()
-        with patch.object(api.time, 'monotonic', return_value=10), patch.object(
-            self.server, 'limits', api.Limits(global_burst=1)
-        ), patch.object(
-            self.server, 'asset_limits', api.Limits(client_rate=32, client_burst=128)
-        ), patch.object(
-            self.server.lightmaps, 'root', lighting_root
-        ):
-            self.assertEqual(self.get('/v1/grid', self.header)[0], 200)
-            self.assertEqual(self.get('/v1/grid', self.header)[0], 429)
-            self.assertEqual(self.get('/v1/lighting/slots', self.header)[0], 200)
+                self.assertEqual(self.get('/v1/lighting/texture', self.header)[0], 200)
 
     def test_asset_workers_leave_capacity_for_walking_routes(self):
         started = [Event() for _ in range(2)]
@@ -222,7 +162,7 @@ class RegionApiTests(unittest.TestCase):
         path = '/v1/lighting/texture'
         results = []
 
-        def deliver(_path, query, _headers, _charge):
+        def deliver(_path, query, _headers):
             started[int(query)].set()
             finish.wait(timeout=2)
             return 200, b'{}', 'application/json', []
@@ -238,7 +178,6 @@ class RegionApiTests(unittest.TestCase):
                 worker.start()
             try:
                 self.assertTrue(all(event.wait(timeout=2) for event in started))
-                self.assertEqual(self.get(path)[0], 403)
                 status, headers, body = self.get(path, self.header)
                 self.assertEqual((status, json.loads(body)), (503, {'error': 'asset_delivery_busy'}))
                 self.assertEqual(headers['Retry-After'], '1')
@@ -320,11 +259,11 @@ class RegionApiTests(unittest.TestCase):
             self.assertEqual(len(slots), 48)
             self.assertEqual(slots[0], name_at(now))
 
-    def test_missing_or_malformed_identity(self):
+    def test_loop_poll_requires_alb_address(self):
         for headers in ({}, {api.CLIENT_IP_HEADER: 'invalid'}):
-            self.assertEqual(self.get('/v1/snapshots', headers)[0], 403)
+            self.assertEqual(self.get(api.LOOP_JOB_PATH, headers)[0], 403)
 
-    def test_client_credit_scope_uses_the_alb_appended_address(self):
+    def test_loop_job_scope_uses_the_alb_appended_address(self):
         from ec2_request_identity import forwarded_client
 
         self.assertEqual(forwarded_client(["203.0.113.5, 192.0.2.10"]),
@@ -337,7 +276,7 @@ class RegionApiTests(unittest.TestCase):
     def test_duplicate_identity(self):
         connection = HTTPConnection('127.0.0.1', self.server.server_port, timeout=2)
         try:
-            connection.putrequest('GET', '/v1/snapshots')
+            connection.putrequest('GET', api.LOOP_JOB_PATH)
             connection.putheader(api.CLIENT_IP_HEADER, self.header[api.CLIENT_IP_HEADER])
             connection.putheader(api.CLIENT_IP_HEADER, self.header[api.CLIENT_IP_HEADER])
             connection.endheaders()
@@ -353,17 +292,16 @@ class RegionApiTests(unittest.TestCase):
             self.assertEqual(self.get(self.region('row=1&col=1&height=1024&width=1024'), self.header)[0], 413)
             read.assert_not_called()
 
-    def test_exact_signed_window_and_real_block_cost(self):
+    def test_exact_signed_window(self):
         cells = np.array([[-32768, 1234], [0, -1]], dtype='<i2')
-        with patch.object(api, 'read_window', return_value=cells), patch.object(self.server.limits, 'take', return_value=True) as take:
+        with patch.object(api, 'read_window', return_value=cells):
             status, headers, payload = self.get(self.region(), self.header)
         self.assertEqual(status, 200)
         self.assertEqual(headers['X-Raster-Dtype'], '<i2')
         self.assertEqual(zstd.ZstdDecompressor().decompress(payload), cells.tobytes())
-        self.assertEqual(take.call_args.args[1], 4)
         self.assertIn(self.slot, json.loads(self.get('/v1/snapshots', self.header)[2])['slots_utc'])
 
-    def test_capacity_and_ip_budget(self):
+    def test_worker_capacity(self):
         for _ in range(self.WORKERS):
             self.assertTrue(self.server.worker_slots.acquire(blocking=False))
         try:
@@ -371,11 +309,6 @@ class RegionApiTests(unittest.TestCase):
         finally:
             for _ in range(self.WORKERS):
                 self.server.worker_slots.release()
-        identity = b'test'
-        for _ in range(5):
-            self.assertTrue(self.server.limits.take(identity, 24))
-        self.assertFalse(self.server.limits.take(identity, 24))
-        self.assertTrue(self.server.limits.take(b'other', 24))
 
 
 if __name__ == '__main__':

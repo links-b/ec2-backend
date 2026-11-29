@@ -71,23 +71,19 @@ class LightmapData:
         self.root = Path(root)
         self.usdz_cache = self.root.parent / CACHE_FILENAME
 
-    def handle(self, path, query, headers, charge):
+    def handle(self, path, query, headers):
         try:
             release = self.root.resolve(strict=True)
             if path == "/v1/lighting/slots":
-                charge(1)
                 read_query(query, set())
                 return self.slots(release, headers)
             if path == "/v1/lighting/tiles":
-                charge(1)
                 fields = read_query(query, {"slot", "bbox"})
                 return self.tiles(release, fields, headers)
             if path == "/v1/lighting/mesh":
-                charge(8)
                 fields = read_query(query, {"tile", "surface", "atlas", "format"})
                 return self.mesh(release, fields, headers)
             if path == "/v1/lighting/texture":
-                charge(8)
                 fields = read_query(query, {"slot", "tile", "surface", "format", "revision"})
                 return self.texture(release, fields, headers)
         except (OSError, sqlite3.Error, ValueError) as exc:

@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import numpy as np
 
@@ -36,8 +36,7 @@ class RouteEnvironmentTests(unittest.TestCase):
         self.install_graph(root, coordinates, [[0, 1, 3], [1, 2, 3], [2, 3, 3], [3, 4, 3],
                                                [1, 5, 1], [5, 6, 1], [6, 3, 1]])
         self.service = PedestrianData(root)
-        self.charges = []
-        self.environment = RouteEnvironment(root / "frames", self.charges.append)
+        self.environment = RouteEnvironment(root / "frames")
         self.shaded_row = raster_cell(139.759, 35.6801)[0]
 
     @staticmethod
@@ -60,7 +59,6 @@ class RouteEnvironmentTests(unittest.TestCase):
     def raster(self, *, sunny, shaded, wind_sunny=0, wind_shaded=0):
         def read(_, groups, count):
             self.assertLessEqual(len(groups), 24)
-            self.assertEqual(self.charges, [3 * len(groups)])
             values = [None] * count
             for (row, _, block_row, _), points in groups.items():
                 for i, local_row, _ in points:
@@ -167,16 +165,6 @@ class RouteEnvironmentTests(unittest.TestCase):
             with self.assertRaises(PedestrianError) as error:
                 self.environment.slot(preceding)
             self.assertEqual((error.exception.status, error.exception.code), (404, "snapshot_unavailable"))
-
-    def test_budget_is_charged_before_decompression(self):
-        charge = Mock(side_effect=PedestrianError(429, "request_budget_exhausted"))
-        environment = RouteEnvironment(self.environment.root, charge)
-        with patch("ec2_route_environment.completed_slots", return_value=[DAY]), \
-             patch("ec2_route_environment.read_points") as sample, self.assertRaises(PedestrianError) as error:
-            self.service.route(BASE_QUERY + "&profile=shade", environment)
-        self.assertEqual(error.exception.status, 429)
-        charge.assert_called_once()
-        sample.assert_not_called()
 
     def test_same_projected_endpoints_cannot_switch_to_another_deck(self):
         # Physically disconnected graph decks can share both projected endpoints.

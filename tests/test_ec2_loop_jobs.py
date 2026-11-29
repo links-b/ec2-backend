@@ -138,16 +138,14 @@ class LoopJobQueueTests(unittest.TestCase):
         self.addCleanup(jobs.close)
         self.addCleanup(release.set)
         request = ExploreRequest((139.7414, 35.6626), 1200, 'loop', 42)
-        charges = []
-        jobs.submit(b'owner0', 'active', request, charges.append)
+        jobs.submit(b'owner0', 'active', request)
         self.assertTrue(started.wait(1))
         for i in range(MAX_PENDING_JOBS):
-            jobs.submit(str(i).encode(), str(i), request, charges.append)
+            jobs.submit(str(i).encode(), str(i), request)
         with self.assertRaisesRegex(PedestrianError, 'route_job_queue_full'):
-            jobs.submit(b'new', 'new', request, charges.append)
+            jobs.submit(b'new', 'new', request)
         jobs.cancel(b'0', '0')
-        jobs.submit(b'new', 'new', request, charges.append)
-        self.assertEqual(charges, [12] * (MAX_PENDING_JOBS + 2))
+        jobs.submit(b'new', 'new', request)
         self.assertEqual(jobs.poll(b'0', '0')[0], 409)
         clock[0] += RETENTION_SECONDS
         with self.assertRaisesRegex(PedestrianError, 'route_job_not_found'):

@@ -120,7 +120,7 @@ def service(output):
         shield = icon(Shield, "Shield Standard\nL3/L4 protection", nodeid="shield")
         waf = icon(
             WAF,
-            "Regional WAF • per IP / 60 s\nGeneral 100 / 1,200 shared\nAssets 480 / 4,800 shared",
+            "Regional WAF\nDefault allow",
             nodeid="waf",
         )
 

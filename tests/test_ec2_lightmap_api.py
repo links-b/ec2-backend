@@ -50,10 +50,9 @@ class LightmapTest(unittest.TestCase):
             db.execute("CREATE TABLE textures (tile,atlas,surface,format,body,etag)")
             db.execute("INSERT INTO textures VALUES (?,?,?,?,?,?)", (TILE, ATLAS, "ground", "ktx2", KTX_MAGIC, TEXTURE))
         self.api = LightmapData(self.root)
-        self.charges = []
 
     def request(self, route, params="", headers=None):
-        return self.api.handle("/v1/lighting/" + route, params, headers or {}, self.charges.append)
+        return self.api.handle("/v1/lighting/" + route, params, headers or {})
 
     def test_discovery_and_bounds(self):
         status, raw, _, _ = self.request("slots")
@@ -62,7 +61,6 @@ class LightmapTest(unittest.TestCase):
         self.assertEqual(len(json.loads(tile_json)["tiles"]), 1)
         _, tile_json, _, _ = self.request("tiles", f"slot={SLOT}&bbox=140,35,141,36")
         self.assertEqual(json.loads(tile_json)["tiles"], [])
-        self.assertEqual(self.charges, [1, 1, 1])
 
     def test_prt_method_is_advertised_even_for_an_empty_viewport(self):
         with sqlite3.connect(self.root / "slots" / f"{SLOT}.sqlite3") as db:

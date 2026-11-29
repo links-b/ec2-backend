@@ -70,7 +70,7 @@ class CatalogLambdaTests(unittest.TestCase):
             root = Path(work)
             (root / "plateau").mkdir()
             (root / "plateau/catalog.json").write_bytes(encode_json(original))
-            _, expected_body, _, expected_headers = MapData(root).handle(route, f"bbox={bbox}", {}, lambda _: None)
+            _, expected_body, _, expected_headers = MapData(root).handle(route, f"bbox={bbox}", {})
         with patch.object(api, "read_catalog", return_value={"plateau": original}):
             reply = api.handler(event, None)
             self.assertEqual(reply["statusCode"], 200)

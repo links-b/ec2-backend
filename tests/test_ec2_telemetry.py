@@ -148,22 +148,22 @@ class TestTelemetryHttp(unittest.TestCase):
             with client.getresponse() as response:
                 return response.status, response.headers, response.read()
 
-    def test_accepts_opt_in_coarse_report_and_uses_separate_budget(self):
+    def test_accepts_repeated_opt_in_coarse_reports(self):
         for report, expected in (
             (LOCATION, (('location', 84, 91, 'ios', 'none'),)),
             (ROUTE, (('route_origin', 84, 91, 'ios', 'shade'), ('route_destination', 85, 92, 'ios', 'shade'))),
+            (LOCATION, (('location', 84, 91, 'ios', 'none'),)),
         ):
-            status, headers, body = self.send(body=json.dumps(report).encode())
+            status, headers, body = self.send(body=json.dumps(report).encode(),
+                                              headers={'Content-Type': 'application/json'})
             self.assertEqual(status, 202)
             self.assertEqual(headers['Cache-Control'], 'private, no-store')
             self.assertEqual(json.loads(body), {'status': 'accepted'})
             self.assertEqual(tuple(key[1:] for key in self.inbox.get(timeout=1)), expected)
-        self.assertEqual(self.send()[0], 429)
         self.assertEqual(self.send('/v1/grid', method='GET')[0], 200)
         self.assertFalse(self.inbox.qsize())
 
-    def test_requires_alb_source_and_exact_path(self):
-        self.assertEqual(self.send(headers={'Content-Type': 'application/json'})[0], 403)
+    def test_requires_exact_path(self):
         self.assertEqual(self.send('/v1/telemetry?unexpected=1')[0], 404)
         self.assertEqual(self.send('/v1/other')[0], 404)
         self.assertEqual(self.send(method='GET')[0], 404)
@@ -178,10 +178,10 @@ class TestTelemetryHttp(unittest.TestCase):
 
     def test_two_slow_bodies_leave_http_workers_for_functional_requests(self):
         admitted = Queue()
-        take = self.server.telemetry_limits.take
+        acquire = self.server.telemetry_body_slots.acquire
 
-        def take_and_signal(identity, cost):
-            accepted = take(identity, cost)
+        def acquire_and_signal(*args, **kwargs):
+            accepted = acquire(*args, **kwargs)
             admitted.put(accepted)
             return accepted
 
@@ -193,7 +193,7 @@ class TestTelemetryHttp(unittest.TestCase):
             self.assertTrue(admitted.get(timeout=2))
             return client
 
-        with patch.object(self.server.telemetry_limits, 'take', side_effect=take_and_signal):
+        with patch.object(self.server.telemetry_body_slots, 'acquire', side_effect=acquire_and_signal):
             with open_stalled(), open_stalled():
                 self.assertEqual(self.send()[0], 503)
                 self.assertEqual(self.send('/v1/grid', method='GET')[0], 200)

@@ -21,15 +21,11 @@ curl --fail-with-body --cacert "$SERVER_CA" \
 
 Read operations use `GET` with query parameters and an empty body. The walking loop job endpoint uses `POST` and `DELETE` with query parameters and an empty body. The optional telemetry endpoint uses `POST` with a JSON body. The request target permits at most 768 encoded bytes. Timestamps in requests are UTC in compact `YYYYMMDDTHHMMSSZ` format and aligned to `:00` or `:30`. Convert to local time only for display. Substitute a currently listed slot for the example timestamps when trying the requests. Responses are private. For transient GET failures, honor `Retry-After` when present, then use exponential backoff with jitter. Telemetry has its own retry rules. Cancel requests for off-screen tiles and coalesce repeated viewport or sample requests.
 
-The same HTTPS hostname applies to every route. AWS WAF applies two independent 60-second rate limits per source IP. The asset limit covers `/v1/osm/{tiles,tile}`, `/v1/plateau/{tiles,mesh,buildings}`, and `/v1/lighting/{slots,tiles,mesh,texture}`. Its default threshold is approximately 480 requests, or 4,800 for approved shared IPv4 egress. The threshold for other requests, including walking routes, loop jobs and place search, is 100 requests, or 1,200 for approved shared IPv4 egress. [AWS WAF rate-based rule behavior](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html)
+The same HTTPS hostname applies to every route. The API has no request-rate quotas.
 
 The ALB invokes Lambda for `GET /v1/grid`, `GET /v1/osm/tiles`, `GET /v1/plateau/tiles`, `GET /v1/snapshots`, `GET /v1/snapshot`, `GET /v1/plateau/buildings`, and `GET /v1/plateau/mesh` with explicit `lod=overview`. The serving instance publishes catalogs and bounded PLATEAU assets to private S3. The ALB also sends place search through Lambda to Amazon Location Service. Full meshes and the remaining endpoints are routed to the EC2 application. The exact telemetry POST uses a separate admission budget on EC2.
 
-For EC2 requests in the asset group, each source IPv4 address refills at 32 asset credits per second up to 128, and the shared asset bucket defaults to 128 credits per second up to 512. Lighting catalogs use one credit. Full PLATEAU meshes, lighting meshes, and lighting textures each use eight. OSM vector tiles use four.
-
-For the other EC2 GETs and route jobs, each source IPv4 address refills at 2 credits per second up to 120, and the production shared bucket refills at 90 credits per second up to 1,800. Raster requests use one credit per source block touched. Ordinary walking routes and walking exploration each use twelve. Environmental walking routes also charge for sampled raster blocks.
-
-The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An EC2 asset budget rejection uses HTTP 429 with `asset_budget_exhausted` and `Retry-After`. Four of the eight production EC2 request workers can serve assets concurrently. A full asset group returns HTTP 503 with `asset_delivery_busy` and `Retry-After: 1`. An asset rate rejection from WAF uses HTTP 429 with `Retry-After: 5`. An edge rejection can arrive during the TLS handshake or as an HTTP response with a different body format. Read the status and content type before decoding.
+The backend returns `{"error":"machine_readable_code"}` for ordinary errors. Four of the eight production EC2 request workers can serve assets concurrently. A full asset group returns HTTP 503 with `asset_delivery_busy` and `Retry-After: 1`. Read the status and content type before decoding.
 
 | Status | Client handling |
 | --- | --- |
@@ -39,7 +35,7 @@ The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An 
 | `413` | Reduce the request size, raster area or source-block count. |
 | `414` | Shorten the URL. Keep search or point batches bounded. |
 | `422` | Check coverage, endpoint snapping, and distance constraints when routing. |
-| `429` | Pause request generation and retry with backoff. |
+| `429` | Check whether a walking loop job is already active from this IPv4 address. |
 | `503` | Treat the service or product as temporarily unavailable. A busy response can have an empty body. |
 
 TLS failures such as an untrusted server certificate may have no HTTP response. The ALB listener exposes the documented `/v1/` routes. The private target uses `/health` for liveness and `/ready` for data readiness.
@@ -176,7 +172,7 @@ Samples retain request order and each point resolves to the cell that contains i
 }
 ```
 
-Use JSON null as missing and show valid zero values separately. Coordinates in the same source block share work. A full 16-point batch spread over 16 blocks uses 48 application credits across three layers.
+Use JSON null as missing and show valid zero values separately. Coordinates in the same source block share work.
 
 ### `GET /v1/region`
 
@@ -386,9 +382,7 @@ On Metal devices supporting `MTLPixelFormat.astc_6x6_srgb`, load the KTX2 contai
 
 Absent exact slots return `404 lighting_slot_not_found`. Absent tiles, surface assets, or atlas revisions return `404 lighting_tile_not_found`. A texture revision that has been replaced returns `404 lighting_texture_revision_not_found`. Invalid query values return `400` with `invalid_lighting_slot`, `invalid_lighting_surface`, `invalid_lighting_atlas`, `invalid_lighting_format`, or `invalid_lighting_revision` as applicable. A temporarily unavailable bake dataset returns `503 lighting_data_unavailable`. Tile catalogs can be refreshed after five minutes. Meshes and revision-pinned texture URLs are privately cacheable for one year and one day respectively, with an immutable directive. Texture URLs without `revision` use a five-minute private cache. The texture revision and HTTP `ETag` bind the encoded bytes to the atlas revision. Send the HTTP `ETag` verbatim as `If-None-Match`. When building a conditional
 request from the bare catalog digest, wrap it in double quotes. Treat texture
-revisions as opaque validation tokens. A conditional request still consumes
-the endpoint's credits, so reuse fresh cache entries and limit simultaneous
-mesh and texture requests to visible tiles.
+revisions as opaque validation tokens. Reuse fresh cache entries and limit simultaneous mesh and texture requests to visible tiles.
 
 The workspace WebGPU viewer applies a display curve that lifts the dark baked
 appearance and softens the brightest sunlit surfaces. It leaves the texture
@@ -520,7 +514,7 @@ Add `profile=shade` to prefer lower modeled direct solar exposure during dayligh
 GET /v1/routes/walking?from_lat=35.68117&from_lon=139.76530&to_lat=35.67655&to_lon=139.75947&profile=shade&slot=20261128T030000Z
 ```
 
-The planner compares the shortest mapped route with up to three alternatives. Each alternative can add up to 35% plus 15 m to that shortest route. The path search has a time and node budget. Each API host admits one environmental route at a time, through a separate admission slot from ordinary walking routes. Retry a busy response after the indicated delay. An alternative with less exposure can win when the saving outweighs its added distance. The planner samples the 1 m raster at intervals up to 8 m along each candidate, merges identical cells, and reads at most 24 source blocks per layer. The request costs 12 walking credits plus one per source block per layer read. For each active objective, the shortest route and every compared alternative need at least 80% valid samples. The scoring formula uses distance multiplied by one plus 1.4 times the average solar penalty and 0.35 times the average wind penalty. A per-point solar penalty is direct solar divided by 1,000 W/m², capped at one. The wind penalty uses absolute vertical wind divided by 500 mm/s, capped at one. A missing cell adds the maximum penalty for that objective. The shortest route remains available when meaningful comparisons cannot be made. Use invalid-profile and slot errors `400 invalid_walking_profile`, `400 invalid_snapshot`, and `404 snapshot_unavailable` as documented above.
+The planner compares the shortest mapped route with up to three alternatives. Each alternative can add up to 35% plus 15 m to that shortest route. The path search has a time and node budget. Each API host admits one environmental route at a time, through a separate admission slot from ordinary walking routes. Retry a busy response after the indicated delay. An alternative with less exposure can win when the saving outweighs its added distance. The planner samples the 1 m raster at intervals up to 8 m along each candidate, merges identical cells, and reads at most 24 source blocks per layer. For each active objective, the shortest route and every compared alternative need at least 80% valid samples. The scoring formula uses distance multiplied by one plus 1.4 times the average solar penalty and 0.35 times the average wind penalty. A per-point solar penalty is direct solar divided by 1,000 W/m², capped at one. The wind penalty uses absolute vertical wind divided by 500 mm/s, capped at one. A missing cell adds the maximum penalty for that objective. The shortest route remains available when meaningful comparisons cannot be made. Use invalid-profile and slot errors `400 invalid_walking_profile`, `400 invalid_snapshot`, and `404 snapshot_unavailable` as documented above.
 
 The response echoes the requested `profile` and includes `features[0].properties.environment` for the two environmental profiles.
 
@@ -616,7 +610,7 @@ Submit with the existing `from_lat`, `from_lon`, and `distance_m` fields. Option
 
 - A queued or running job returns `202` and `{"id":"…","status":"queued"}` or `{"id":"…","status":"running"}`, with `Location` and `Retry-After: 1`. Poll the returned resource at the indicated pace.
 - A completed job returns `200` and the same GeoJSON response as the synchronous loop endpoint. A worker failure returns its HTTP status and a JSON body with `status: "failed"` and `error`. Stop polling a terminal response, including a terminal `503`.
-- An unknown, expired, or out-of-scope ID returns `404 route_job_not_found`. Reusing an ID with different input returns `409 route_job_request_mismatch`. Each source IPv4 address may have one active job at a time (`429 route_job_already_active`), and the host queues at most four pending jobs (`503 route_job_queue_full`). Each new job costs 12 request credits. Polling, cancellation and idempotent replay cost one credit each.
+- An unknown, expired, or out-of-scope ID returns `404 route_job_not_found`. Reusing an ID with different input returns `409 route_job_request_mismatch`. Each source IPv4 address may have one active job at a time (`429 route_job_already_active`), and the host queues at most four pending jobs (`503 route_job_queue_full`).
 - Send `DELETE` to abandon a job, even if the submit response was lost. The server returns `204`, discards queued work and stops a running search at a bounded search checkpoint. Cancelled polls return `409 route_job_cancelled` with `status: "failed"`.
 
 The serving host keeps job state in process memory for up to five minutes after completion or cancellation, subject to a bounded per-source-IP and host history. Restarting the serving process loses outstanding jobs. Start a new job if the user requests another search after an expired or lost job.
@@ -681,11 +675,8 @@ The API exposes write-only counters. After consent is withdrawn, stop sending an
 | `400`, `404`, `413`, `415`, `417` | Correct the contract or treat telemetry as disabled at the edge. |
 | `403` | Check the request path and edge policy. |
 | `408` | Stop sending the stalled request. |
-| `429`, `503` | Drop this observation. Honor any `Retry-After` when scheduling future observations and continue the main app flow. |
+| `503` | Drop this observation. Honor any `Retry-After` when scheduling future observations and continue the main app flow. |
 
 Do not retry a report when its outcome is unknown, as a duplicate increments
-the same aggregate again. Each source IPv4 address has a burst of 2 reports and
-refills one per 30 seconds, shared across both event types. The API host
-allows a global burst of 16 and refills four reports per second independently
-of the functional route budget. On iOS, use the existing HTTPS URLSession for
+the same aggregate again. On iOS, use the existing HTTPS URLSession for
 asynchronous submissions. Stop sending when the user revokes consent.

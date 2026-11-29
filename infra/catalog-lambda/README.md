@@ -43,7 +43,7 @@ validates a smaller bound to leave room for headers and JSON encoding.
    `RouteStage=off` until AWS reports that the alias registration exists. Then
    set `RouteStage=pilot` and test the same HTTPS GET requests with and without
    the `X-Regional-Catalog-Pilot: lambda-v1` header. The pilot header selects a
-   route after the normal listener authentication and WAF. Check payload parity,
+   route through the HTTPS listener and WAF. Check payload parity,
    normal query errors, and that each target accepts HTTPS without a client certificate.
 6. Set `RouteStage=live` after those checks. Verify the exact three paths and an
    EC2-only path such as `/v1/samples`. To roll back, set `RouteStage=off` to

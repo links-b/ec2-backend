@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 from urllib.parse import urlencode
 
 import ec2_region_api as api
@@ -34,7 +34,7 @@ class IOSApiTests(unittest.TestCase):
             api.Region.parse(urlencode(dict(arguments, lon='nan', lat=lat)), end)
         self.assertEqual(error.exception.status, 400)
 
-    def test_samples_bucket_charged_per_distinct_block_and_missing_is_null(self):
+    def test_samples_merge_reads_by_block_and_preserve_missing_values(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
             slot = name_at(current_slot())
@@ -42,11 +42,10 @@ class IOSApiTests(unittest.TestCase):
             (root / slot / 'index.json').write_text('{}')
             handler = object.__new__(api.Handler)
             handler.server = SimpleNamespace(root=root)
-            handler.charge = Mock()
             points = ';'.join(','.join(map(str, cell_center(row, col)))
                               for row, col in ((170002, 180003), (170004, 180005), (170004, 180005)))
-            with patch.object(api, 'read_points', return_value=[{'uv': None, 'solar': 0, 'wind': -12}] * 3):
-                status, payload, _, _ = handler.samples(urlencode({'points': points}), b'certificate')
+            with patch.object(api, 'read_points', return_value=[{'uv': None, 'solar': 0, 'wind': -12}] * 3) as read:
+                status, payload, _, _ = handler.samples(urlencode({'points': points}))
             self.assertEqual(status, 200)
             body = json.loads(payload)
             self.assertEqual(body['slot_utc'], slot)
@@ -54,7 +53,7 @@ class IOSApiTests(unittest.TestCase):
             self.assertIsNone(body['samples'][0]['uv_percent'])
             self.assertEqual(body['samples'][0]['direct_solar_w_m2'], 0)
             self.assertEqual(body['samples'][0]['vertical_wind_mm_s'], -12)
-            handler.charge.assert_called_once_with(b'certificate', 3)
+            self.assertEqual(len(read.call_args.args[1]), 1)
 
     def test_point_groups_split_at_pack_and_block_edges(self):
         self.assertEqual(len(point_blocks([(9999, 9999), (10000, 10000), (10256, 10000)])), 3)
@@ -68,23 +67,20 @@ class IOSApiTests(unittest.TestCase):
         self.assertGreater(api.sample_data(location, cell, values, noon_jst)['sun_elevation_deg'], 0)
         self.assertLess(api.sample_data(location, cell, values, night_jst)['sun_elevation_deg'], 0)
 
-    def test_geojson_and_cached_assets_keep_the_common_authentication_boundary(self):
+    def test_geojson_and_cached_assets_are_public(self):
         with TemporaryDirectory() as temporary:
             with api.RegionalServer(('127.0.0.1', 0), Path(temporary), 4) as server:
                 worker = Thread(target=server.serve_forever, daemon=True)
                 worker.start()
-                address = '192.0.2.10'
 
-                def request(path, authenticated=True):
+                def request(path):
                     with closing(HTTPConnection('127.0.0.1', server.server_port, timeout=2)) as conn:
-                        conn.request('GET', path, headers={api.CLIENT_IP_HEADER: address} if authenticated else {})
+                        conn.request('GET', path)
                         response = conn.getresponse()
                         return response.status, response.headers, response.read()
 
                 try:
                     with patch.object(server.pedestrian, 'route', return_value={'type': 'FeatureCollection'}) as route:
-                        self.assertEqual(request(api.ROUTE_PATH, False)[0], 403)
-                        route.assert_not_called()
                         status, headers, body = request(api.ROUTE_PATH + '?from_lat=35.7')
                         route.assert_called_once()
                         query, environment = route.call_args.args

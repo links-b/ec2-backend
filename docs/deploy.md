@@ -30,11 +30,10 @@ GitHubのロールはこのリポジトリの `main` の不変Subjectを信頼�
 
 | Component | Production release path | Activation and verification |
 | --- | --- | --- |
-| Raster compute and regional API | [EC2 workflow](../.github/workflows/ec2.yml) after protected-main merge | Verify both SSM targets, the authenticated API and the 48-slot raster window. |
+| Raster compute and regional API | [EC2 workflow](../.github/workflows/ec2.yml) after protected-main merge | Verify both SSM targets, the HTTPS API and the 48-slot raster window. |
 | Source collector | [Collector workflow](../.github/workflows/collector.yml) and its dedicated SSM document | Verify the upstream observation and archive publication timestamps. |
 | ALB catalog and asset Lambda | [Catalog workflow](../.github/workflows/catalog-lambda.yml) | Probe the candidate before promoting the live alias. |
 | Walking loop jobs | The EC2 workflow ships the worker. Apply the regional ALB stack with the exact `POST`/`DELETE` loop job listener rule. | Use the same source IPv4 address to submit, poll and cancel. Verify job ID isolation from a different source IPv4 address and confirm synchronous one-way routes still respond. |
-| Map and lighting asset limits | The EC2 workflow ships the application budgets. The operator updates the regional ALB stack to split the WAF budgets. | Verify the independent rate rules and authenticated asset and route responses. [Asset budget rollout](#asset-budget-rollout) |
 | Lighting EC2 and texture encoder | The EC2 workflow publishes the bake application pointer. The operator applies the encoder CloudFormation stack using a checksummed ZIP. | Update the coordinator and encoder together when the codec revision changes. Run a private single-tile canary before switching the bake worker configuration. |
 | Aurora DSQL telemetry | The EC2 workflow ships the API writer. The operator applies the telemetry stack, schema, and systemd configuration. | Verify a synthetic observation through the private API and remove its rows. Enable or disable the exact POST listener rule through the stack. |
 
@@ -54,36 +53,14 @@ SQL grants, application smoke test, ingress activation and retention during a
 rollback. Changes to those stacks are outside the protected-main application
 workflows.
 
-## Asset budget rollout
-
-1. Deploy the EC2 application through the protected-main workflow. An existing
-   host uses the new application defaults for the asset budget. The systemd unit
-   records the same values for new hosts. Check the SSM result and verify that an
-   authenticated `GET /v1/lighting/slots` succeeds.
-2. Save the deployed regional edge template and parameters, then review a
-   CloudFormation change set for `infra/regional-api/alb.yaml`. Keep the existing
-   parameter values, including the target group, trust store bundle version,
-   and approved shared egress CIDRs. The new asset limits default to 480 and
-   4,800 requests per source IP in 60 seconds. Apply the change set after
-   confirming the existing ALB, listener, and trust store are retained.
-3. Confirm that the asset-only WAF rules and the rules for all other requests
-   are active. With one HTTPS test client, fetch visible 2D and 3D textures
-   and meshes, and verify walking routes, loop job polling, and place search
-   during asset downloads. Compare asset WAF blocks, EC2 asset `429` and `503`
-   responses, and the rate and latency of walking and search responses.
-
-For a rollback, restore the previous edge template with its original parameters
-and use the previous verified EC2 release if the application change also needs
-to be reverted. WAF rate counters reset when a rule's settings change.
-
 ## HTTPS-only edge rollout
 
 For an existing mTLS deployment, first enable ALB X-Forwarded-For append mode
 with client ports disabled. Deploy the EC2 and Lambda handlers, then apply the
-regional ALB template with `RequireClientCertificate=false`. The WAF
-rate-limits the original network source and the private EC2 uses the final
-address appended by the ALB. Validate a request with the server CA and no
-client identity from each serving path. The trust store is retained for edge
+regional ALB template with `RequireClientCertificate=false`. The regional WAF
+ACL retains its default allow action with an empty rule list. The private EC2
+uses the final address appended by the ALB for loop job ownership. Verify
+requests from each serving path with the server CA and no client credentials. The trust store is retained for edge
 rollback with `RequireClientCertificate=true`.
 [AWS ALB forwarded headers](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html)
 

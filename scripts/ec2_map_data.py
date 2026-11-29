@@ -94,26 +94,21 @@ class MapData:
     def __init__(self, root):
         self.root = Path(root)
 
-    def handle(self, path, query, headers, charge):
+    def handle(self, path, query, headers):
         try:
             # Interpret both metadata and the associated blob in the same generation.
             release = self.root.resolve(strict=True)
             if path == "/v1/plateau/tiles":
-                charge(1)
                 return self.plateau_tiles(release / "plateau", query, headers)
             if path == "/v1/plateau/mesh":
-                charge(8)
                 return self.mesh(release / "plateau", query, headers)
             if path == "/v1/plateau/buildings":
-                charge(6)
                 return self.buildings(release / "plateau", query, headers)
             if path == "/v1/osm/tiles":
-                charge(1)
                 read_query(query, set())
                 document = metadata((release / "osm/tiles.json").resolve(strict=True))
                 return response(encode_json(document), "application/json", headers, 300)
             if path == "/v1/osm/tile":
-                charge(4)
                 return self.osm_tile(release / "osm", query, headers)
         except (OSError, sqlite3.Error, ValueError) as exc:
             raise MapDataError(503, "map_data_unavailable") from exc
