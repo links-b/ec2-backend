@@ -41,6 +41,16 @@ jobs:
           PYTHONPATH=scripts uv run --no-sync python -c "import clouds, ec2_collect, ec2_cpu_archive, ec2_ingest"
           uv run --no-sync python -m unittest discover -s infra/deploy
           uv run --no-sync python -m unittest discover -s infra/split
+      - name: Solve a CFD patch in the Lambda runtime
+        run: |
+          bash infra/cfd-lambda/build.sh "$RUNNER_TEMP/cfd-lambda.zip"
+          unzip -q "$RUNNER_TEMP/cfd-lambda.zip" -d "$RUNNER_TEMP/cfd-lambda"
+          docker run --rm --network none --env PYTHONPATH=/var/task --env PYTHONDONTWRITEBYTECODE=1 \
+            --env OPENBLAS_NUM_THREADS=1 --entrypoint /var/lang/bin/python3.12 \
+            -v "$RUNNER_TEMP/cfd-lambda:/var/task:ro" -v "$PWD/infra/cfd-lambda/smoke.py:/tmp/cfd-smoke.py:ro" \
+            --workdir /var/task \
+            public.ecr.aws/lambda/python@sha256:ad2f55fe2cf91a997bc986410cab85a41b7c7bae65ba881e69173a76d022133e \
+            /tmp/cfd-smoke.py
       - name: Boot and probe the offline EC2 release
         run: |
           bash infra/deploy/build-release.sh "$RUNNER_TEMP/backend-test.tar.gz"

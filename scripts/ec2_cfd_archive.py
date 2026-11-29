@@ -1,7 +1,7 @@
 """Generate nested PLATEAU CFD wind tiles and overlay them on a 1 m raster."""
 
 import argparse
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from datetime import datetime
 from hashlib import sha256
 import json
@@ -12,18 +12,13 @@ import time
 import numpy as np
 import warp as wp
 
-from ec2_cfd import solve
+from ec2_cfd_offload import BUCKET, DEFAULT_PATCHES, MAX_PATCHES, offload
+from ec2_cfd_patch import BLEND, CELL, CORE, HALO, MAX_STEPS, PATCH_SIZE, PLATEAU_NODATA, SIDE, solve_patch
 from ec2_cfd_tile import building_heights, weather_at
-from ec2_format import WORLD
+from ec2_format import INTERVAL, WORLD
 from mesh_scene import MESH_DIR
 from regional_store import NORTH, WEST
 
-CELL = 8  # Finite-volume grid, m.
-CORE = 128  # Interior cells per side, covering 1024 m.
-HALO = 24
-BLEND = 8
-PLATEAU_NODATA = -32768
-PATCH_SIZE = CORE + 2 * BLEND
 _WORKER = None
 
 
@@ -51,18 +46,17 @@ def _initialize(manifest, cache, weather, stamp, steps):
     _WORKER = manifest, cache, weather, stamp, steps
 
 
-def _solve_patch(task):
-    manifest, cache, weather, stamp, steps = _WORKER
+def _prepare_patch(task):
+    manifest, cache, weather, stamp, _ = _WORKER
     row, col = task
-    side = CORE + 2 * HALO
     west, north = WEST + (col - HALO) * CELL, NORTH + (row - HALO) * CELL
     cached = cache / f"{row}-{col}.npy"
     try:
         roofs = np.load(cached, allow_pickle=False)
-        if roofs.shape != (side, side):
+        if roofs.shape != (SIDE, SIDE):
             raise ValueError("Invalid cached CFD geometry dimensions")
     except FileNotFoundError:
-        roofs, _ = building_heights(west, north, (side, side), CELL, manifest)
+        roofs, _ = building_heights(west, north, (SIDE, SIDE), CELL, manifest)
         with NamedTemporaryFile(dir=cache, prefix=cached.stem, suffix=".part", delete=False) as output:
             tmp = Path(output.name)
             try:
@@ -72,24 +66,51 @@ def _solve_patch(task):
             finally:
                 tmp.unlink(missing_ok=True)
     if not np.any(roofs):
-        return (task, None, None)
-    east, south, vertical = weather_at(weather, stamp, WEST + (col + CORE / 2) * CELL,
-                                       NORTH + (row + CORE / 2) * CELL)
-    n_layers = max(24, int(np.ceil(roofs.max() / CELL)) + 8)
-    for limit in (180, 400):
-        try:
-            result = solve(roofs, east, south, background_vertical=vertical, cell_m=CELL,
-                           layers=n_layers, steps=steps, pressure_iterations=limit)
-        except RuntimeError:
-            continue
-        if result.final_divergence_rms <= max(1e-5, result.initial_divergence_rms * .01):
-            cut = slice(HALO - BLEND, HALO + CORE + BLEND)
-            return ((row - BLEND, col - BLEND), result.vertical_mm_s[cut, cut].copy(),
-                    (result.initial_divergence_rms, result.final_divergence_rms))
-    return (task, None, "continuity")
+        return None
+    wind = weather_at(weather, stamp, WEST + (col + CORE / 2) * CELL,
+                      NORTH + (row + CORE / 2) * CELL)
+    return roofs, wind
 
 
-def make_overlay(weather, stamp, *, workers, cache, steps=10, around=None):
+def _solve_patch(task):
+    data = _prepare_patch(task)
+    if data is None:
+        return task, None, None
+    return solve_patch(task, *data, _WORKER[-1])
+
+
+def _solve_prepared(entry):
+    task, data = entry
+    return solve_patch(task, *data, _WORKER[-1])
+
+
+def _compute_patches(pool, plan, bucket, limit, stamp, steps):
+    if not bucket:
+        return list(pool.map(_solve_patch, plan))
+
+    # Sample across the domain and let EC2 run the rest while Lambda drains.
+    count = min(limit, len(plan))
+    selected = [plan[len(plan) * i // count] for i in range(count)]
+    chosen = set(selected)
+    prepared = {task: data for task, data in zip(
+        selected, pool.map(_prepare_patch, selected), strict=True) if data is not None}
+    local = [task for task in plan if task not in chosen]
+    with ThreadPoolExecutor(max_workers=1) as transfer:
+        remote = transfer.submit(offload, bucket, prepared, int(stamp), steps)
+        outcomes = dict(zip(local, pool.map(_solve_patch, local), strict=True))
+        outcomes.update(remote.result())
+    pending = {task: data for task, data in prepared.items() if task not in outcomes}
+    outcomes.update(zip(pending, pool.map(_solve_prepared, pending.items()), strict=True))
+    print(f"CFD Lambda {len(prepared)-len(pending)}/{len(prepared)} completed, "
+          f"{len(pending)} local fallback", flush=True)
+    return [outcomes.get(task, (task, None, None)) for task in plan]
+
+
+def make_overlay(weather, stamp, *, workers, cache, steps=10, around=None, offload_bucket=None,
+                 offload_patches=DEFAULT_PATCHES):
+    if offload_bucket and (not BUCKET.fullmatch(offload_bucket) or not 1 <= offload_patches <= MAX_PATCHES
+                           or not 1 <= steps <= MAX_STEPS or stamp != int(stamp) or stamp % INTERVAL):
+        raise ValueError("Invalid CFD offload configuration")
     manifest_path = MESH_DIR / "manifest.json"
     manifest_bytes = manifest_path.read_bytes()
     manifest = json.loads(manifest_bytes)["tiles"]
@@ -111,7 +132,7 @@ def make_overlay(weather, stamp, *, workers, cache, steps=10, around=None):
     with ProcessPoolExecutor(max_workers=workers, initializer=_initialize,
                              initargs=(manifest, cache, weather, stamp, steps)) as pool:
         results, failed = [], []
-        for origin, wind, diagnostic in pool.map(_solve_patch, plan):
+        for origin, wind, diagnostic in _compute_patches(pool, plan, offload_bucket, offload_patches, stamp, steps):
             if wind is not None:
                 results.append((origin, wind, diagnostic))
             elif diagnostic is not None:
@@ -206,6 +227,8 @@ def main():
     parser.add_argument("--time", type=datetime.fromisoformat, required=True)
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--steps", type=int, default=10)
+    parser.add_argument("--offload-bucket")
+    parser.add_argument("--offload-patches", type=int, default=DEFAULT_PATCHES)
     parser.add_argument("--cache", type=Path, default=Path("inputs/cfd-roofs"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--around", nargs=3, type=int, metavar=("ROW", "COL", "METERS"))
@@ -214,7 +237,8 @@ def main():
         parser.error("Require a timezone and a positive worker count")
     start = time.monotonic()
     overlay = make_overlay(args.weather, args.time.timestamp(), workers=args.workers,
-                           cache=args.cache, steps=args.steps, around=args.around)
+                           cache=args.cache, steps=args.steps, around=args.around,
+                           offload_bucket=args.offload_bucket, offload_patches=args.offload_patches)
     overlay.save(args.output)
     wind = overlay.wind[overlay.wind != PLATEAU_NODATA]
     print(json.dumps({

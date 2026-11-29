@@ -20,6 +20,7 @@ from ec2_archive_audit import save_audit
 from ec2_backfill import restore_replay
 from ec2_blocks import BLOCK, dimension, pack_name, read_block, write_pack
 from ec2_cfd_archive import WindOverlay, make_overlay
+from ec2_cfd_offload import BUCKET, DEFAULT_PATCHES, MAX_PATCHES
 from ec2_cfd_regional import project_regional
 from ec2_weather_input import read_cloud, read_jma
 from ec2_format import (FRAMES, INPUTS, INTERVAL, LAYERS, TILE, current_slot, name_at,
@@ -187,7 +188,8 @@ def write_group(pool, group, path, night_reference):
 
 
 def frame(stamp, workers, destination=FRAMES, cloud_file=None, archived_weather=None,
-          night_reference=None, stop_at=None, cfd_workers=0):
+          night_reference=None, stop_at=None, cfd_workers=0, cfd_offload_bucket=None,
+          cfd_offload_patches=DEFAULT_PATCHES):
     global CFD
     path = destination / name_at(stamp)
     path.mkdir(parents=True, exist_ok=True)
@@ -230,7 +232,8 @@ def frame(stamp, workers, destination=FRAMES, cloud_file=None, archived_weather=
     elif run_cfd:
         began = time.monotonic()
         source = raw_weather if raw_weather.is_file() else INPUTS / "jma-msm.npz"
-        CFD = make_overlay(source, stamp, workers=cfd_workers, cache=INPUTS / "cfd-roofs")
+        CFD = make_overlay(source, stamp, workers=cfd_workers, cache=INPUTS / "cfd-roofs",
+                           offload_bucket=cfd_offload_bucket, offload_patches=cfd_offload_patches)
         CFD.save(overlay_path)
         print(f"CFD {path.name} {len(CFD.wind)}/{CFD.planned} patches seconds={time.monotonic()-began:.2f}",
               flush=True)
@@ -369,6 +372,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=64)
     parser.add_argument("--cfd-workers", type=int, default=int(os.environ.get("TOKYO_CFD_WORKERS", "0")))
+    parser.add_argument("--cfd-offload-bucket", default=os.environ.get("TOKYO_CFD_OFFLOAD_BUCKET"))
+    parser.add_argument("--cfd-offload-patches", type=int,
+                        default=os.environ.get("TOKYO_CFD_OFFLOAD_PATCHES", DEFAULT_PATCHES))
     parser.add_argument("--benchmark", action="store_true")
     parser.add_argument("--bench-size", type=int, default=TILE)
     parser.add_argument("--once", action="store_true")
@@ -383,6 +389,11 @@ def main():
         parser.error("CFD worker count must be between zero and --workers")
     if args.replay and (args.once or args.benchmark or args.cloud):
         parser.error("--replay uses a directory of complete historical inputs")
+    if args.cfd_offload_bucket and (not args.cfd_workers or not BUCKET.fullmatch(args.cfd_offload_bucket)
+                                    or not 1 <= args.cfd_offload_patches <= MAX_PATCHES):
+        parser.error("CFD offload requires a bucket, enabled CFD, and a valid patch count")
+    cfd_options = {"cfd_workers": args.cfd_workers, "cfd_offload_bucket": args.cfd_offload_bucket,
+                   "cfd_offload_patches": args.cfd_offload_patches}
     if args.validation and not args.once:
         parser.error("--validation requires --once")
     if args.stamp and not (args.once or args.benchmark):
@@ -403,10 +414,10 @@ def main():
         return
     if args.once:
         if args.validation:
-            frame(stamp, args.workers, Path("validation"), args.cloud, cfd_workers=args.cfd_workers)
+            frame(stamp, args.workers, Path("validation"), args.cloud, **cfd_options)
         else:
             with slot_lock(stamp):
-                frame(stamp, args.workers, cloud_file=args.cloud, cfd_workers=args.cfd_workers)
+                frame(stamp, args.workers, cloud_file=args.cloud, **cfd_options)
         return
     while True:
         stamp = current_slot()
@@ -414,7 +425,7 @@ def main():
         try:
             with slot_lock(stamp):
                 completed = (FRAMES / name_at(stamp) / "index.json").is_file()
-                frame(stamp, args.workers, cfd_workers=args.cfd_workers)
+                frame(stamp, args.workers, **cfd_options)
                 if not completed and (FRAMES / name_at(stamp) / "index.json").is_file():
                     save_audit(FRAMES, stamp)
             repair_history(stamp, args.workers)
