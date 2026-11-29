@@ -15,6 +15,7 @@ from diagrams.aws.database import Aurora
 from diagrams.aws.general import Client, InternetAlt1
 from diagrams.aws.integration import EventbridgeScheduler, SQS
 from diagrams.aws.management import Cloudformation, Cloudwatch, SystemsManager
+from diagrams.aws.ml import Bedrock
 from diagrams.aws.network import ALB, Privatelink, VPC
 from diagrams.aws.security import IAMAWSSts, IAMRole, Shield, WAF
 from diagrams.aws.storage import S3
@@ -50,6 +51,7 @@ NETWORK = {"bgcolor": "#f3f7fc", "color": "#849fba", "fontcolor": "#284767"}
 ZONE = {"bgcolor": "#e9f0f8", "color": "#a2b9cf", "fontcolor": "#284767"}
 CATALOG = "#8b56aa"
 TELEMETRY = "#287561"
+RANKING = "#11677a"
 
 
 class AmazonLocationService(Node):
@@ -144,6 +146,7 @@ def service(output):
                 compute = icon(EC2, "UV, shortwave + CFD\nc6a.32xlarge", nodeid="compute")
                 baker = icon(EC2, "CPU PRT lighting\nc7i.24xlarge", nodeid="baker")
                 sql_endpoint = icon(Privatelink, "DSQL PrivateLink\nTCP 5432", nodeid="sql_endpoint")
+                relay_endpoint = icon(Privatelink, "Lambda PrivateLink\nTCP 443", nodeid="relay_endpoint")
             endpoint = icon(VPC, "S3 gateway endpoint", nodeid="gateway")
 
         with Cluster("Private S3 data", graph_attr=NETWORK):
@@ -166,6 +169,8 @@ def service(output):
             "Amazon Location Service\nPlaces V2",
             nodeid="places",
         )
+        relay = icon(Lambda, "Landmark ranking relay\nTokyo", nodeid="relay")
+        bedrock = icon(Bedrock, "Amazon Bedrock\nClaude Sonnet 4.5 • US profile", nodeid="bedrock")
         logs = icon(Cloudwatch, "CloudWatch\nLambda logs", nodeid="cloudwatch")
 
         protection(shield, edge, "managed protection")
@@ -213,6 +218,9 @@ def service(output):
         flow(collector, ingest, "SigV4 inputs")
         flow(compute, endpoint, "read inputs\npublish slots", both=True)
         flow(baker, endpoint, "read inputs\npublish lighting", both=True)
+        flow(api, relay_endpoint, "Signed Invoke", both=True, color=RANKING)
+        flow(relay_endpoint, relay, "Public OSM landmark fields", both=True, color=RANKING)
+        flow(relay, bedrock, "Signed HTTPS • Converse", both=True, color=RANKING)
         flow(api, sql_endpoint, "Async coarse counters", color=TELEMETRY)
         flow(sql_endpoint, counts, "TLS + IAM DB auth", both=True, color=TELEMETRY)
         flow(api, endpoint, "verify and mirror")

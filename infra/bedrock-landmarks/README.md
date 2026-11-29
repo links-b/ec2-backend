@@ -1,40 +1,40 @@
-# Walking landmark ranking
+# Walking landmark ranking relay
 
-The EC2 regional API searches the existing OSM place index for public-facing
-landmarks near the requested walking distance. It checks a shortlist against
-the directed walking graph and ranks reachable candidates with Amazon Bedrock
-Converse. Only ordinal IDs, public names and categories, and rounded distance
-errors enter the prompt. Origin and destination coordinates, client
-identifiers, and route geometries stay on the API host. Bedrock can order the
-validated IDs. Any other output triggers the local distance-based ranking.
+The EC2 regional API checks public OSM landmarks against the directed walking
+graph. It sends only ordinal IDs, public names and categories, and rounded
+distance errors to a Tokyo Lambda through a Lambda interface VPC endpoint.
+The relay checks those fields and invokes Claude Sonnet 4.5 using the fixed
+`us.anthropic.claude-sonnet-4-5-20250929-v1:0` profile. Lambda uses its managed
+network and signed HTTPS to call the US Bedrock Runtime. The US profile can run
+in Virginia, Ohio, or Oregon. Origin and destination coordinates, client
+identifiers, and route geometry stay on the API host. [Bedrock model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-4-5.html)
 
-## Activation
+The endpoint allows only the serving instance role to invoke the relay. The
+serving role grant requires this VPC endpoint. There is no Lambda function URL or
+public application listener. The relay role can invoke only the selected
+inference profile and its model destinations. The regional API still uses local
+ranking whenever the relay cannot rank the shortlist. [Lambda PrivateLink](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-endpoints.html)
 
-1. Verify that AWS Organizations permits `bedrock:InvokeModel` on the
-   `us.anthropic.claude-sonnet-4-5-20250929-v1:0` profile from `us-east-1`.
-   On the Workshop Studio account, Converse succeeded from `us-east-1`, while
-   the equivalent Japan profile was denied by the organization policy. The
-   US profile routes public landmark fields to Virginia, Ohio, or Oregon.
-   AWS lists April 8, 2027 as the model's end-of-life date.
-   [Claude Sonnet 4.5 model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-4-5.html)
-2. Deploy [aws.yaml](aws.yaml) in Tokyo with the existing serving host's VPC,
-   private subnet, security group, and role. It uses cross-region PrivateLink
-   to the US East Bedrock Runtime. The deploy role needs
-   `vpce:AllowMultiRegion`, and the VPC needs DNS support and DNS hostnames.
-   Before activating ranking, confirm that
-   `bedrock-runtime.us-east-1.amazonaws.com` resolves to the endpoint's
-   private IP on the API host and that Converse succeeds under its instance role.
-   [Cross-region AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/aws-services-cross-region-privatelink-support.html)
-3. Deploy the application through the protected-main workflow. Set
-   `Environment=TOKYO_WALK_BEDROCK_ENABLED=1` in the root-owned drop-in for
-   `tokyo-regional-api.service`. Reload systemd and restart the service.
-4. Call the existing authenticated walking exploration route with a one-way
-   example around Tokyo Station. Verify multiple candidates and
-   `destination_selection: "bedrock"`. Check that a loop and the original
-   two-point endpoint still work.
+## Release and activation
 
-For rollback, remove the environment setting and restart the API. The
-validated shortlist then uses deterministic distance-based ordering. A walk
-without eligible named landmarks uses the existing network exploration.
-The [API contract](../../docs/api.md#get-v1routeswalkingexplore) describes
-the selection markers.
+1. Zip `handler.py` at the root of the archive (`zip -X -j relay.zip handler.py`).
+   Upload to the private Tokyo deployment artifact bucket at
+   `bedrock-landmarks/<sha256-of-zip>.zip` with `If-None-Match: *`.
+2. Deploy [aws.yaml](aws.yaml) in Tokyo with the serving host's VPC, private
+   subnet, security group, and role, plus the bucket and archive key. Use
+   `CAPABILITY_IAM`. Use the existing production relay stack for updates.
+3. On the serving EC2, confirm that `lambda.ap-northeast-1.amazonaws.com`
+   resolves to the endpoint's private IP. Use the instance role to invoke the
+   output `RelayFunctionArn` with two synthetic public landmark records and
+   verify that the response returns both ordinal IDs.
+4. Deploy the backend from protected main. Set
+   `TOKYO_WALK_BEDROCK_ENABLED=1` and
+   `TOKYO_WALK_BEDROCK_RELAY_ARN=<RelayFunctionArn>` in a root-owned systemd
+   drop-in for `tokyo-regional-api.service`. Reload systemd and restart the API.
+5. Call the authenticated walking exploration endpoint near Tokyo Station and
+   verify multiple candidates and `destination_selection: "bedrock"`. Check
+   the loop and two-point routes too.
+
+For rollback, remove the systemd drop-in and restart the API. The verified
+shortlist then uses local distance-based ordering. With no eligible named
+landmarks, the API uses network exploration. See the [API contract](../../docs/api.md#get-v1routeswalkingexplore).
