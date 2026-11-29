@@ -39,7 +39,7 @@ def host_configuration():
     runtime = Path('/srv/tokyo-compute/runtime/bin/python3.11')
     if role == 'lighting':
         return Path('/srv/tokyo-lighting/runtime/bin/python3.11'), ('tokyo-lighting-bake.timer',), (
-            'ec2_run_lightmaps', 'xatlas')
+            'ec2_run_lightmaps', 'ec2_lightmap_prt', 'xatlas')
     if role == 'serve':
         return Path('/srv/tokyo-serve/runtime/bin/python3.11'), SERVE_SERVICES, SERVE_MODULES
     modules = ('ec2_cpu_archive', 'ec2_ingest')

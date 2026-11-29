@@ -12,6 +12,39 @@ Stage the canonical inputs at \`incoming/bootstrap/\` and the pinned KTX-Softwar
 
 The worker picks up the promoted production GitHub release from the fixed install helper. It takes a shared lease on that release for a running bake. The verified one-time source bundle is available before the first promoted release.
 
+
+## PRT releases
+
+The production lighting publisher uses CPU precomputed radiance transfer
+(PRT). It filters a 256² ground indirect-light cache and rebuilds ground
+direct shadows at 1024² with eight samples per texel. Building UVs and mesh
+identifiers are reused. Three solar directions at 11:00, 13:00 and 15:00 JST
+on the 15th of the month parameterize the indirect solar term. The sky and
+solar transfer use 64 samples and a maximum of eight bounces. The CPU worker
+traces direct light against the complete PLATEAU mesh using the requested
+slot and weather for each tile.
+
+The initial monthly transfer build is potentially hours long. Subsequent
+bakes reuse the checksummed mesh and code generation and the stored
+coefficients. The worker retains two transfer generations. A publication
+fails before updating the pointer unless every expected tile and all four
+texture variants exist and archive sizes fit the serving limits.
+
+Lighting releases keep serving through the existing authenticated API. A
+complete same-slot bake atomically replaces that slot with a new manifest
+and texture revisions. The newest compatible prior slot is retained, then
+ages out under normal retention. Historical same-slot replay requires its
+frozen weather and must preserve the newest published slot. Replaying the
+currently published slot before the first new slot is the supported
+migration path. A partial run with `--tile` is local-only.
+
+For a manual production cutover, refresh the root-owned lighting wrapper
+using `install-service.sh` after deploying the protected application release.
+A new `published-prt` marker allows an earlier path-traced same-slot bake to
+be refreshed. Keep the existing timer and archival data in place until the
+new slot is verified. Use `TOKYO_LIGHTING_METHOD=path-tracing` to select the
+previous worker method for the next bake. The API reports each slot's model.
+
 ## Daily operation
 
 Install the services with [install-service.sh](install-service.sh), specifying the ingest bucket. Set \`EnableDailyWake=true\` in CloudFormation and enable \`tokyo-lighting-bake.timer\` after confirming those units are healthy. EventBridge starts this exact instance at 13:03 JST. The systemd timer attempts the daily 13:00 JST slot from 13:10 through 20:40 JST. It freezes the first valid Himawari observation for retry and uses the matching JMA model cloud field when satellite timing falls outside the accepted window. Settings such as thread count and sample count are in \`/etc/tokyo-lighting/worker.conf\`.

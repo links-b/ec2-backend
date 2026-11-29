@@ -243,12 +243,22 @@ def package_slot(target, slot, entries, geometry, encoder, threads, workers):
         surfaces, rows = {}, []
         with np.load(bake, allow_pickle=False) as data, TemporaryDirectory() as work:
             for surface in SURFACES:
+                surface_meta = mesh["surfaces"][surface]
+                if surface == "ground" and source.get("method") == "precomputed-radiance-transfer":
+                    edge = source.get("ground_update_edge")
+                    if edge != 1024:
+                        raise ValueError("PRT ground updates require a 1024² delivery atlas")
+                    surface_meta = {**surface_meta, "width": edge, "height": edge, "valid_texels": edge**2}
                 info, assets = encode_surface(slot, tile, atlas, surface, data[surface], data[f"{surface}_valid"],
-                                              mesh["surfaces"][surface], Path(work), encoder, threads)
+                                              surface_meta, Path(work), encoder, threads)
+                if source.get("method") == "precomputed-radiance-transfer" and surface == "ground":
+                    if any(tex["width"] != edge or tex["height"] != edge for tex in info["textures"].values()):
+                        raise ValueError("PRT ground texture cannot fit the delivery cap at 1024²")
                 surfaces[surface] = info
                 rows.extend(assets)
         return tile, rows, json.dumps({
-            **mesh, "surfaces": surfaces, "method": "diffuse-path-tracing",
+            **mesh, "surfaces": surfaces, "method": source.get("method", "diffuse-path-tracing"),
+            **({"prt": source["prt"]} if "prt" in source else {}),
             "samples_per_texel": source["samples_per_texel"],
             "maximum_diffuse_bounces": source["maximum_diffuse_bounces"],
             "context_m": source["context_m"], "weather": source["weather"],

@@ -42,7 +42,10 @@ PY
 )
 state="$root/inputs/slots/$slot_id"
 mkdir -p "$state"
-if [[ -f "$state/published" ]]; then
+method=${TOKYO_LIGHTING_METHOD:-prt}
+[[ "$method" == prt || "$method" == path-tracing ]]
+marker="$state/published-$method"
+if [[ -f "$marker" || ( $method == path-tracing && -f "$state/published" ) ]]; then
     exit 0
 fi
 
@@ -89,12 +92,12 @@ else
     weather=(--weather "$state/jma-msm.npz")
 fi
 "$python" -u "$scripts/ec2_run_lightmaps.py" --time "$slot" "${weather[@]}" \
-    --ktx "$root/tools/ktx" --output "$root/output" \
+    --ktx "$root/tools/ktx" --output "$root/output" --method "$method" \
     --jobs "${TOKYO_LIGHTING_JOBS:-6}" --cpu-workers "${TOKYO_LIGHTING_CPU_WORKERS:-12}" \
     --encode-workers "${TOKYO_LIGHTING_ENCODE_WORKERS:-8}" --encode-threads 4 \
     --samples "${TOKYO_LIGHTING_SAMPLES:-16}" --bounces 20 \
     --building-resolution "${TOKYO_LIGHTING_BUILDING_RESOLUTION:-768}" \
     --ground-resolution "${TOKYO_LIGHTING_GROUND_RESOLUTION:-256}" \
     --keep-slots 2 --publish-bucket "$bucket"
-touch "$state/published"
+touch "$marker"
 find "$root/inputs/slots" -mindepth 1 -maxdepth 1 -type d -mtime +6 -exec rm -r -- {} +

@@ -9,7 +9,10 @@ from hashlib import file_digest, sha256
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -76,9 +79,57 @@ def bake(tile, dest, atlases, weather, args):
     return target
 
 
+
+def bake_prt(selected, all_tiles, dest, atlases, transfer, weather, args):
+    from ec2_lightmap_prt import CpuPRT
+
+    missing = [tile for tile in selected if not (dest / f"{tile}.npz").is_file()]
+    if missing:
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            prepared = dict(zip(missing, pool.map(lambda tile: prepare(tile, atlases, args), missing), strict=True))
+        # One BVH for all tiles. Sequential tile dispatch keeps the cache and HDR memory bounded.
+        engine = CpuPRT(all_tiles, min(24, args.jobs * args.cpu_workers, len(os.sched_getaffinity(0))))
+        try:
+            for number, tile in enumerate(missing, 1):
+                if shutil.disk_usage(dest).free < 12 * 1024**3:
+                    raise OSError("Insufficient free disk to complete PRT baking and publication")
+                engine.update(prepared[tile], transfer / f"{tile}.npz", dest / f"{tile}.npz", args.time,
+                              weather if args.cloud else None, weather if args.weather else None)
+                if number % 16 == 0 or number == len(missing):
+                    print(f"PRT tile updates {number}/{len(missing)}", flush=True)
+        finally:
+            engine.close()
+    return [dest / f"{tile}.npz" for tile in selected]
+
+
+def prune_transfer(root, active):
+    # Keep the active and one previous cache for retries and rollback.
+    caches = []
+    for candidate in root.iterdir():
+        if (candidate.is_dir() and not candidate.is_symlink()
+                and re.fullmatch(r"[0-9a-f]{20}-[0-9]{4}-[0-9]{2}", candidate.name)):
+            caches.append(candidate)
+    previous = sorted((x for x in caches if x != active), key=lambda x: x.stat().st_mtime, reverse=True)
+    for expired in previous[1:]:
+        shutil.rmtree(expired)
+
 def release_files(root):
     return [root / "geometry.sqlite3", *sorted((root / "slots").glob("*.sqlite3"))]
 
+
+
+def validate_prt_release(root, slot, selected):
+    # The serving mirror enforces these exact per-file limits before activation.
+    for path in release_files(root):
+        limit = (2 if path.name == "geometry.sqlite3" else 5) * 1024**3
+        if not 0 < path.stat().st_size <= limit:
+            raise ValueError(f"PRT output exceeds the serving file limit: {path.name}")
+    slot_path = root / "slots" / f"{slot}.sqlite3"
+    with closing(sqlite3.connect(f"{slot_path.as_uri()}?mode=ro", uri=True)) as db:
+        if [row[0] for row in db.execute("SELECT tile FROM tiles ORDER BY tile")] != selected:
+            raise ValueError("PRT release is missing expected lighting tiles")
+        if db.execute("SELECT count(*) FROM textures").fetchone()[0] != len(selected) * 4:
+            raise ValueError("PRT release is missing expected texture variants")
 
 def write_manifest(root):
     entries = [{"path": path.relative_to(root).as_posix(), "bytes": path.stat().st_size, "sha256": digest(path)}
@@ -158,8 +209,9 @@ def main():
     parser.add_argument("--encode-workers", type=int, default=4)
     parser.add_argument("--samples", type=int, default=32)
     parser.add_argument("--bounces", type=int, default=20)
+    parser.add_argument("--method", choices=("auto", "path-tracing", "prt"), default="auto")
     parser.add_argument("--building-resolution", type=int, default=768)
-    parser.add_argument("--ground-resolution", type=int, default=512)
+    parser.add_argument("--ground-resolution", type=int)
     parser.add_argument("--lod", choices=("full", "overview"), default="full")
     parser.add_argument("--keep-slots", type=int, default=2, choices=range(1, 5))
     parser.add_argument("--publish-bucket")
@@ -172,7 +224,25 @@ def main():
         parser.error("Invalid worker or path-tracing settings")
     manifest_path = MESH_DIR / "manifest.json"
     manifest = manifest_path.read_bytes()
-    available = {tile["id"] for tile in json.loads(manifest)["tiles"]}
+    tiles = json.loads(manifest)["tiles"]
+    available = {tile["id"] for tile in tiles}
+    method = args.method
+    if method == "auto":
+        method = os.environ.get("TOKYO_LIGHTING_METHOD") or ("prt" if args.publish_bucket else "path-tracing")
+    if method not in {"prt", "path-tracing"}:
+        parser.error("Unknown lighting method")
+    if args.ground_resolution is None:
+        args.ground_resolution = 256 if method == "prt" else 512
+    if method == "prt":
+        from ec2_lightmap_prt import anchor_day, anchor_weights
+        try:
+            anchor_weights(args.time)
+        except ValueError as error:
+            parser.error(str(error))
+        if args.ground_resolution != 256:
+            parser.error("PRT uses a 256² indirect ground atlas and a 1024² direct ground update")
+        if args.publish_bucket and args.tile:
+            parser.error("A published PRT release requires every PLATEAU tile")
     selected = sorted(available if args.tile is None else set(args.tile))
     if not selected or any(tile not in available for tile in selected):
         parser.error("Select tiles listed in the PLATEAU mesh manifest")
@@ -195,6 +265,13 @@ def main():
         bake_settings = [atlas_key, args.samples, args.bounces, sha256(raw_source).hexdigest(),
                          code_revision("ec2_lightmap_bake", "gi_kernel", "cloud_model", "mesh_scene",
                                        "regional_weather", "regional_store", "solar")]
+        transfer = None
+        if method == "prt":
+            transfer_key = sha256(json_bytes([atlas_key, code_revision(
+                "ec2_lightmap_prt", "ec2_lightmap_bake", "gi_kernel", "mesh_scene", "solar")])).hexdigest()[:20]
+            transfer = output / "transfer" / f"{transfer_key}-{anchor_day(args.time):%Y-%m}"
+            transfer.mkdir(parents=True, exist_ok=True)
+            bake_settings.extend([method, transfer.name])
         bake_key = sha256(json_bytes(bake_settings)).hexdigest()[:20]
         build = sha256(json_bytes([bake_key, selected, digest(SCRIPTS / "ec2_encode_lightmap.py")])).hexdigest()[:20]
         target = output / "releases" / f"{slot}-{build}"
@@ -206,15 +283,28 @@ def main():
             weather = bake_dir / ("cloud.bin" if args.cloud else "weather.npz")
             weather.write_bytes(raw_source)
             selector = "--cloud" if args.cloud else "--weather"
-            with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-                bakes = list(pool.map(lambda tile: bake(tile, bake_dir, atlas_dir, (selector, weather), args), selected))
+            if transfer is None:
+                with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+                    bakes = list(pool.map(lambda tile: bake(tile, bake_dir, atlas_dir, (selector, weather), args),
+                                          selected))
+            else:
+                bakes = bake_prt(selected, tiles, bake_dir, atlas_dir, transfer, weather, args)
             target, revision = assemble(output, [atlas_dir / tile for tile in selected], bakes, slot, build, args)
         if args.publish_bucket:
+            if transfer is not None:
+                validate_prt_release(target, slot, selected)
             publish(args.publish_bucket, target, revision)
+            if transfer is not None:
+                prune_transfer(transfer.parent, transfer)
         # A completed release can be republished without keeping the large HDR intermediates.
         intermediates = output / "bakes" / slot
         if intermediates.is_dir():
             shutil.rmtree(intermediates)
+        if args.publish_bucket and intermediates.parent.is_dir():
+            for abandoned in intermediates.parent.iterdir():
+                if (abandoned.is_dir() and not abandoned.is_symlink() and SLOT_PATTERN.fullmatch(abandoned.name)
+                        and abandoned.name < slot):
+                    shutil.rmtree(abandoned)
         releases = target.parent
         recent = sorted(published_releases(releases).items(), reverse=True)
         kept = {path for _, path in recent[:args.keep_slots]} | {target}
