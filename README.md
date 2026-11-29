@@ -16,6 +16,10 @@ Double-ended arrows show client requests and responses. Dotted lines attach mana
 - The ALB invokes the same Lambda alias for five metadata GETs (`/v1/grid`, `/v1/osm/tiles`, `/v1/plateau/tiles`, `/v1/snapshots`, and `/v1/snapshot`) and for PLATEAU footprints and explicit overview meshes (`/v1/plateau/buildings` and `/v1/plateau/mesh?lod=overview`). The serving host publishes private S3 catalog data and immutable asset packs through the S3 gateway endpoint. Lambda uses the shared regional concurrency pool, reads catalogs and bounded asset ranges with a read-only role, and writes logs to CloudWatch. Full meshes, raster windows, OSM vector tile bodies, search, and routing continue on EC2. [Catalog and asset deployment](infra/catalog-lambda/README.md) · [Lambda targets on ALB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/lambda-functions.html)
 - The baker publishes immutable, SHA-256-addressed assets and then writes `incoming/static/lighting/current.json` using an AWS SigV4-authenticated request. The API verifies the manifest and files before atomically selecting the new lighting data release. [Production checkpoints](docs/production-goals.md)
 
+The private encoding path runs independently of API traffic. The bake EC2 submits one job per tile and publishes the slot after verifying every result. The texture queue caps itself at 48 concurrent executions in the shared regional pool. See the rollout steps before switching the bake worker to the queue. [Lighting encoder deployment](infra/lighting-encoder/README.md)
+
+[![Private lighting encoding through the S3 gateway, SQS tile queue and Lambda, followed by complete slot publication](docs/diagrams/aws-lighting-encoding.png)](docs/diagrams/aws-lighting-encoding.png)
+
 #### API request and response
 
 1. iOS uses URLSession and CLI users use curl. Each opens HTTPS on port 443 and presents its enrolled client certificate when the ALB requests it. A failed mTLS check ends the TLS handshake before the HTTP exchange.

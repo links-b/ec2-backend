@@ -20,8 +20,9 @@ the dead-letter queue. The Lambda has no access to the published data bucket.
 1. Fetch the same pinned KTX-Software 4.4.2 Linux x86-64 archive as the bake
    bootstrap. Run `bash infra/lighting-encoder/build.sh <ktx.tar.bz2> <encoder.zip>`.
    The script checks the archive digest and installs the locked CPython 3.12
-   wheels for x86-64. Upload the ZIP under a content-derived key in the private
-   release bucket in Tokyo.
+   wheels for x86-64. Upload the ZIP under a content-derived key in the
+   operator-approved lighting artifact prefix in the private ingest bucket in Tokyo
+   (`incoming/lighting-inputs/tools/lambda-encoder/` in the production account).
 2. Apply `aws.yaml` with the artifact bucket and object key, a dedicated S3
    spool bucket name, the bake role, and the existing bake S3 gateway endpoint.
    Use `EnableWorker=false` for the initial deployment. Run

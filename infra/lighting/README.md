@@ -1,6 +1,6 @@
 # Private EC2 lighting worker
 
-The worker builds PLATEAU texture coordinates, traces sunlight and indirect illumination, and encodes ASTC and PNG texture variants on EC2. It publishes SQLite geometry and texture releases through the private S3 gateway endpoint. The serving instance installs finished data and keeps serving the previous complete release during a build.
+The worker builds PLATEAU texture coordinates, traces sunlight and indirect illumination, and assembles ASTC and PNG texture variants into delivery slots. It publishes SQLite geometry and texture releases through the private S3 gateway endpoint. The serving instance installs finished data and keeps serving the previous complete release during a build.
 
 The deployed Tokyo instance is \`c7i.24xlarge\` with 96 vCPU and an encrypted 200 GiB gp3 disk. The account currently has 256 Standard On-Demand vCPUs and zero G/VT vCPUs for both On-Demand and Spot. A full-detail Tokyo Station pilot on this instance traced 16 samples per texel with up to 20 diffuse bounces and used an observed Himawari cloud field. Preparation, tracing, texture encoding and upload took 26.12 seconds for that tile.
 
