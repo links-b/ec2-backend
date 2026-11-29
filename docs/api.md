@@ -6,7 +6,7 @@ The API serves 30-minute environmental snapshots on a 1 m delivery grid, Tokyo P
 
 Use HTTPS on port 443, at `https://tokyo-r-edge-b2tcobqhljfo-2137223389.ap-northeast-1.elb.amazonaws.com`. The ALB verifies the provisioned X.509 client certificate during TLS negotiation. Provision an individual client identity with its private key for each installation or managed device. Store that identity in Keychain. Clients send their certificate in the TLS handshake and leave the internal `X-Amzn-Mtls-*` headers to the load balancer. No bearer token, API key, or request signature is required by the API. The WAF and application enforce limits independently. [AWS ALB mutual TLS](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/mutual-authentication.html)
 
-The hostname resolves through public AWS DNS and uses the service’s private server CA. Provision that CA on the managed device. The device must use an egress address permitted by the edge allowlist. Validate the server certificate and hostname and keep ATS enabled. With a manually installed root, enable full trust in iOS Certificate Trust Settings. Managed enrollment can provision the root and trust settings. [Apple root certificate trust](https://support.apple.com/en-us/102390)
+The hostname resolves through public AWS DNS and uses the service’s private server CA. Provision that CA on the managed device. Devices can connect from any IPv4 source address. Validate the server certificate and hostname and keep ATS enabled. With a manually installed root, enable full trust in iOS Certificate Trust Settings. Managed enrollment can provision the root and trust settings. [Apple root certificate trust](https://support.apple.com/en-us/102390)
 
 Use a dedicated `URLSession` for the API and supply the provisioned identity for the client-certificate challenge. Leave server trust to the platform with the managed CA already installed. Supply intermediate certificates if required by your certificate provisioning flow. [Apple URLSession authentication challenge](https://developer.apple.com/documentation/foundation/urlsessiondelegate/urlsession(_:didreceive:completionhandler:)) · [Apple client-certificate credential](https://developer.apple.com/documentation/foundation/urlcredential/init(identity:certificates:persistence:))
 
@@ -64,7 +64,7 @@ Here `enrolledIdentity` is a `SecIdentity` retrieved using the app's enrollment 
 `%2B`; the server interprets an unescaped plus as a space. In curl, use
 `--get --data-urlencode 'q=A+B'` to encode a query value. Use this dedicated
 foreground session so redirect responses surface without forwarding location
-queries or telemetry. [Apple URL query items](https://developer.apple.com/documentation/foundation/nsurlcomponents/queryitems) Use an allowlisted managed network for CLI checks. Use the API hostname directly for SNI and certificate verification.
+queries or telemetry. [Apple URL query items](https://developer.apple.com/documentation/foundation/nsurlcomponents/queryitems) Use the API hostname directly for SNI and certificate verification.
 
 ```sh
 curl --fail-with-body --cacert "$SERVER_CA" --cert "$CLIENT_CERT" --key "$CLIENT_KEY" \

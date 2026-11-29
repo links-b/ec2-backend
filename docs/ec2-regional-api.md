@@ -44,7 +44,7 @@ curl --fail http://127.0.0.1:8765/health
 curl --fail http://127.0.0.1:8765/ready
 ```
 
-EC2の既存SGは8765/TCPの広い許可がないものを指定します。CloudFormationはALBのSGからの8765/TCPだけを追加します。以下の変数には実環境の値を指定します。スタック名はTrust Store名に使うため32文字以内です。
+ALBの443/TCPは任意の送信元 IPv4 から受け付けます。リクエストには信頼済みのクライアント証明書が必要です。EC2の既存SGは8765/TCPの広い許可がないものを指定します。CloudFormationはALBのSGからの8765/TCPだけを追加します。以下の変数には実環境の値を指定します。スタック名はTrust Store名に使うため32文字以内です。
 
 ```sh
 aws cloudformation deploy --stack-name "$stack" \
@@ -52,7 +52,7 @@ aws cloudformation deploy --stack-name "$stack" \
   --parameter-overrides VpcId="$vpc" PublicSubnets="$public_subnets_csv" \
     BackendInstance="$instance" BackendSecurityGroup="$backend_sg" \
     ServerCertificateArn="$server_acm_arn" ClientCaBucket="$ca_bucket" \
-    ClientCaKey="$ca_key" AllowedClientCidr="$client_ipv4_cidr"
+    ClientCaKey="$ca_key" AllowedClientCidr=0.0.0.0/0
 ```
 
 EC2のAZに既存の公開サブネットがなければ、`TargetAzPublicSubnetCidr`、`TargetAvailabilityZone`、`PublicRouteTableId` を追加指定できます。スタックは未使用CIDRにALB用サブネットを作り、指定した既存の公開ルートテーブルに関連付けます。この場合は `PublicSubnets` に別AZの既存公開サブネットを1つ以上指定します。
