@@ -224,9 +224,23 @@ class WalkingRouteContractTest(unittest.TestCase):
         now = iter((10.0, 10.0, 11.0, 12.0))
         # Both candidate passes have enough edges to reach the periodic clock check.
         # The first pass expires inside its short budget, the fallback inside the shared budget.
-        with patch("ec2_pedestrian.monotonic", side_effect=now) as clock:
+        graph = pedestrian.dataset(routing=True)[-1]
+        with patch.object(graph, "native", None), patch("ec2_pedestrian.monotonic", side_effect=now) as clock:
             self.assert_route_error(pedestrian, point(1, 0), point(3179, 0), 422, "route_search_limit")
         self.assertEqual(clock.call_count, 4)
+
+    def test_native_path_preserves_python_result_and_obeys_expired_budget(self):
+        graph = self.make_street(nodes=160).dataset(routing=True)[-1]
+        if graph.native is None:
+            self.skipTest("Rust solver is tested in the offline release")
+        start, end = point(1, 0), point(3179, 0)
+        native = graph.route(start, end)
+        with patch.object(graph, "native", None):
+            python = graph.route(start, end)
+        self.assertEqual(native.line, python.line)
+        self.assertAlmostEqual(native.length, python.length)
+        with self.assertRaisesRegex(PedestrianError, "^route_search_limit$"):
+            graph.search(graph.snaps(start)[:1], graph.snaps(end)[:1], end, 0, max_expansions=10_000)
 
     def test_malformed_route_queries_are_rejected_before_loading_graph(self):
         pedestrian = self.make_street()

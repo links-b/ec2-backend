@@ -8,4 +8,12 @@ The static graph keeps only directions that remain available under the modeled c
 
 OSM coordinates and signs can be incomplete or stale, and the same two-dimensional coordinate can lie over multiple levels. The API routes between snaps to the mapped graph. Keep the reported offsets visible when relevant and leave off-graph connectors unconfirmed. A returned route can include stairs, narrow paths, or unsignalized crossings. It supports general walking guidance and provides no guarantee of wheelchair accessibility, pet access, or road safety.
 
+The production EC2 release runs shortest-path graph traversal in Rust. The
+API still handles snapping, request validation and GeoJSON serialization in
+Python. The solver reads the existing graph arrays as shared read-only memory
+maps. Its per-request search state is independent and it releases the Python GIL
+while running, so the two admitted ordinary walking searches can execute in
+parallel. The weighted environmental alternative search uses its existing
+walk costs and limits.
+
 Tag references [OSM access](https://wiki.openstreetmap.org/wiki/Key:access) · [conditional restrictions](https://wiki.openstreetmap.org/wiki/Conditional_restrictions) · [pedestrian mapping](https://wiki.openstreetmap.org/wiki/Guidelines_for_pedestrian_navigation) · [conveyors](https://wiki.openstreetmap.org/wiki/Key:conveying).

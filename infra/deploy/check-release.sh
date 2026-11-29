@@ -21,12 +21,16 @@ import ec2_cpu_archive
 import ec2_frame_sync
 import ec2_ingest
 import ec2_region_api
+from ec2_walking_native import ASTAR
+
+if ASTAR is None:
+    raise RuntimeError("The offline release is missing the Rust walking solver")
 
 for module in (ec2_cpu_archive, ec2_frame_sync, ec2_ingest, ec2_region_api):
     if not Path(module.__file__).resolve().is_relative_to(Path.cwd()):
         raise RuntimeError(f"{module.__name__} was loaded outside the offline release")
 PY
-for suite in test_ec2_region_api.py test_ec2_service_resilience.py test_ec2_telemetry.py; do
+for suite in test_ec2_region_api.py test_ec2_service_resilience.py test_ec2_telemetry.py test_ec2_pedestrian.py test_ec2_pedestrian_contract.py; do
   test -f "$scratch/tests/$suite"
   "$python" -m unittest discover -s "$scratch/tests" -p "$suite"
 done
