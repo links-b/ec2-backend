@@ -23,7 +23,10 @@ class SearchTests(TestCase):
             item("丸の内カフェ", "poi", 139.77, "coffee_shop"),
             item("丸の内", "area", category="", kind="SubDistrict"),
         ]}
+        shop = item("souvenir", "souvenir", 139.76, "souvenir_shop")
+        shop["Categories"] = [{"Id": "souvenir_shop", "Primary": True}, {"Id": "coffee_shop", "Primary": False}]
         provider.search_nearby.return_value = {"ResultItems": [
+            shop,
             item("far", "far", 139.77, "coffee_shop"),
             item("near", "near", 139.761, "coffee_shop"),
         ]}

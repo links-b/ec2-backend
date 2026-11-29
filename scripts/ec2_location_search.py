@@ -14,7 +14,7 @@ CATEGORIES = {
     "カフェ": "coffee_shop", "喫茶店": "coffee_shop", "coffee shop": "coffee_shop",
     "cafe": "coffee_shop", "コンビニ": "convenience_store",
 }
-NEARBY = re.compile(r"(.+?)(?:で|周辺の|周辺で|付近の|近くの)\s*(.+)")
+NEARBY = re.compile(r"(.+?)(?:で|周辺の|周辺で|付近の|近くの|\s+)\s*(.+)")
 ADDRESS = re.compile(r"〒|[0-9]+(?:\s*[-‐−]\s*[0-9]+|丁目|番地|番|号)")
 SOURCE = {"name": "Amazon Location Service", "api": "Places V2",
           "attribution_url": "https://docs.aws.amazon.com/location/latest/developerguide/data-attribution.html"}
@@ -49,6 +49,12 @@ def distance(a, b):
 
 def category_ids(item):
     return [cat["Id"] for cat in item.get("Categories", ()) if cat.get("Id")]
+
+
+def primary_category(item):
+    categories = item.get("Categories", [])
+    return next((cat.get("Id") for cat in categories if cat.get("Primary")),
+                categories[0].get("Id") if categories else None)
 
 
 def station_name(name):
@@ -103,7 +109,7 @@ def search(fields):
             center = location
         items = fetch("search_nearby", QueryPosition=list(center), QueryRadius=2000,
                       Filter={"IncludeCategories": [category]}, MaxResults=min(30, max(limit * 2, 12)))
-        items = [item for item in items if point(item.get("Position"))]
+        items = [item for item in items if point(item.get("Position")) and primary_category(item) == category]
         items.sort(key=lambda item: distance(center, item["Position"]))
         return collection(items, limit, center, "nearby")
     if ADDRESS.search(query):

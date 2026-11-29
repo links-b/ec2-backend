@@ -424,7 +424,7 @@ A category query such as `カフェ` searches within 2 km of the caller's point
 or the default bias. A phrase such as `丸の内でカフェ` resolves Marunouchi
 first and searches within 2 km of that point. Supported category terms are
 `カフェ`, `喫茶店`, `coffee shop`, `cafe`, and `コンビニ`. Nearby results
-are sorted by straight-line distance from `search_center`, returned as
+are filtered by the primary provider category and sorted by straight-line distance from `search_center`, returned as
 `[longitude, latitude]`. An unresolved area returns `404 search_area_not_found`.
 Address patterns such as `千代田区丸の内1-9-1` are sent to the Geocode operation.
 
