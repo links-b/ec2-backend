@@ -61,3 +61,16 @@ CRL and the operator to register and refresh it on the ALB trust store.
 Manage CRL material outside Git. Verify an active enrolled identity still
 connects and a separately enrolled revoked test identity is refused.
 [AWS ALB trust-store revocations](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/configuring-mtls-with-elb.html#add-revocation-list)
+
+## Native walking solver
+
+The offline EC2 release includes a hash-pinned Rust wheel built with Rust
+1.75.0. The wheel uses the host's glibc 2.34 ABI and the existing routine
+verify-and-install path. The serving host installs it with the Python
+dependencies, without downloading a toolchain. The release smoke test requires
+the native module and runs the walking graph contract tests through it.
+
+A source checkout without the wheel uses the Python solver for local
+development. To run the same native contract tests from a source checkout,
+set `TOKYO_WALKING_NATIVE_LIBRARY` to the absolute path of the built
+`search.so`.
