@@ -1,5 +1,6 @@
 """Bounded offline lookup and pedestrian routing over a versioned OSM extract."""
 
+from collections import deque
 from contextlib import closing
 from dataclasses import dataclass
 from heapq import heappop, heappush
@@ -817,11 +818,8 @@ class WalkingExploration:
             return None
         return line, length, snap.error_m
 
-    def route(self, origin):
-        snaps = self.graph.snaps(origin)
+    def snapped_proposals(self, snaps):
         phase = self.random.uniform(0, math.tau)
-        best, best_error = None, math.inf
-        close_enough = max(10, self.target * .06)
         tried = set()
         for snap in snaps:
             if (len(tried) == EXPLORE_MAX_SNAPS or snap.error_m > snaps[0].error_m + EXPLORE_SNAP_SPREAD_M
@@ -833,16 +831,43 @@ class WalkingExploration:
                 continue
             tried.add(key)
             self.random.shuffle(variants)
-            for turn in self.turn_vertices(snap, phase):
-                for variant in variants:
-                    route = self.proposal(snap, turn, variant, blocked)
-                    if route is None:
-                        continue
-                    error = abs(route[1] - self.target)
-                    if error <= close_enough:
-                        return route
-                    if error < best_error:
-                        best, best_error = route, error
+            yield self.proposals(snap, phase, variants, blocked)
+
+    def proposals(self, snap, phase, variants, blocked):
+        for turn in self.turn_vertices(snap, phase):
+            for variant in variants:
+                yield self.proposal(snap, turn, variant, blocked)
+
+    def scheduled_proposals(self, snaps):
+        proposals = self.snapped_proposals(snaps)
+        if self.cancelled is None:
+            for group in proposals:
+                yield from group
+            return
+        # A nearby segment may lead into a dead end. Let each eligible snap
+        # make progress before spending the shared job budget on more probes.
+        active = deque(proposals)
+        while active and self.budget_available():
+            group = active.popleft()
+            try:
+                route = next(group)
+            except StopIteration:
+                continue
+            active.append(group)
+            yield route
+
+    def route(self, origin):
+        snaps = self.graph.snaps(origin)
+        best, best_error = None, math.inf
+        close_enough = max(10, self.target * .06)
+        for route in self.scheduled_proposals(snaps):
+            if route is None:
+                continue
+            error = abs(route[1] - self.target)
+            if error <= close_enough:
+                return route
+            if error < best_error:
+                best, best_error = route, error
         if best is not None:
             return best
         if self.limited or not self.budget_available():

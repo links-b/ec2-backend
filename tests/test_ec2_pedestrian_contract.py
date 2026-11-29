@@ -28,6 +28,7 @@ from ec2_pedestrian import (
     SNAP_BAND_M,
     PedestrianData,
     PedestrianError,
+    WalkingExploration,
     snap_keys,
 )
 from ec2_readiness import check_routing
@@ -220,6 +221,24 @@ class WalkingRouteContractTest(unittest.TestCase):
         with self.assertRaisesRegex(PedestrianError, "^route_search_limit$") as raised:
             graph.search(graph.snaps(start)[:1], graph.snaps(end)[:1], end, float("inf"), max_expansions=1)
         self.assertEqual(raised.exception.status, 422)
+
+    def test_loop_job_tries_another_snap_before_exhausting_shared_budget(self):
+        graph = self.make_street(nodes=20).dataset(routing=True)[-1]
+        start = point(39, 1)
+        search = WalkingExploration(graph, 1500, 42, loop=True, cancelled=Event())
+        result = ([start, point(60, 40), start], 1500, 20)
+
+        def proposals(snap, _phase, _variants, _blocked):
+            if snap == graph.snaps(start)[0]:
+                search.expansions += search.max_expansions // 2
+                yield None
+                search.expansions += search.max_expansions // 2
+                yield None
+            else:
+                yield result
+
+        with patch.object(search, "proposals", side_effect=proposals):
+            self.assertEqual(search.route(start), result)
 
     def test_search_time_limit_stops_both_initial_and_fallback_search(self):
         pedestrian = self.make_street(nodes=160)

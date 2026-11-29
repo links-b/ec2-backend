@@ -598,7 +598,7 @@ exploration waiting for a shared walking slot. Successful responses are
 
 ### Walking loop jobs
 
-For interactive loop requests, use the background job endpoint. This uses the same directed walking graph and loop rules as `mode=loop` above. Finding a loop requires finding both outbound and return paths without reusing a segment. The synchronous endpoint retains its shorter search deadline. A dedicated loop worker can spend up to eight seconds on the search with higher node and probe caps. It keeps the target distance and loop shape unchanged. A search can still end with `422 route_search_limit` or `404 walking_route_not_found`.
+For interactive loop requests, use the background job endpoint. This uses the same directed walking graph and loop rules as `mode=loop` above. Finding a loop requires finding both outbound and return paths without reusing a segment. The synchronous endpoint retains its shorter search deadline. A dedicated loop worker can spend up to eight seconds on the search with higher node and probe caps. The worker interleaves probes from nearby eligible start segments so that a difficult segment does not consume the entire job budget before the others are tried. It keeps the target distance and loop shape unchanged. A search can still end with `422 route_search_limit` or `404 walking_route_not_found`.
 
 ```http
 POST /v1/routes/walking/explore/jobs?from_lat=35.6626&from_lon=139.7414&distance_m=1200&mode=loop&request_id=4477c94a-f7d4-4ca9-b205-27dc6b9f0322
