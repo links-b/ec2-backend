@@ -6,7 +6,7 @@ import json
 import unittest
 
 from ec2_catalog_assets import PREFIX, PlateauAssets
-from ec2_map_data import MapDataError
+from ec2_map_data import USDZ, USDZ_FORMAT, MapDataError
 
 
 TILE = "53394611"
@@ -56,6 +56,16 @@ class CatalogAssetTest(unittest.TestCase):
         self.assertEqual(self.client.calls[0],
                          {"Bucket": "catalog", "Key": f"{PREFIX}/{REVISION}/index.json", "ChecksumMode": "ENABLED"})
         self.assertEqual(self.client.calls[1]["Key"], f"{PREFIX}/{REVISION}/overview.pack")
+
+    def test_usdz_uses_the_same_gzip_range_contract(self):
+        payload = gzip.compress(b"PK USDZ")
+        self.client.packs["overview"] = payload
+        args = ("/v1/plateau/mesh", {"tile": TILE, "lod": "overview", "format": "usdz"}, REVISION, {})
+        with self.assertRaises(MapDataError):
+            self.api.serve(*args)
+        status, body, kind, headers = self.api.serve(*args, mesh_format=USDZ_FORMAT)
+        self.assertEqual((status, body, kind), (200, payload, USDZ))
+        self.assertIn(("Content-Encoding", "gzip"), headers)
 
     def test_conditional_request_skips_range_get(self):
         status, body, kind, headers = self.serve("buildings")

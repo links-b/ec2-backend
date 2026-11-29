@@ -181,17 +181,19 @@ def result(status, payload, headers=(), content_type="application/json", *, bina
 
 def asset_result(event, path, headers):
     global _assets
-    accepted = {"tile"} if path == "/v1/plateau/buildings" else {"tile", "lod"}
+    accepted = {"tile"} if path == "/v1/plateau/buildings" else {"tile", "lod", "format"}
     fields = query_fields(event, path, accepted)
     if (not re.fullmatch(r"[0-9]{8}", fields.get("tile", ""))
-            or path == "/v1/plateau/mesh" and fields.get("lod") != "overview"):
+            or path == "/v1/plateau/mesh" and (
+                fields.get("lod") != "overview" or fields.get("format", "usdz") != "usdz")):
         raise MapDataError(400, "invalid_plateau_tile")
-    revision = read_catalog()["map_manifest_sha256"]
+    catalog = read_catalog()
+    revision = catalog["map_manifest_sha256"]
     bucket = os.environ["CATALOG_BUCKET"]
     if _assets is None or _assets.bucket != bucket:
         _assets = PlateauAssets(s3_client(), bucket)
     request = {"If-None-Match": ",".join(headers.get("if-none-match", ()))}
-    status, payload, kind, outgoing = _assets.serve(path, fields, revision, request)
+    status, payload, kind, outgoing = _assets.serve(path, fields, revision, request, mesh_format=catalog.get("plateau", {}).get("mesh_format"))
     return result(status, payload, outgoing, kind, binary=status == 200)
 
 

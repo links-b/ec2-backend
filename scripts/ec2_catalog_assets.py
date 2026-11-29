@@ -6,7 +6,7 @@ from hashlib import sha256
 import json
 import re
 
-from ec2_map_data import GLB, GZIP, SHA256, MapDataError, response
+from ec2_map_data import GLB, GZIP, SHA256, USDZ, USDZ_FORMAT, MapDataError, response
 
 
 PREFIX = "assets/v1"
@@ -77,7 +77,7 @@ class PlateauAssets:
             raise ValueError("PLATEAU asset verification failed")
         return body
 
-    def serve(self, path, fields, revision, headers):
+    def serve(self, path, fields, revision, headers, mesh_format=None):
         tile = fields.get("tile", "")
         if path == "/v1/plateau/buildings":
             label = "plans"
@@ -90,6 +90,11 @@ class PlateauAssets:
         if not SHA256.fullmatch(revision):
             raise MapDataError(503, "map_data_unavailable")
         filename, mime = PACKS[label]
+        if label == "overview":
+            if mesh_format == USDZ_FORMAT:
+                mime = USDZ
+            elif fields.get("format") == "usdz":
+                raise MapDataError(404, "map_tile_not_found")
         try:
             pack = self.read_index(revision)[label]
         except Exception as exc:

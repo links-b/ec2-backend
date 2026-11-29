@@ -96,10 +96,11 @@ routes the documented methods and has no HEAD or CORS preflight route. For a
 browser application, serve the viewer and its authorized API bridge on the
 same origin. Fetch whole mesh and texture responses.
 
-PLATEAU GLB meshes and footprint GeoJSON use HTTP `Content-Encoding: gzip`.
+PLATEAU USDZ meshes, baked-lighting GLB meshes, and footprint GeoJSON use HTTP `Content-Encoding: gzip`.
 Use `curl --compressed` to decode HTTP content coding, or let URLSession
-decode it before passing the bytes to your parser. A decoded GLB starts with
-`glTF`. Decode a raster `application/zstd` body explicitly, and decode KTX2's
+decode it before passing the bytes to your parser. A decoded USDZ starts with
+the ZIP signature `PK`, and a decoded baked-lighting GLB starts with `glTF`.
+Decode a raster `application/zstd` body explicitly, and decode KTX2's
 internal Zstandard mip levels in the KTX2 loader. These two formats use
 compression within their payloads.
 
@@ -302,20 +303,33 @@ Each catalog tile has these fields.
 
 ### `GET /v1/plateau/mesh`
 
-Read one mesh using a catalog tile ID. Set `lod=overview` for the lighter view or `lod=full` for the full rendered mesh. Omit `lod` for `full`. Both building detail levels come from PLATEAU LOD1. The overview keeps up to 100 prioritized buildings per tile.
+Read one USDZ mesh using the path from the tile catalog. Set `lod=overview`
+for the lighter view or `lod=full` for full detail. Omit `lod` for `full`.
+Both building detail levels come from PLATEAU LOD1. The overview keeps up to
+100 prioritized buildings per tile. The catalog includes `format=usdz` in the
+path to distinguish it from previously cached GLB responses. The same endpoint
+also returns USDZ when `format` is omitted on the current map generation.
 
 ```http
-GET /v1/plateau/mesh?tile=53394611&lod=overview
+GET /v1/plateau/mesh?tile=53393599&lod=overview&format=usdz
 ```
 
-Responses use `model/gltf-binary` (glTF 2.0 binary, or GLB) with HTTP `Content-Encoding: gzip`. URL loading clients can receive an already-decoded GLB payload, whose first four bytes are ASCII `glTF`. The GLB axes are +X east, +Y up and +Z south in metres. For a local vertex `(vx, vy, vz)`, use `x = origin_world_m[0] + vx`, `z = origin_world_m[1] + vz` to align it with the raster. Heights follow the normalized flat building base, so use `vy` as relative height in the urban scene. Use a glTF-capable renderer for the building layer. The API can return `404 map_tile_not_found` if the requested detail level is unavailable. [Khronos glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
+Responses use `model/vnd.usdz+zip` with HTTP `Content-Encoding: gzip` and a
+representation-specific ETag. URLSession decodes the HTTP gzip stream. Save
+the resulting USDZ with the `.usdz` extension when loading from a local URL.
+The package contains a binary USDC layer, authored in metres with +X east,
++Y up and +Z south. For a local vertex `(vx, vy, vz)`, use
+`x = origin_world_m[0] + vx`, `z = origin_world_m[1] + vz` to align it with
+the raster. Use `vy` as relative height above the normalized flat scene
+ground. The API returns `404 map_tile_not_found` when a tile, detail level,
+or explicitly requested format is unavailable. [Apple USD assets](https://developer.apple.com/documentation/usd/creating-usd-files-for-apple-devices)
 
 When a tile advertises `street_objects`, its scene contains the existing
 building nodes and a separate group named `hikagemichi-azabudai` in both LODs.
 Render the whole scene to show crossings, stairs, traffic signals, entrances,
 station exits, elevators, vertical connections, accessible-toilet markers, and
 yellow tactile paving.
-Each supplemental node has an `extras.layer` value of `hikagemichi-azabudai`,
+Each supplemental USD prim has a `customData.layer` value of `hikagemichi-azabudai`,
 along with `kind`, `source_id`, `source` and `confidence`. Some nodes also carry
 the source's floor label or the basis for crossing markings and orientation.
 These are schematic models at ground-projected positions. Entrance anchors
