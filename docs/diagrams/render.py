@@ -12,7 +12,7 @@ import diagrams
 from diagrams import Cluster, Diagram, Edge
 from diagrams.aws.compute import EC2, Lambda
 from diagrams.aws.general import Client, InternetAlt1
-from diagrams.aws.integration import EventbridgeScheduler
+from diagrams.aws.integration import EventbridgeScheduler, SQS
 from diagrams.aws.management import Cloudwatch, SystemsManager
 from diagrams.aws.network import ALB, VPC
 from diagrams.aws.security import IAMAWSSts, IAMRole, Shield, WAF
@@ -333,6 +333,26 @@ def compute_split(output):
         flow(frames, api, "TLS via S3 gateway\nverify and mirror")
 
 
+def lighting_encoding(output):
+    with figure(output, "aws-lighting-encoding", "Tokyo API | Private lighting encoding"):
+        with Cluster("Private subnet • Application VPC", graph_attr=NETWORK):
+            baker = icon(EC2, "Lighting bake EC2\nTrace light and assemble slots", nodeid="baker")
+            gateway = icon(VPC, "S3 gateway endpoint", nodeid="gateway")
+        with Cluster("AWS managed encoding", graph_attr=NETWORK):
+            spool = icon(S3, "Private S3 spool\nJobs and completed textures", nodeid="spool")
+            queue = icon(SQS, "SQS tile queue\nRetries and dead-letter queue", nodeid="queue")
+            encoder = icon(
+                Lambda, "Texture encoding\n48 concurrent workers\nASTC KTX2 and PNG", nodeid="encoder"
+            )
+        out = icon(S3, "Private lighting data\nComplete SQLite releases", nodeid="lighting")
+        flow(baker, gateway, "Submit jobs and fetch results", both=True)
+        flow(gateway, spool, "Private S3 access", both=True)
+        flow(spool, queue, "Job-created events", color=CATALOG)
+        flow(queue, encoder, "One tile per invocation", color=CATALOG)
+        flow(encoder, spool, "Read job and write result", both=True, color=CATALOG, constraint="false")
+        flow(gateway, out, "Publish verified slot")
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -343,6 +363,7 @@ def main():
     service(args.output_dir)
     deployment(args.output_dir)
     compute_split(args.output_dir)
+    lighting_encoding(args.output_dir)
 
 
 if __name__ == "__main__":
