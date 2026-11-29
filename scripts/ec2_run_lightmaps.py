@@ -178,8 +178,12 @@ def assemble(output, atlas_dirs, bakes, slot, build, args):
         for path in atlas_dirs:
             (atlases / path.name).symlink_to(path.resolve(), target_is_directory=True)
         staged = work / "release"
+        queue = ()
+        if getattr(args, "encoder_bucket", None):
+            batch = sha256(json_bytes([slot, build, args.encoder_bucket])).hexdigest()
+            queue = ("--encoder-bucket", args.encoder_bucket, "--encoder-batch", batch)
         run("ec2_encode_lightmap.py", "--atlases", atlases, "--baked", *bakes, "--output", staged,
-            "--ktx", args.ktx, "--threads", args.encode_threads, "--workers", args.encode_workers)
+            "--ktx", args.ktx, "--threads", args.encode_threads, "--workers", args.encode_workers, *queue)
         entries = published_releases(releases)
         entries.pop(slot, None)
         for name, prior in sorted(entries.items(), reverse=True)[:args.keep_slots - 1]:
@@ -215,6 +219,7 @@ def main():
     parser.add_argument("--lod", choices=("full", "overview"), default="full")
     parser.add_argument("--keep-slots", type=int, default=2, choices=range(1, 5))
     parser.add_argument("--publish-bucket")
+    parser.add_argument("--encoder-bucket", default=os.environ.get("TOKYO_LIGHTING_ENCODER_BUCKET"))
     args = parser.parse_args()
     if args.time.utcoffset() is None or args.time.microsecond or int(args.time.timestamp()) % INTERVAL:
         parser.error("Use a timezone-aware 30-minute snapshot time")
@@ -273,7 +278,10 @@ def main():
             transfer.mkdir(parents=True, exist_ok=True)
             bake_settings.extend([method, transfer.name])
         bake_key = sha256(json_bytes(bake_settings)).hexdigest()[:20]
-        build = sha256(json_bytes([bake_key, selected, digest(SCRIPTS / "ec2_encode_lightmap.py")])).hexdigest()[:20]
+        output_settings = [bake_key, selected, digest(SCRIPTS / "ec2_encode_lightmap.py")]
+        if args.encoder_bucket:
+            output_settings.extend([args.encoder_bucket, *code_revision("ec2_encode_queue", "ec2_encode_worker")])
+        build = sha256(json_bytes(output_settings)).hexdigest()[:20]
         target = output / "releases" / f"{slot}-{build}"
         if target.is_dir():
             revision = digest(target / "manifest.json")

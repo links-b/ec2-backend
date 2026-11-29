@@ -1,0 +1,213 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Horizontally scaled private texture encoding for Tokyo lighting
+Parameters:
+  SpoolBucketName:
+    Type: String
+    AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
+  BakeRoleName:
+    Type: String
+    Default: tokyo-production-lighting-bake
+    AllowedPattern: '[A-Za-z0-9+=,.@_-]{1,64}'
+  BakeS3EndpointId:
+    Type: String
+    AllowedPattern: 'vpce-[0-9a-f]+'
+  ArtifactBucket: {Type: String}
+  ArtifactKey: {Type: String}
+  MaximumWorkers:
+    Type: Number
+    Default: 48
+    MinValue: 2
+    MaxValue: 64
+  EnableWorker:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+Conditions:
+  RunWorker: !Equals [!Ref EnableWorker, 'true']
+Resources:
+  DeadLetters:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+  Queue:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 540
+      MessageRetentionPeriod: 172800
+      RedrivePolicy: {deadLetterTargetArn: !GetAtt DeadLetters.Arn, maxReceiveCount: 5}
+  QueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Queue, !Ref DeadLetters]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: S3JobEvents
+            Effect: Allow
+            Principal: {Service: s3.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Queue.Arn
+            Condition:
+              ArnEquals: {aws:SourceArn: !Sub 'arn:${AWS::Partition}:s3:::${SpoolBucketName}'}
+              StringEquals: {aws:SourceAccount: !Ref AWS::AccountId}
+          - Sid: RequireTLS
+            Effect: Deny
+            Principal: '*'
+            Action: 'sqs:*'
+            Resource: [!GetAtt Queue.Arn, !GetAtt DeadLetters.Arn]
+            Condition: {Bool: {aws:SecureTransport: 'false'}}
+  Spool:
+    Type: AWS::S3::Bucket
+    DependsOn: QueuePolicy
+    Properties:
+      BucketName: !Ref SpoolBucketName
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireTextureJobsAndResults
+            Prefix: v1/
+            Status: Enabled
+            ExpirationInDays: 7
+      NotificationConfiguration:
+        QueueConfigurations:
+          - Event: 's3:ObjectCreated:Put'
+            Queue: !GetAtt Queue.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - {Name: prefix, Value: v1/jobs/}
+                  - {Name: suffix, Value: .npz.zst}
+  SpoolPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Spool
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: RequireTLS
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt Spool.Arn, !Sub '${Spool.Arn}/*']
+            Condition: {Bool: {aws:SecureTransport: 'false'}}
+          - Sid: OnlyBakeRoleSubmits
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${Spool.Arn}/v1/jobs/*'
+            Condition:
+              ArnNotEquals: {aws:PrincipalArn: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${BakeRoleName}'}
+          - Sid: RequirePrivateBakeEndpoint
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${Spool.Arn}/v1/jobs/*'
+            Condition: {StringNotEquals: {aws:SourceVpce: !Ref BakeS3EndpointId}}
+          - Sid: OnlyEncoderRoleCompletes
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${Spool.Arn}/v1/results/*'
+            Condition: {ArnNotEquals: {aws:PrincipalArn: !GetAtt Role.Arn}}
+  BakePolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: PrivateTextureEncodeSpool
+      Roles: [!Ref BakeRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: s3:PutObject
+            Resource: !Sub '${Spool.Arn}/v1/jobs/*'
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource: !Sub '${Spool.Arn}/v1/results/*'
+          - Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt Spool.Arn
+            Condition: {StringLike: {'s3:prefix': 'v1/results/*'}}
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/tokyo-lighting-encoder
+      RetentionInDays: 14
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: EncodeTextureJobs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                Resource: !GetAtt Queue.Arn
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: [!Sub '${Spool.Arn}/v1/jobs/*', !Sub '${Spool.Arn}/v1/results/*']
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub '${Spool.Arn}/v1/results/*'
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Logs.Arn
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: tokyo-lighting-encoder
+      Architectures: [x86_64]
+      Runtime: python3.12
+      Handler: ec2_encode_worker.handler
+      Role: !GetAtt Role.Arn
+      MemorySize: 4096
+      Timeout: 90
+      EphemeralStorage: {Size: 1024}
+      Code: {S3Bucket: !Ref ArtifactBucket, S3Key: !Ref ArtifactKey}
+      Environment:
+        Variables:
+          ENCODER_BUCKET: !Ref Spool
+          ENCODER_QUEUE_ARN: !GetAtt Queue.Arn
+          OPENBLAS_NUM_THREADS: '1'
+  Consumer:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt Queue.Arn
+      FunctionName: !Ref Worker
+      BatchSize: 1
+      Enabled: !If [RunWorker, true, false]
+      FunctionResponseTypes: [ReportBatchItemFailures]
+      ScalingConfig: {MaximumConcurrency: !Ref MaximumWorkers}
+  DeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A texture encoding job reached the dead-letter queue
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{Name: QueueName, Value: !GetAtt DeadLetters.QueueName}]
+      Period: 60
+      EvaluationPeriods: 1
+      Statistic: Maximum
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+Outputs:
+  SpoolBucket: {Value: !Ref Spool}
+  BakeRoleArn: {Value: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${BakeRoleName}'}
+  QueueArn: {Value: !GetAtt Queue.Arn}
+  FunctionName: {Value: !Ref Worker}

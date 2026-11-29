@@ -8,6 +8,7 @@ from datetime import datetime
 from functools import lru_cache
 import gzip
 from hashlib import sha256
+from itertools import islice
 import json
 from math import sqrt
 from pathlib import Path
@@ -232,46 +233,56 @@ def encode_surface(slot, tile, atlas, surface, linear, valid, meta, work, encode
     return {**meta, "textures": textures}, rows
 
 
-def package_slot(target, slot, entries, geometry, encoder, threads, workers):
+def encode_tile(slot, tile, bake, source, mesh, encoder, threads):
+    atlas = source["atlas"]
+    surfaces, rows = {}, []
+    with np.load(bake, allow_pickle=False) as data, TemporaryDirectory() as work:
+        for surface in SURFACES:
+            surface_meta = mesh["surfaces"][surface]
+            if surface == "ground" and source.get("method") == "precomputed-radiance-transfer":
+                edge = source.get("ground_update_edge")
+                if edge != 1024:
+                    raise ValueError("PRT ground updates require a 1024² delivery atlas")
+                surface_meta = {**surface_meta, "width": edge, "height": edge, "valid_texels": edge**2}
+            info, assets = encode_surface(slot, tile, atlas, surface, data[surface], data[f"{surface}_valid"],
+                                          surface_meta, Path(work), encoder, threads)
+            if source.get("method") == "precomputed-radiance-transfer" and surface == "ground":
+                if any(tex["width"] != edge or tex["height"] != edge for tex in info["textures"].values()):
+                    raise ValueError("PRT ground texture cannot fit the delivery cap at 1024²")
+            surfaces[surface] = info
+            rows.extend(assets)
+    return tile, rows, json.dumps({
+        **mesh, "surfaces": surfaces, "method": source.get("method", "diffuse-path-tracing"),
+        **({"prt": source["prt"]} if "prt" in source else {}),
+        "samples_per_texel": source["samples_per_texel"],
+        "maximum_diffuse_bounces": source["maximum_diffuse_bounces"],
+        "context_m": source["context_m"], "weather": source["weather"],
+    })
+
+
+def package_slot(target, slot, entries, geometry, encoder, threads, workers, remote=None):
     temporary = target.with_suffix(".part")
     temporary.unlink(missing_ok=True)
 
     def encode(item):
         tile, (bake, source) = item
-        atlas = source["atlas"]
-        mesh = geometry[tile, atlas]
-        surfaces, rows = {}, []
-        with np.load(bake, allow_pickle=False) as data, TemporaryDirectory() as work:
-            for surface in SURFACES:
-                surface_meta = mesh["surfaces"][surface]
-                if surface == "ground" and source.get("method") == "precomputed-radiance-transfer":
-                    edge = source.get("ground_update_edge")
-                    if edge != 1024:
-                        raise ValueError("PRT ground updates require a 1024² delivery atlas")
-                    surface_meta = {**surface_meta, "width": edge, "height": edge, "valid_texels": edge**2}
-                info, assets = encode_surface(slot, tile, atlas, surface, data[surface], data[f"{surface}_valid"],
-                                              surface_meta, Path(work), encoder, threads)
-                if source.get("method") == "precomputed-radiance-transfer" and surface == "ground":
-                    if any(tex["width"] != edge or tex["height"] != edge for tex in info["textures"].values()):
-                        raise ValueError("PRT ground texture cannot fit the delivery cap at 1024²")
-                surfaces[surface] = info
-                rows.extend(assets)
-        return tile, rows, json.dumps({
-            **mesh, "surfaces": surfaces, "method": source.get("method", "diffuse-path-tracing"),
-            **({"prt": source["prt"]} if "prt" in source else {}),
-            "samples_per_texel": source["samples_per_texel"],
-            "maximum_diffuse_bounces": source["maximum_diffuse_bounces"],
-            "context_m": source["context_m"], "weather": source["weather"],
-        })
+        mesh = geometry[tile, source["atlas"]]
+        if remote is not None:
+            return remote.result(tile)
+        return encode_tile(slot, tile, bake, source, mesh, encoder, threads)
 
+    if remote is not None:
+        workers = max(8, workers)
+    jobs = iter(entries.items())
     try:
         with closing(sqlite3.connect(temporary)) as db, ThreadPoolExecutor(max_workers=workers) as pool:
             db.execute("CREATE TABLE tiles (tile TEXT PRIMARY KEY, metadata TEXT NOT NULL) WITHOUT ROWID")
             db.execute("CREATE TABLE textures (tile TEXT, atlas TEXT, surface TEXT, format TEXT, body BLOB NOT NULL, "
                        "etag TEXT NOT NULL, PRIMARY KEY(tile,surface,format)) WITHOUT ROWID")
-            for tile, rows, metadata in pool.map(encode, entries.items()):
-                db.executemany("INSERT INTO textures VALUES (?,?,?,?,?,?)", rows)
-                db.execute("INSERT INTO tiles VALUES (?,?)", (tile, metadata))
+            while batch := list(islice(jobs, workers * 2)):
+                for tile, rows, metadata in pool.map(encode, batch):
+                    db.executemany("INSERT INTO textures VALUES (?,?,?,?,?,?)", rows)
+                    db.execute("INSERT INTO tiles VALUES (?,?)", (tile, metadata))
             db.commit()
         temporary.replace(target)
     finally:
@@ -286,9 +297,13 @@ def main():
     parser.add_argument("--ktx", default="ktx")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--encoder-bucket")
+    parser.add_argument("--encoder-batch")
     args = parser.parse_args()
     if not (1 <= args.threads <= 32 and 1 <= args.workers <= 32):
         parser.error("Use between 1 and 32 encoder workers and threads per worker")
+    if bool(args.encoder_bucket) != bool(args.encoder_batch):
+        parser.error("The encoder bucket and batch must be supplied together")
     args.output.mkdir(parents=True, exist_ok=True)
     slots = args.output / "slots"
     slots.mkdir(exist_ok=True)
@@ -297,7 +312,13 @@ def main():
         target = slots / f"{slot}.sqlite3"
         if target.exists():
             raise ValueError(f"Lightmap slot is immutable: {slot}")
-        package_slot(target, slot, entries, geometry, args.ktx, args.threads, args.workers)
+        remote = None
+        if args.encoder_bucket:
+            from ec2_encode_queue import EncoderBatch
+
+            remote = EncoderBatch(args.encoder_bucket, args.encoder_batch, slot, entries, geometry)
+            remote.dispatch()
+        package_slot(target, slot, entries, geometry, args.ktx, args.threads, args.workers, remote)
         print(json.dumps({"slot": slot, "tiles": len(entries), "bytes": target.stat().st_size}))
 
 

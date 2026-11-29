@@ -45,6 +45,17 @@ be refreshed. Keep the existing timer and archival data in place until the
 new slot is verified. Use `TOKYO_LIGHTING_METHOD=path-tracing` to select the
 previous worker method for the next bake. The API reports each slot's model.
 
+
+## Distributed delivery encoding
+
+A private [encoder stack](../lighting-encoder/README.md) runs one tile per
+Lambda invocation. The bake worker submits content-addressed jobs through
+its existing S3 gateway endpoint and collects completed objects before
+committing the SQLite slot or publishing any release pointer. Configure
+`TOKYO_LIGHTING_ENCODER_BUCKET` only after the queue and Lambda canary pass.
+Existing KTX2/ASTC and fallback PNG URLs remain identical. HEIF and AVIF can
+be evaluated separately as compressed image fallbacks.
+
 ## Daily operation
 
 Install the services with [install-service.sh](install-service.sh), specifying the ingest bucket. Set \`EnableDailyWake=true\` in CloudFormation and enable \`tokyo-lighting-bake.timer\` after confirming those units are healthy. EventBridge starts this exact instance at 13:03 JST. The systemd timer attempts the daily 13:00 JST slot from 13:10 through 20:40 JST. It freezes the first valid Himawari observation for retry and uses the matching JMA model cloud field when satellite timing falls outside the accepted window. Settings such as thread count and sample count are in \`/etc/tokyo-lighting/worker.conf\`.
