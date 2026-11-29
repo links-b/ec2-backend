@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -88,6 +89,35 @@ class ExploreWalkingTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(PedestrianError) as error:
                 service.explore(invalid)
             self.assertEqual((error.exception.status, error.exception.code), (400, code))
+
+    def test_one_way_routes_to_the_first_ranked_verified_landmark(self):
+        service = make_graph(self.root, self.vertices, self.edges)
+        with sqlite3.connect(self.root / "places.sqlite3") as db:
+            db.execute("""CREATE TABLE places (
+                id INTEGER PRIMARY KEY, osm_type TEXT, osm_id INTEGER, name TEXT,
+                category TEXT, lon REAL, lat REAL, priority INTEGER
+            )""")
+            db.executemany("INSERT INTO places VALUES (?,?,?,?,?,?,?,?)", [
+                (1, "node", 101, "Garden", "leisure/garden", 139.7612, 35.68, 73),
+                (2, "node", 102, "Park", "leisure/park", 139.76, 35.681, 73),
+                (3, "node", 103, "Too close", "leisure/park", 139.76001, 35.68, 73),
+            ])
+        query = self.query("one_way", 110, longitude=139.76)
+        with patch("ec2_pedestrian.rank_landmarks", return_value=None):
+            local = service.explore(query)
+        self.assertEqual(local["destination_selection"], "landmark_fallback")
+        self.assertEqual(set(item["id"] for item in local["landmarks"]), {"node/101", "node/102"})
+        with patch("ec2_pedestrian.rank_landmarks", return_value=[1, 0]) as rank:
+            ranked = service.explore(query)
+        rank.assert_called_once()
+        self.assertEqual(ranked["destination_selection"], "bedrock")
+        self.assertEqual(ranked["landmarks"], list(reversed(local["landmarks"])))
+        feature = ranked["features"][0]
+        self.assertEqual(feature["geometry"]["coordinates"][-1], ranked["landmarks"][0]["coordinate"])
+        self.assertEqual(feature["properties"]["distance_m"], ranked["landmarks"][0]["distance_m"])
+        with patch("ec2_pedestrian.rank_landmarks") as rank:
+            service.explore(self.query("loop", 440))
+        rank.assert_not_called()
 
     def test_tree_does_not_return_a_backtracked_loop(self):
         service = make_graph(self.root, self.vertices, self.edges[:3])

@@ -18,6 +18,8 @@ from urllib.parse import parse_qsl
 
 import numpy as np
 
+from ec2_walk_bedrock import rank_landmarks
+
 
 E7 = 10_000_000
 METRES_PER_Y = 111_195.0
@@ -48,6 +50,9 @@ EXPLORE_MIN_ATTEMPT_EXPANSIONS = 2_000
 EXPLORE_MIN_EXPANSIONS = 24_000
 EXPLORE_MAX_SNAPS = 6
 EXPLORE_SNAP_SPREAD_M = 35
+LANDMARK_SEARCH_SECONDS = .5
+LANDMARK_MAX_SNAP_M = 80
+LANDMARK_MAX_CHOICES = 6
 
 
 class PedestrianError(Exception):
@@ -291,18 +296,95 @@ class PedestrianData:
             if not self.route_worker.acquire():
                 raise PedestrianError(503, "walking_route_busy")
             try:
-                _, source, bounds, graph = self.dataset(routing=True)
+                root, source, bounds, graph = self.dataset(routing=True)
                 self.check_bounds(start, bounds)
-                line, length, start_snap = WalkingExploration(graph, target, seed, mode == "loop").route(start)
+                landmarks = [] if mode == "loop" else walking_landmarks(root, graph, start, target)
+                if not landmarks:
+                    line, length, start_snap = WalkingExploration(graph, target, seed, mode == "loop").route(start)
+                    end_snap = start_snap if mode == "loop" else 0.0
             finally:
                 self.route_worker.release()
+            extra = {}
+            if mode == "one_way":
+                selection = "network_fallback"
+                if landmarks:
+                    candidates = [place for place, _ in landmarks]
+                    ranking = rank_landmarks(candidates)
+                    selection = "bedrock" if ranking is not None else "landmark_fallback"
+                    if ranking is not None:
+                        landmarks = [landmarks[index] for index in ranking]
+                    _, route = landmarks[0]
+                    line, length = route.line, route.length
+                    start_snap, end_snap = route.first.error_m, route.last.error_m
+                extra = {"destination_selection": selection, "landmarks": [place for place, _ in landmarks]}
         finally:
             self.explore_worker.release()
         feature = {"type": "Feature", "geometry": {"type": "LineString", "coordinates": line},
                    "properties": {"distance_m": round(length, 1), "target_distance_m": target,
                                   "estimated_duration_s": round(length / 1.3), "start_snap_m": round(start_snap, 1),
-                                  "end_snap_m": round(start_snap, 1) if mode == "loop" else 0.0}}
-        return format_collection(source, [feature], profile="walking", mode=mode, seed=seed)
+                                  "end_snap_m": round(end_snap, 1)}}
+        return format_collection(source, [feature], profile="walking", mode=mode, seed=seed, **extra)
+
+
+def walking_landmarks(root, graph, origin, target):
+    """Return a small distance-checked list of named places and paths on the public walking graph."""
+    deadline = monotonic() + LANDMARK_SEARCH_SECONDS
+    lon, lat = origin
+    tolerance = max(25, target * .15)
+    radius = target + tolerance + MAX_SNAP_M + LANDMARK_MAX_SNAP_M
+    dx, dy = radius / METRES_PER_X, radius / METRES_PER_Y
+    desired2 = (target * .8)**2
+    try:
+        with closing(sqlite3.connect((root / "places.sqlite3").as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+            db.set_progress_handler(lambda: int(monotonic() >= deadline), 2_000)
+            rows = db.execute("""
+                SELECT osm_type, osm_id, name, category, lon, lat FROM places
+                WHERE lon BETWEEN :west AND :east AND lat BETWEEN :south AND :north
+                  AND (category IN ('leisure/park', 'leisure/garden', 'amenity/place_of_worship',
+                                    'natural/peak', 'man_made/tower')
+                       OR category LIKE 'historic/%'
+                       OR category IN ('tourism/attraction','tourism/museum','tourism/viewpoint',
+                                       'tourism/gallery','tourism/zoo','tourism/aquarium'))
+                  AND abs(lon - :lon) * :x + abs(lat - :lat) * :y >= :minimum
+                ORDER BY abs(((lon - :lon) * :x) * ((lon - :lon) * :x) +
+                             ((lat - :lat) * :y) * ((lat - :lat) * :y) - :desired),
+                         priority DESC, id
+                LIMIT 32
+                """, {"west": lon-dx, "east": lon+dx, "south": lat-dy, "north": lat+dy,
+                      "lon": lon, "lat": lat, "x": METRES_PER_X, "y": METRES_PER_Y,
+                      "desired": desired2, "minimum": target * .36}).fetchall()
+    except sqlite3.Error:
+        # Serving an older graph without a compatible place index still permits network exploration.
+        return []
+    if not rows:
+        return []
+    start = graph.snaps(origin)[:1]
+    candidates, names = [], set()
+    for kind, identifier, name, category, x, y in rows:
+        if monotonic() >= deadline or len(candidates) >= LANDMARK_MAX_CHOICES:
+            break
+        normalized = normalize_name(name)
+        point = (x, y)
+        if normalized in names or not normalized or distance(origin, point) > radius:
+            continue
+        try:
+            end = graph.snaps(point)[:1]
+            if end[0].error_m > LANDMARK_MAX_SNAP_M:
+                continue
+            route = graph.search(start, end, point, deadline, max(2_000, min(8_000, target * 2)))
+        except PedestrianError as error:
+            if error.code not in ("no_walkable_segment", "route_search_limit"):
+                raise
+            continue
+        if route is None or abs(route.length - target) > tolerance:
+            continue
+        names.add(normalized)
+        candidates.append(({
+            "id": f"{kind}/{identifier}", "name": name, "category": category,
+            "coordinate": geography(point), "distance_m": round(route.length, 1),
+            "distance_delta_m": round(abs(route.length - target), 1),
+        }, route))
+    return sorted(candidates, key=lambda item: item[0]["distance_delta_m"])
 
 
 def grams(value):

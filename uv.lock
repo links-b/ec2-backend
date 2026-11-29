@@ -1018,6 +1018,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "aurora-dsql-python-connector" },
+    { name = "boto3" },
     { name = "numpy" },
     { name = "psycopg", extra = ["binary", "pool"] },
     { name = "warp-lang" },
@@ -1042,6 +1043,7 @@ ci = [
 [package.metadata]
 requires-dist = [
     { name = "aurora-dsql-python-connector", specifier = "==0.2.7" },
+    { name = "boto3", specifier = "==1.44.13" },
     { name = "huggingface-hub", marker = "extra == 'collector'", specifier = "==2.5.0" },
     { name = "numpy", specifier = "==2.2.6" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.2,<4" },

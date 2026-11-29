@@ -485,8 +485,12 @@ These metrics describe the mapped line projected onto the modeled surface. Graph
 
 ### `GET /v1/routes/walking/explore`
 
-Generate a walk from a single WGS84 origin. One-way exploration selects a
-reachable destination on the mapped network. Loop exploration returns to the
+Generate a walk from a single WGS84 origin. One-way exploration lists nearby
+landmarks whose actual walking route fits the target distance. Amazon Bedrock
+ranks the verified names when inference is enabled and at least two candidates
+are available. If inference is unavailable, the closest verified candidate by
+walking distance to the target is first. When the shortlist is empty, the API
+selects a reachable destination on the mapped network. Loop exploration returns to the
 snapped start and uses each mapped walking segment at most once in either
 direction. An origin in the middle of a segment splits it into two disjoint
 stretches.
@@ -496,7 +500,7 @@ stretches.
 | `from_lat`, `from_lon` | Required WGS84 starting coordinate in dot-decimal degrees. |
 | `distance_m` | Required target along-graph distance in whole metres, from 100 to 5000. |
 | `mode` | `one_way` (default) or `loop`. |
-| `seed` | Optional unsigned decimal integer from 0 to 4294967295. Omit it for a fresh randomized search. |
+| `seed` | Optional unsigned decimal integer from 0 to 4294967295. Omit it for a fresh seed for loop or network fallback. |
 
 ```http
 GET /v1/routes/walking/explore?from_lat=35.68117&from_lon=139.76530&distance_m=1200&mode=loop&seed=42
@@ -507,14 +511,25 @@ selected `mode`, the `seed` used, `source`, and `attribution`. Its single
 `LineString` uses longitude then latitude in travel order. The first coordinate
 is the snapped start. For `one_way`, the last coordinate is the selected
 destination. For `loop` the first and last coordinates are identical. Record the
-returned seed to repeat the randomized search against the same walking graph.
-Results remain subject to the search budget.
+returned seed to repeat the loop or network fallback against the same walking
+graph, subject to the search budget.
+
+For `one_way`, `landmarks` contains up to six verified candidates in their
+rank order. The returned line goes to the first landmark's snapped path
+endpoint. Each candidate has `id` (OSM identity), `name`, `category`,
+`coordinate` (the public map point as longitude then latitude), `distance_m`,
+and `distance_delta_m` (absolute error against the requested distance). The
+top-level `destination_selection` is `bedrock`, `landmark_fallback`, or
+`network_fallback`. An empty shortlist accompanies the network fallback.
+Bedrock receives public landmark names, categories, and rounded distance
+errors. It returns an ordering of existing candidates.
 
 The feature properties are `distance_m` (actual along-graph distance),
 `target_distance_m`, `estimated_duration_s` (at 1.3 m/s), and `start_snap_m` and
 `end_snap_m` (offsets from requested positions). The destination in one-way mode
-is already on the graph, so `end_snap_m` is zero. For a loop it equals the start
-offset. The distance excludes connectors between the requested origin and the
+is already on the graph in network fallback, so `end_snap_m` is zero there.
+For a landmark it measures the distance from the public map point to the
+endpoint of the returned line. For a loop it equals the start offset. The distance excludes connectors between the requested origin and the
 graph. An accepted route can differ from the target by up to the greater of 25 m
 or 15% of the target. Use `distance_m` for display.
 
