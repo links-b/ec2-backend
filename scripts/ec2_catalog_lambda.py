@@ -13,6 +13,7 @@ from urllib.parse import unquote_plus
 
 from ec2_catalog_assets import PlateauAssets
 from ec2_format import INTERVAL, SLOT_COUNT, SLOT_PATTERN, current_slot, time_of
+from ec2_location_search import PATH as SEARCH_PATH, search as search_places
 from ec2_grid import grid_metadata
 from ec2_map_data import SHA256, MapDataError, encode_json, overlaps, parse_bbox, response
 from ec2_request_identity import LEAF_HEADER, leaf_fingerprint
@@ -21,7 +22,7 @@ from ec2_snapshot_catalog import KEY as SNAPSHOT_KEY, listing
 MAP_ROUTES = frozenset(("/v1/grid", "/v1/osm/tiles", "/v1/plateau/tiles"))
 SNAPSHOT_ROUTES = frozenset(("/v1/snapshots", "/v1/snapshot"))
 ASSET_ROUTES = frozenset(("/v1/plateau/buildings", "/v1/plateau/mesh"))
-ROUTES = MAP_ROUTES | SNAPSHOT_ROUTES | ASSET_ROUTES
+ROUTES = MAP_ROUTES | SNAPSHOT_ROUTES | ASSET_ROUTES | {SEARCH_PATH}
 DEFAULT_KEY = "catalogs/v1/current.json"
 MAX_CATALOG_BYTES = 2 * 1024**2
 MAX_RESPONSE_BYTES = 950_000
@@ -207,6 +208,9 @@ def process(event):
         leaf_fingerprint(headers.get(LEAF_HEADER.lower(), []))
     except ValueError as exc:
         raise MapDataError(403, str(exc)) from exc
+    if path == SEARCH_PATH:
+        fields = query_fields(event, path, {"q", "lat", "lon", "limit"})
+        return result(200, encode_json(search_places(fields)), content_type="application/geo+json")
     if path in ASSET_ROUTES:
         return asset_result(event, path, headers)
     if path in SNAPSHOT_ROUTES:
