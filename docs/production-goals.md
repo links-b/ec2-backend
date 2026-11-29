@@ -28,14 +28,13 @@ Last verified on **2026-11-29 at 09:52 JST**. The checklist distinguishes checks
 
 ## In progress
 
-- [ ] **Enable per-client certificate revocation.** The trust store used CA and expiry checks at the 2026-11-29 audit, with zero attached revocation lists. Coordinate CRL publication with the issuing CA and validate active and revoked test identities before closing this item. [Operator runbook](deploy.md#client-certificate-revocation)
 
 - [ ] **Observe the live CFD cadence.** Check subsequent half-hour publications and record computation time and available-slot continuity through daylight and night. Historical diagnostics roll out of the 24-hour window as newly solved slots become available.
 - [ ] **Verify iOS playback.** The network and asset checks passed. Rendering on an iOS device remains unverified for both ASTC and PNG.
-- [ ] **Verify full PRT publication and recurring lighting.** Confirm that the replay publishes a new manifest and 672 tiles for the current slot, sample neighboring 1024² ground tiles through mTLS, and then verify the next scheduled daily bake. The lighting schedule is independent of the half-hour raster archive.
+- [ ] **Verify full PRT publication and recurring lighting.** Confirm that the replay publishes a new manifest and 672 tiles for the current slot, sample neighboring 1024² ground tiles through the HTTPS API, and then verify the next scheduled daily bake. The lighting schedule is independent of the half-hour raster archive.
 
 ## Updating this checklist
 
-1. Record a fresh AWS or mTLS observation for the relevant service. For data, use an actual slot, tile, or source timestamp and the units where applicable.
+1. Record a fresh AWS or HTTPS API observation for the relevant service. For data, use an actual slot, tile, or source timestamp and the units where applicable.
 2. Move a goal to **Verified** after the stated check passes. Keep partial evidence with any remaining separate milestone. Include useful runbook links and retain the date of observations.
 3. Push the update on a signed branch and open or update a pull request against protected `main`. Keep private endpoint addresses, certificate material, signing keys, raw data and log dumps out of the repository.
