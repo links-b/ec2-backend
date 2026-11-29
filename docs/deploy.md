@@ -25,3 +25,39 @@ GitHubのロールはこのリポジトリの `main` の不変Subjectを信頼�
 `CollectorSsmDocumentName` に対象を登録し、出力 `CollectorPublisherRoleArn` を
 `DEPLOY_COLLECTOR_ROLE_ARN` に設定します。収集機用ロールは当該機と Document と
 専用の `releases/collector/` に限定してアクセスします。
+
+## Encoder and telemetry rollout
+
+| Component | Production release path | Activation and verification |
+| --- | --- | --- |
+| Raster compute and regional API | [EC2 workflow](../.github/workflows/ec2.yml) after protected-main merge | Verify both SSM targets, the authenticated API and the 48-slot raster window. |
+| Source collector | [Collector workflow](../.github/workflows/collector.yml) and its dedicated SSM document | Verify the upstream observation and archive publication timestamps. |
+| ALB catalog and asset Lambda | [Catalog workflow](../.github/workflows/catalog-lambda.yml) | Probe the candidate before promoting the live alias. |
+| Lighting EC2 and texture encoder | The EC2 workflow publishes the bake application pointer. The operator applies the encoder CloudFormation stack using a checksummed ZIP. | Update the coordinator and encoder together when the codec revision changes. Run a private single-tile canary before switching the bake worker configuration. |
+| Aurora DSQL telemetry | The EC2 workflow ships the API writer. The operator applies the telemetry stack, schema, and systemd configuration. | Verify a synthetic observation through the private API and remove its rows. Enable or disable the exact POST listener rule through the stack. |
+
+The bake application pointer `deployment/bake-current.json` and the published
+lighting data pointer `incoming/static/lighting/current.json` have separate
+lifecycles. The daily worker adopts the former at startup. It updates the latter
+only after the complete slot passes validation and its manifest and assets are
+uploaded. The serving host verifies the data mirror before replacing its active
+release. A rerun can therefore be active while the API continues serving the
+last complete bake.
+
+The dedicated [lighting worker](../infra/lighting/README.md) and
+[encoder](../infra/lighting-encoder/README.md) runbooks cover canaries, queue
+limits, compatible artifact versions and rollback. The
+[telemetry runbook](../infra/telemetry/README.md) covers the PrivateLink address,
+SQL grants, application smoke test, ingress activation and retention during a
+rollback. Changes to those stacks are outside the protected-main application
+workflows.
+
+## Client certificate revocation
+
+The production listener verifies the enrolled client CA and certificate expiry.
+The 2026-11-29 trust-store check found zero registered certificate revocation
+lists. Individual certificate revocation requires the issuing CA to publish a
+CRL and the operator to register and refresh it on the ALB trust store.
+Manage CRL material outside Git. Verify an active enrolled identity still
+connects and a separately enrolled revoked test identity is refused.
+[AWS ALB trust-store revocations](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/configuring-mtls-with-elb.html#add-revocation-list)

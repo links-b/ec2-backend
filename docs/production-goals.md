@@ -1,8 +1,12 @@
 # Production goals and checkpoints
 
-Last verified on **2026-11-29 JST**. The checklist distinguishes checks completed on AWS from open release and handover work. Each new checkpoint should name the environment, the API or AWS observation, its UTC or JST timestamp, and the release or data revision when known.
+Last verified on **2026-11-29 at 09:52 JST**. The checklist distinguishes checks completed on AWS from open release and handover work. Each new checkpoint should name the environment, the API or AWS observation, its UTC or JST timestamp, and the release or data revision when known.
 
 ## Verified
+
+- [x] **Deploy CPU PRT and the private encoder.** The numeric bake and CFD pressure projection remain on EC2. The S3/SQS encoder mapping is enabled with a cap of 48. The production worker completed a nonpublishing Tokyo Station run for `20261128T040000Z` in 67.48 seconds, including the EC2 bake and the Lambda round trip. Both ground textures were 1024 × 1024. The KTX2 was 449,224 bytes and the PNG was 819,121 bytes. [Deployment](https://github.com/links-b/ec2-backend/actions/runs/46207716618) · [Encoder operations](../infra/lighting-encoder/README.md)
+- [x] **Activate opt-in telemetry.** A synthetic route through the deployed EC2 handler returned HTTP 202 and incremented independent origin and destination counters in Aurora DSQL through PrivateLink. The two synthetic rows were removed before opening ingress. A subsequent mTLS request without consent returned HTTP 400 and an authenticated grid read returned HTTP 200. The telemetry stack was `UPDATE_COMPLETE` with ingress enabled. [Deployment](https://github.com/links-b/ec2-backend/actions/runs/46207850819) · [Telemetry contract](api.md#optional-location-and-route-search-telemetry)
+- [x] **Verify the active data catalogs after deployment.** At 09:52 JST the mTLS raster catalog returned 48 slots. The lighting catalog still returned only `20261128T040000Z` while the 672-tile replacement computed. The lighting timer and replay service were active. [Worker operations](../infra/lighting/README.md)
 
 - [x] **Split AWS compute and serving.** The `c6a.32xlarge` raster worker and `c7i.large` API host are running with private addresses. The API target has ALB-only ingress. The old API unit and compute port 8765 were retired after cutover. The data path uses TLS through the private S3 Gateway Endpoint with separate publisher and reader IAM permissions. The hosts were `Online` in Systems Manager at 00:10 JST. [Data flow and rollback](../infra/split/README.md)
 - [x] **Restore 48 real raster slots through the edge.** Authenticated `GET /v1/snapshots` returned 48 consecutive 30-minute slots at both 00:10 and 00:14 JST. After rollover the visible window was `20261127T153000Z` through `20261128T150000Z`. A 512 × 512 wind region decoded at both ends. mTLS rejects a connection without an enrolled client certificate. [Client API](api.md)
@@ -24,9 +28,11 @@ Last verified on **2026-11-29 JST**. The checklist distinguishes checks complete
 
 ## In progress
 
+- [ ] **Enable per-client certificate revocation.** The trust store used CA and expiry checks at the 2026-11-29 audit, with zero attached revocation lists. Coordinate CRL publication with the issuing CA and validate active and revoked test identities before closing this item. [Operator runbook](deploy.md#client-certificate-revocation)
+
 - [ ] **Observe the live CFD cadence.** Check subsequent half-hour publications and record computation time and available-slot continuity through daylight and night. Historical diagnostics roll out of the 24-hour window as newly solved slots become available.
 - [ ] **Verify iOS playback.** The network and asset checks passed. Rendering on an iOS device remains unverified for both ASTC and PNG.
-- [ ] **Verify recurring lighting publication.** Check the next scheduled bake and sample continuity across neighboring ground tile boundaries. The lighting schedule is independent of the half-hour raster archive.
+- [ ] **Verify full PRT publication and recurring lighting.** Confirm that the replay publishes a new manifest and 672 tiles for the current slot, sample neighboring 1024² ground tiles through mTLS, and then verify the next scheduled daily bake. The lighting schedule is independent of the half-hour raster archive.
 
 ## Updating this checklist
 

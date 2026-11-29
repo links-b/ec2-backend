@@ -11,10 +11,11 @@ from pathlib import Path
 import diagrams
 from diagrams import Cluster, Diagram, Edge
 from diagrams.aws.compute import EC2, Lambda
+from diagrams.aws.database import Aurora
 from diagrams.aws.general import Client, InternetAlt1
 from diagrams.aws.integration import EventbridgeScheduler, SQS
-from diagrams.aws.management import Cloudwatch, SystemsManager
-from diagrams.aws.network import ALB, VPC
+from diagrams.aws.management import Cloudformation, Cloudwatch, SystemsManager
+from diagrams.aws.network import ALB, Privatelink, VPC
 from diagrams.aws.security import IAMAWSSts, IAMRole, Shield, WAF
 from diagrams.aws.storage import S3
 from diagrams.onprem.vcs import Github
@@ -48,6 +49,7 @@ CONNECTION = {
 NETWORK = {"bgcolor": "#f3f7fc", "color": "#849fba", "fontcolor": "#284767"}
 ZONE = {"bgcolor": "#e9f0f8", "color": "#a2b9cf", "fontcolor": "#284767"}
 CATALOG = "#8b56aa"
+TELEMETRY = "#287561"
 
 
 def figure(output, filename, title):
@@ -133,8 +135,9 @@ def service(output):
                     nodeid="api",
                     group="request",
                 )
-                compute = icon(EC2, "Raster + CFD\nc6a.32xlarge", nodeid="compute")
-                baker = icon(EC2, "Lighting bake\nc7i.24xlarge", nodeid="baker")
+                compute = icon(EC2, "UV, shortwave + CFD\nc6a.32xlarge", nodeid="compute")
+                baker = icon(EC2, "CPU PRT lighting\nc7i.24xlarge", nodeid="baker")
+                sql_endpoint = icon(Privatelink, "DSQL PrivateLink\nTCP 5432", nodeid="sql_endpoint")
             endpoint = icon(VPC, "S3 gateway endpoint", nodeid="gateway")
 
         with Cluster("Private S3 data", graph_attr=NETWORK):
@@ -146,6 +149,7 @@ def service(output):
                 nodeid="catalog",
             )
 
+        counts = icon(Aurora, "Aurora DSQL\nOpt-in daily counts\n30-day retention", nodeid="dsql")
         catalog_target = icon(
             Lambda,
             "Catalog and asset Lambda\nShared regional concurrency\nFive metadata routes\nPLATEAU footprints and overview meshes",
@@ -167,7 +171,7 @@ def service(output):
         flow(
             edge,
             api,
-            "VPC HTTP 8765\nrequest and response",
+            "VPC HTTP 8765\nAPI GETs + telemetry POST",
             both=True,
             color="#1e4b76",
             penwidth="2.3",
@@ -191,6 +195,8 @@ def service(output):
         flow(collector, ingest, "SigV4 inputs")
         flow(compute, endpoint, "read inputs\npublish slots", both=True)
         flow(baker, endpoint, "read inputs\npublish lighting", both=True)
+        flow(api, sql_endpoint, "Async coarse counters", color=TELEMETRY)
+        flow(sql_endpoint, counts, "TLS + IAM DB auth", both=True, color=TELEMETRY)
         flow(api, endpoint, "verify and mirror")
         flow(endpoint, ingest)
         flow(endpoint, frames)
@@ -262,6 +268,12 @@ def deployment(output):
             nodeid="scheduler",
         )
 
+        with Cluster("Operator-managed infrastructure", graph_attr=NETWORK):
+            cloudformation = icon(Cloudformation, "CloudFormation\nReviewed templates", nodeid="infra")
+            encoder = icon(Lambda, "Private texture encoder\nPinned artifact + SQS cap", nodeid="encoder")
+            telemetry = icon(Aurora, "Private Aurora DSQL\nALB POST rule toggle", nodeid="telemetry")
+        flow(cloudformation, encoder, "apply encoder stack", color=CATALOG)
+        flow(cloudformation, telemetry, "apply telemetry stack", color=TELEMETRY)
         flow(github, sts, "OIDC token")
         flow(sts, backend_role)
         flow(sts, collector_role)
@@ -344,7 +356,7 @@ def lighting_encoding(output):
             encoder = icon(
                 Lambda, "Texture encoding\n48 concurrent workers\nASTC KTX2 and PNG", nodeid="encoder"
             )
-        out = icon(S3, "Private lighting data\nComplete SQLite releases", nodeid="lighting")
+        out = icon(S3, "Private lighting data\nVerified SQLite + manifest\nAtomic current pointer", nodeid="lighting")
         flow(baker, gateway, "Submit jobs and fetch results", both=True)
         flow(gateway, spool, "Private S3 access", both=True)
         flow(spool, queue, "Job-created events", color=CATALOG)

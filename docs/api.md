@@ -1,4 +1,4 @@
-# Tokyo regional API for iOS
+# Tokyo regional API for iOS and CLI clients
 
 The API serves 30-minute environmental snapshots on a 1 m delivery grid, Tokyo PLATEAU building meshes and footprints, baked lighting textures, OpenStreetMap vectors, OSM place lookup, and pedestrian routes. Choose data coverage separately for each product. The environmental grid spans 300 km by 300 km, PLATEAU is limited to the available Tokyo 23-ward geometry, and OSM coverage depends on the published extract.
 
@@ -6,7 +6,7 @@ The API serves 30-minute environmental snapshots on a 1 m delivery grid, Tokyo P
 
 Use HTTPS on port 443, with the existing configured endpoint `https://regional-api.test`. The ALB verifies the provisioned X.509 client certificate during TLS negotiation. Provision an individual client identity with its private key for each installation or managed device. Store that identity in Keychain. Clients send their certificate in the TLS handshake and leave the internal `X-Amzn-Mtls-*` headers to the load balancer. No bearer token, API key, or request signature is required by the API. The WAF and application enforce limits independently. [AWS ALB mutual TLS](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/mutual-authentication.html)
 
-The existing hostname uses a private server CA and a reserved `.test` DNS name. Provision trusted server CA and DNS resolution to the ALB on the managed device or network. The device must use an egress address permitted by the edge allowlist. A successful connection validates the server certificate chain and the exact hostname. Keep ATS enabled. App Store and cellular users need the same DNS, server trust, client identity and network access if the app keeps this hostname. [RFC 2606](https://www.rfc-editor.org/rfc/rfc2606.html) · [Apple ATS requirements](https://developer.apple.com/documentation/security/preventing-insecure-network-connections)
+The existing hostname uses a private server CA and a reserved `.test` DNS name. Provision trusted server CA and DNS resolution to the ALB on the managed device or network. The device must use an egress address permitted by the edge allowlist. A successful connection validates the server certificate chain and the exact hostname. Keep ATS enabled. With a manually installed root, enable full trust in iOS Certificate Trust Settings. Managed enrollment can provision the root and trust settings. [Apple root certificate trust](https://support.apple.com/en-us/102390) App Store and cellular users need the same DNS, server trust, client identity and network access if the app keeps this hostname. [RFC 2606](https://www.rfc-editor.org/rfc/rfc2606.html) · [Apple ATS requirements](https://developer.apple.com/documentation/security/preventing-insecure-network-connections)
 
 Use a dedicated `URLSession` for the API and supply the provisioned identity for the client-certificate challenge. Leave server trust to the platform with the managed CA already installed. Supply intermediate certificates if required by your certificate provisioning flow. [Apple URLSession authentication challenge](https://developer.apple.com/documentation/foundation/urlsessiondelegate/urlsession(_:didreceive:completionhandler:)) · [Apple client-certificate credential](https://developer.apple.com/documentation/foundation/urlcredential/init(identity:certificates:persistence:))
 
@@ -14,7 +14,7 @@ Use a dedicated `URLSession` for the API and supply the provisioned identity for
 import Foundation
 import Security
 
-final class TokyoAPITLS: NSObject, URLSessionDelegate {
+final class TokyoAPITLS: NSObject, URLSessionTaskDelegate {
     private let host: String
     private let identity: SecIdentity
 
@@ -41,6 +41,16 @@ final class TokyoAPITLS: NSObject, URLSessionDelegate {
         completionHandler(.useCredential,
                           URLCredential(identity: identity, certificates: nil, persistence: .forSession))
     }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
 }
 
 let apiHost = "regional-api.test"
@@ -49,7 +59,12 @@ let session = URLSession(configuration: .ephemeral,
                          delegateQueue: nil)
 ```
 
-Here `enrolledIdentity` is a `SecIdentity` retrieved using the app's enrollment process. Build request URLs with `URLComponents` and `URLQueryItem` for percent-encoding. Use an allowlisted managed network for CLI checks. The following command keeps the URL hostname for SNI and verification while connecting to the operator-provided ALB DNS name.
+Here `enrolledIdentity` is a `SecIdentity` retrieved using the app's enrollment process. Build request URLs with `URLComponents` and `URLQueryItem`. After setting
+`queryItems`, encode any remaining literal `+` in `percentEncodedQuery` as
+`%2B`; the server interprets an unescaped plus as a space. In curl, use
+`--get --data-urlencode 'q=A+B'` to encode a query value. Use this dedicated
+foreground session so redirect responses surface without forwarding location
+queries or telemetry. [Apple URL query items](https://developer.apple.com/documentation/foundation/nsurlcomponents/queryitems) Use an allowlisted managed network for CLI checks. The following command keeps the URL hostname for SNI and verification while connecting to the operator-provided ALB DNS name.
 
 ```sh
 curl --fail-with-body --cacert "$SERVER_CA" --cert "$CLIENT_CERT" --key "$CLIENT_KEY" \
@@ -59,9 +74,9 @@ curl --fail-with-body --cacert "$SERVER_CA" --cert "$CLIENT_CERT" --key "$CLIENT
 
 ## Request and response behavior
 
-Read operations use `GET` with query parameters and an empty body. The optional telemetry endpoint uses `POST` with a JSON body. The request target permits at most 768 encoded bytes. Timestamps in requests are UTC in compact `YYYYMMDDTHHMMSSZ` format and aligned to `:00` or `:30`. Convert to local time only for display. Substitute a currently listed slot for the example timestamps when trying the requests. Responses are private. For transient retries, honor `Retry-After` when present, then use exponential backoff with jitter. Cancel requests for off-screen tiles and coalesce repeated viewport or sample requests.
+Read operations use `GET` with query parameters and an empty body. The optional telemetry endpoint uses `POST` with a JSON body. The request target permits at most 768 encoded bytes. Timestamps in requests are UTC in compact `YYYYMMDDTHHMMSSZ` format and aligned to `:00` or `:30`. Convert to local time only for display. Substitute a currently listed slot for the example timestamps when trying the requests. Responses are private. For transient GET failures, honor `Retry-After` when present, then use exponential backoff with jitter. Telemetry has its own retry rules. Cancel requests for off-screen tiles and coalesce repeated viewport or sample requests.
 
-The same hostname and mTLS identity apply to every route. AWS WAF uses a 60-second per-IP evaluation window across all routes. The limit is 100 requests per source IP, or 1,200 for approved shared IPv4 egress. The ALB invokes Lambda for `GET /v1/grid`, `GET /v1/osm/tiles`, `GET /v1/plateau/tiles`, `GET /v1/snapshots`, `GET /v1/snapshot`, `GET /v1/plateau/buildings`, and `GET /v1/plateau/mesh` with explicit `lod=overview`. The serving instance publishes catalogs and bounded PLATEAU assets to private S3. Full meshes and the remaining endpoints are routed to the EC2 application.
+The same hostname and mTLS identity apply to every route. AWS WAF uses a 60-second per-IP evaluation window across all routes. The rate-based threshold is approximately 100 requests per source IP, or 1,200 for approved shared IPv4 egress. The ALB invokes Lambda for `GET /v1/grid`, `GET /v1/osm/tiles`, `GET /v1/plateau/tiles`, `GET /v1/snapshots`, `GET /v1/snapshot`, `GET /v1/plateau/buildings`, and `GET /v1/plateau/mesh` with explicit `lod=overview`. The serving instance publishes catalogs and bounded PLATEAU assets to private S3. Full meshes and the remaining endpoints are routed to the EC2 application. The exact telemetry POST uses a separate admission budget on EC2. [AWS WAF rate-based rule behavior](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html)
 
 The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An edge rejection can arrive during the TLS handshake or as an HTTP response with a different body format. Read the status and content type before decoding. For EC2-routed endpoints, each certificate refills at 2 credits per second up to 120, and the shared bucket refills at 90 credits per second up to 1,800. The lighting catalogs use one credit. Raster requests use one credit per source block touched. Full PLATEAU meshes, lighting meshes, and lighting textures each use eight credits. OSM vector tiles and place search use four, and ordinary walking routes use twelve. Environmental walking routes also charge for sampled raster blocks. The EC2 server can return HTTP 503 with `Retry-After: 1` when its request workers are busy.
 
@@ -77,6 +92,18 @@ The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An 
 | `503` | Treat the service or product as temporarily unavailable. A busy response can have an empty body. |
 
 TLS failures such as an untrusted server certificate or missing client identity may have no HTTP response. The ALB listener exposes the documented `/v1/` routes. The private target uses `/health` for liveness and `/ready` for data readiness.
+Use GET with `curl -D - -o /dev/null` to inspect response headers. The edge
+routes the documented methods and has no HEAD or CORS preflight route. For a
+browser application, serve the viewer and its authorized API bridge on the
+same origin. Fetch whole mesh and texture responses.
+
+PLATEAU GLB meshes and footprint GeoJSON use HTTP `Content-Encoding: gzip`.
+Use `curl --compressed` to decode HTTP content coding, or let URLSession
+decode it before passing the bytes to your parser. A decoded GLB starts with
+`glTF`. Decode a raster `application/zstd` body explicitly, and decode KTX2's
+internal Zstandard mip levels in the KTX2 loader. These two formats use
+compression within their payloads.
+
 
 ## Coordinate systems
 
@@ -160,28 +187,40 @@ Return provenance for one completed slot. The response includes `slot_utc`, ISO 
 
 ### `GET /v1/samples`
 
-Return all three layers at 1–16 WGS84 points. Specify `points` as semicolon-separated `lon,lat` pairs. The API accepts literal or percent-encoded separators. Pass the plain value to `URLQueryItem` so it handles URL encoding. Omit `slot` for the latest complete snapshot. Supply it for consistent display across batches and layers. Points must all fall inside the raster. To stay within the request-target limit, format coordinates to an appropriate precision for a metre-scale display, such as six decimal places.
+Return all three layers at 1–16 WGS84 points. Specify `points` as semicolon-separated `lon,lat` pairs. The API accepts literal or percent-encoded separators. Pass the plain value to `URLQueryItem` so it handles URL encoding. Omit `slot` for the latest complete snapshot. Supply it for consistent display across batches and layers. Points must all fall inside the raster. To stay within the request-target limit, use dot-decimal coordinates with roughly six places for metre-scale display. Ordinary dot-decimal values without a leading plus sign also work with search and walking, which permit up to ten fractional digits and reject exponent notation.
 
 ```http
-GET /v1/samples?points=139.767130%2C35.681240%3B139.766100%2C35.681400&slot=20261128T143000Z
+GET /v1/samples?points=139.758670%2C35.674710%3B139.756240%2C35.676600&slot=20261129T003000Z
 ```
 
-Samples retain request order and each point resolves to the cell that contains it. The response includes the input `coordinate`, actual `cell_center_wgs84`, `row`, `col`, the modeled open-sky solar elevation `sun_elevation_deg`, and all three values. Only the three layer fields are nullable. These field names carry the units so the sample object can be consumed directly by a mobile display. The following example uses illustrative values.
+Samples retain request order and each point resolves to the cell that contains it. The response includes the input `coordinate`, actual `cell_center_wgs84`, `row`, `col`, the modeled open-sky solar elevation `sun_elevation_deg`, and all three values. Only the three layer fields are nullable. These field names carry the units so the sample object can be consumed directly by a mobile display. This response was verified for the two points above. It contains valid zero direct solar values in a daylight slot.
 
 ```json
 {
-  "slot_utc": "20261128T143000Z",
+  "slot_utc": "20261129T003000Z",
   "cell_m": 1,
-  "samples": [{
-    "coordinate": [139.76713, 35.68124],
-    "cell_center_wgs84": [139.7671355296284, 35.681235508423455],
-    "row": 170000,
-    "col": 180000,
-    "sun_elevation_deg": -75.517,
-    "uv_percent": 0,
-    "direct_solar_w_m2": 0,
-    "vertical_wind_mm_s": -4
-  }]
+  "samples": [
+    {
+      "coordinate": [139.75867, 35.67471],
+      "cell_center_wgs84": [139.75867519816146, 35.674713472568726],
+      "row": 170726,
+      "col": 179235,
+      "sun_elevation_deg": 26.422,
+      "uv_percent": 14,
+      "direct_solar_w_m2": 0,
+      "vertical_wind_mm_s": 66
+    },
+    {
+      "coordinate": [139.75624, 35.6766],
+      "cell_center_wgs84": [139.75624216166113, 35.67660006665862],
+      "row": 170516,
+      "col": 179015,
+      "sun_elevation_deg": 26.42,
+      "uv_percent": 17,
+      "direct_solar_w_m2": 0,
+      "vertical_wind_mm_s": 12
+    }
+  ]
 }
 ```
 
@@ -287,7 +326,7 @@ Baked lighting shows sun, building shadows and reflected light on the visible bu
 
 ### `GET /v1/lighting/slots`
 
-Returns `slots_utc`, an array of up to 48 available bake timestamps from newest to oldest. The list has a one-minute private cache and may contain nonconsecutive timestamps. A listed environmental slot may have no baked lighting. Start with the lighting list when presenting the baked view.
+Returns `slots_utc`, an array of up to 48 available bake timestamps from newest to oldest. The list has a one-minute private cache and may contain nonconsecutive timestamps. A listed environmental slot may have no baked lighting. Production normally bakes one slot per day and keeps the newest complete slot plus one compatible prior slot when available. Start with the lighting list when presenting the baked view.
 
 ### `GET /v1/lighting/tiles`
 
@@ -300,7 +339,7 @@ GET /v1/lighting/tiles?slot=YYYYMMDDTHHMMSSZ&bbox=139.755,35.675,139.779,35.690
 | Tile field | Meaning |
 | --- | --- |
 | `tile`, `atlas` | Eight-digit PLATEAU tile ID and 64-digit lowercase hexadecimal atlas revision. |
-| `bounds`, `origin_world_m`, `world_crs`, `axes` | WGS84 `[west, south, east, north]` bounds, tile northwest corner in local metres, local CRS, and east/up/south vertex axes. |
+| `bounds`, `origin_world_m`, `world_crs`, `axes` | WGS84 `[west, south, east, north]` bounds, mesh placement origin in local metres, local CRS, and east/up/south vertex axes. |
 | `source_lod`, `mesh_detail`, `texcoord` | PLATEAU source detail, baked mesh variant and glTF texture coordinate attribute. |
 | `method`, `samples_per_texel`, `maximum_diffuse_bounces`, `context_m`, `weather` | Bake settings, surrounding mesh search margin and weather input provenance. The method is `precomputed-radiance-transfer` for newly published PRT slots or `diffuse-path-tracing` for earlier slots. For PRT, the sample and bounce settings describe the cached indirect-light calculation. |
 | `prt` | Optional PRT details. The UTC anchor date and hours describe the interpolated sun transfer. `ground_direct_samples`, `building_direct_samples`, `ground_indirect_edge`, and `indirect_denoised` describe the two direct-light paths and the filtered indirect layer. |
@@ -310,7 +349,11 @@ The `weather.source` is `himawari`, `jma-msm-cloud-cover`, or `clear-sky`, accor
 
 ### `GET /v1/lighting/mesh`
 
-Load the mesh URL advertised for the tile and surface. Its `atlas` parameter selects the atlas layout revision. `surface=building` selects the wall and roof mesh, and `surface=ground` selects the ground geometry. The mesh is glTF 2.0 GLB, served as `model/gltf-binary` with HTTP gzip content encoding. Place the mesh in the projected map with the catalog tile origin and its local east, up and south axes, as for the PLATEAU building meshes.
+Load the mesh URL advertised for the tile and surface. Its `atlas` parameter selects the atlas layout revision. `surface=building` selects the wall and roof mesh, and `surface=ground` selects the ground geometry. The mesh is glTF 2.0 GLB, served as `model/gltf-binary` with HTTP gzip content encoding. For each baked mesh vertex `(x, y, z)`, add the catalog's
+`origin_world_m[0]` to `x` and `origin_world_m[1]` to `z`. Keep its vertical
+`y`. The building and ground bounds can have a wider union than the source
+mesh bounds used to choose the placement origin. Use `bounds` for discovery
+and `origin_world_m` for placement.
 
 ```http
 GET /v1/lighting/mesh?tile=53394611&surface=building&atlas=ATLAS_REVISION
@@ -320,15 +363,26 @@ Substitute the exact atlas revision from the tile catalog. The GLB supplies `TEX
 
 ### `GET /v1/lighting/texture`
 
-Use the texture URL advertised for this tile and surface at the chosen slot. `format=ktx2` is the default and returns `image/ktx2` with up to three mip levels of block-compressed ASTC 6 × 6 sRGB with Zstandard supercompression within KTX2. `format=png` returns a base-level sRGB PNG as `image/png`. The response's `X-Lighting-Atlas` header carries the atlas revision. Match it against the catalog before binding the texture to the mesh. Use the slot along with the tile, surface and format in the private cache key.
+Use the texture URL advertised for this tile and surface at the chosen slot. `format=ktx2` is the default and returns `image/ktx2` with up to three mip levels of block-compressed ASTC 6 × 6 sRGB with Zstandard supercompression within KTX2. `format=png` returns a base-level sRGB PNG as `image/png`. The response's `X-Lighting-Atlas` header carries the atlas revision. Match it against the catalog on HTTP 200 before binding the texture to the mesh. For a manual HTTP 304, reuse the bytes and atlas identity you already verified. Use the slot along with the tile, surface and format in the private cache key.
 
 ```http
 GET /v1/lighting/texture?slot=YYYYMMDDTHHMMSSZ&tile=53394611&surface=building&format=ktx2&revision=TEXTURE_REVISION
 ```
 
-On Metal devices supporting `MTLPixelFormat.astc_6x6_srgb`, load the KTX2 container with a decoder that supports KTX2 Zstandard supercompression. Inflate each selected mip level from the container, then upload the ASTC blocks in that Metal pixel format. Each block occupies 16 bytes, and a packed row has `ceil(mipWidth / 6) × 16` bytes. For the PNG path, load the fetched image bytes through `MTKTextureLoader` with sRGB enabled. [KTX 2.0 specification](https://registry.khronos.org/KTX/specs/2.0/ktxspec.v2.html) · [Apple Metal ASTC pixel format](https://developer.apple.com/documentation/metal/mtlpixelformat/astc_6x6_srgb) · [Apple MetalKit texture loading](https://developer.apple.com/documentation/metalkit/mtktextureloader)
+On Metal devices supporting `MTLPixelFormat.astc_6x6_srgb`, load the KTX2 container with a decoder that supports KTX2 Zstandard supercompression. Inflate each selected mip level from the container, then upload the ASTC blocks in that Metal pixel format. Each block occupies 16 bytes. For a mip level, compute `rowBytes = ceil(mipWidth / 6) × 16` and require the inflated byte count to equal `rowBytes × ceil(mipHeight / 6)`. Check the KTX2 level size against this bound before allocating. Upload the full mip with its edge blocks to a CPU-writable texture, then blit if the renderer needs private storage. For the PNG path, load the fetched image bytes through `MTKTextureLoader` with `.SRGB: true` and `.origin: MTKTextureLoader.Origin.topLeft`. [KTX 2.0 specification](https://registry.khronos.org/KTX/specs/2.0/ktxspec.v2.html) · [Apple Metal ASTC pixel format](https://developer.apple.com/documentation/metal/mtlpixelformat/astc_6x6_srgb) · [Apple MetalKit texture loading](https://developer.apple.com/documentation/metalkit/mtktextureloader) · [Apple Metal mip upload](https://developer.apple.com/documentation/metal/mtltexture/replace(region:mipmaplevel:withbytes:bytesperrow:))
 
-Absent exact slots return `404 lighting_slot_not_found`. Absent tiles, surface assets, or atlas revisions return `404 lighting_tile_not_found`. A texture revision that has been replaced returns `404 lighting_texture_revision_not_found`. Invalid query values return `400` with `invalid_lighting_slot`, `invalid_lighting_surface`, `invalid_lighting_atlas`, `invalid_lighting_format`, or `invalid_lighting_revision` as applicable. A temporarily unavailable bake dataset returns `503 lighting_data_unavailable`. Tile catalogs can be refreshed after five minutes. Meshes and revision-pinned texture URLs are privately cacheable for one year and one day respectively, with an immutable directive. Texture URLs without `revision` use a five-minute private cache. The texture revision and HTTP `ETag` bind the encoded bytes to the atlas revision. Send the supplied `ETag` as `If-None-Match` for validation.
+Absent exact slots return `404 lighting_slot_not_found`. Absent tiles, surface assets, or atlas revisions return `404 lighting_tile_not_found`. A texture revision that has been replaced returns `404 lighting_texture_revision_not_found`. Invalid query values return `400` with `invalid_lighting_slot`, `invalid_lighting_surface`, `invalid_lighting_atlas`, `invalid_lighting_format`, or `invalid_lighting_revision` as applicable. A temporarily unavailable bake dataset returns `503 lighting_data_unavailable`. Tile catalogs can be refreshed after five minutes. Meshes and revision-pinned texture URLs are privately cacheable for one year and one day respectively, with an immutable directive. Texture URLs without `revision` use a five-minute private cache. The texture revision and HTTP `ETag` bind the encoded bytes to the atlas revision. Send the HTTP `ETag` verbatim as `If-None-Match`. When building a conditional
+request from the bare catalog digest, wrap it in double quotes. Treat texture
+revisions as opaque validation tokens. A conditional request still consumes
+the endpoint's credits, so reuse fresh cache entries and limit simultaneous
+mesh and texture requests to visible tiles.
+
+The workspace WebGPU viewer applies a display curve that lifts the dark baked
+appearance and softens the brightest sunlit surfaces. It leaves the texture
+payload and environmental raster values intact. For ASTC on WebGPU both base
+dimensions must align with the compression block. The workspace viewer uses
+PNG for the current 1024 × 1024 ground textures because 1024 is not divisible
+by 6. [WebGPU texture validation](https://www.w3.org/TR/webgpu/#dom-gpudevice-createtexture)
 
 Load only visible tiles and switch a tile to the new slot after its matching mesh and textures are ready. Keep the supplied bake time visible if the app preserves an older texture while waiting for a newly selected slot.
 
@@ -354,7 +408,7 @@ Catalogs and assets can be cached privately according to their response headers.
 
 ### `GET /v1/places/search`
 
-Search names from the local OSM index. Supply a UTF-8 `q` of 2–80 characters after trimming. Set `limit` to 1–20, default 8. Optional `lat` and `lon` must be sent together and bias ranked matches toward the current map position. For Japanese queries and aliases, build URLs with the URL encoding APIs. Debounce suggestions during typing.
+Search names from the local OSM index. Supply a UTF-8 `q` of 2–80 characters after trimming, with at least two letters or digits after normalization. Set `limit` to 1–20, default 8. Optional `lat` and `lon` must be sent together and bias ranked matches toward the current map position. For Japanese queries and aliases, build URLs with the URL encoding APIs. Debounce suggestions during typing.
 
 ```http
 GET /v1/places/search?q=%E6%9D%B1%E4%BA%AC%E9%A7%85&limit=8&lat=35.68124&lon=139.76713
@@ -362,13 +416,13 @@ GET /v1/places/search?q=%E6%9D%B1%E4%BA%AC%E9%A7%85&limit=8&lat=35.68124&lon=139
 
 The `application/geo+json` body is a GeoJSON `FeatureCollection` with `source`, `attribution` and `features`. The `source` object includes `name`, `extract`, `snapshot_date`, `license` and `attribution_url`. Each feature is a WGS84 point whose `id` combines OSM element type and ID. Its properties contain `name`, `category`, `osm_type` and `osm_id`. A near-point query also includes a `distance_m` estimate to that reference, measured as straight-line distance. Use the feature geometry for selection and route input. An empty `features` array indicates no indexed match.
 
-Local text retrieval ranks exact name and alias matches before prefix and substring matches. Among matches in the same text rank, indexed place priority takes precedence over optional proximity. Common railway-station suffixes can resolve to a station's base name. The response gives source feature records. The available OSM name tags determine search and language coverage. Way and relation locations represent a point for the feature, so an entrance chosen for navigation can be elsewhere. An optional reference point outside the indexed coverage produces `422 outside_osm_coverage`.
+Local text retrieval ranks a railway-station base-name match first when the query ends in ` station` or `駅`. For other matches, exact names and aliases precede prefixes and substrings. Among matches in the same text rank, indexed place priority takes precedence over optional proximity. The response gives source feature records. The available OSM name tags determine search and language coverage. Way and relation locations represent a point for the feature, so an entrance chosen for navigation can be elsewhere. An optional reference point outside the indexed coverage produces `422 outside_osm_coverage`.
 
 ## Walking routes
 
 ### `GET /v1/routes/walking`
 
-Request a mapped walking route between two WGS84 coordinates. Provide `from_lat`, `from_lon`, `to_lat` and `to_lon`. The API uses the offline OSM walking graph and shortest mapped distance for the closest eligible segments, up to 150 m from each end. If this pair is disconnected, the server may use other nearby segments. On short routes the alternative radius per end is limited to the greater of 5 m, 35% of straight-line separation, or the distance to the closest segment, up to 150 m. Straight-line separation is limited to 12 km, with a 25 km path-length cap and a bounded search. Use closer waypoints to divide longer requests.
+Request a mapped walking route between two WGS84 coordinates. Provide `from_lat`, `from_lon`, `to_lat` and `to_lon`. Omit `slot` for the default or explicit `profile=walking`. The server returns `400 invalid_walking_profile` if that profile includes a slot. The API uses the offline OSM walking graph and shortest mapped distance for the closest eligible segments, up to 150 m from each end. If this pair is disconnected, the server may use other nearby segments. On short routes the alternative radius per end is limited to the greater of 5 m, 35% of straight-line separation, or the distance to the closest segment, up to 150 m. Straight-line separation is limited to 12 km, with a 25 km path-length cap and a bounded search. Use closer waypoints to divide longer requests.
 
 ```http
 GET /v1/routes/walking?from_lat=35.68117&from_lon=139.76530&to_lat=35.67655&to_lon=139.75947
@@ -401,8 +455,8 @@ The response echoes the requested `profile` and includes `features[0].properties
 | `slot_utc`, `daylight`, `sun_elevation_deg` | Selected frame and modeled solar elevation near the midpoint of the requested endpoints. At night, solar is ineligible as an objective and relative UV and low-direct-sun share are null. |
 | `sampling_model`, `sample_spacing_m`, `wind_height_agl_m` | Ground-projected sampling, maximum sample spacing, and modeled wind height of 10 m above ground. |
 | `shortest_distance_m`, `selected_alternative` | Baseline along-graph distance and whether a different path won. |
-| `candidate_count_evaluated`, `candidate_search_limited` | Number of routes sampled, including the baseline, and whether candidate generation or sampling reached a bound. |
-| `objectives_compared`, `selection_state` | Active objectives `solar` and/or `wind`, and whether they could be compared. States are `compared`, `no_daylight`, `insufficient_data`, `no_comparable_alternative`, and `sample_budget_exceeded`. |
+| `candidate_count_evaluated`, `candidate_search_limited` | Number of routes sampled, including the baseline and candidates disqualified for insufficient coverage, and whether generation or sampling reached a bound. |
+| `objectives_compared`, `selection_state` | Active objectives `solar` and/or `wind`, and whether they could be compared. Read these fields to determine whether both objectives, one objective, or neither were used. States are `compared`, `no_daylight`, `insufficient_data`, `no_comparable_alternative`, and `sample_budget_exceeded`. |
 | `metrics`, `shortest_metrics` | Sample count, per-layer `coverage_fraction`, mean direct solar in W/m², mean relative UV in percent, signed and absolute mean vertical wind in mm/s, and fraction of valid daylight samples at or below 50 W/m². Means use valid observations only. `metrics` can be null when the baseline exceeds the sampling budget. `shortest_metrics` appears only after a comparison. |
 
 These metrics describe the mapped line projected onto the modeled surface. Graph vertices do not include elevation or sidewalk level, so a bridge, tunnel, indoor path or elevated walk can differ materially from the raster at its longitude and latitude. Missing cells remain missing in the descriptive statistics. Low direct sunlight can come from buildings or clouds. It does not measure absolute UV dose, pavement temperature, horizontal wind, or personal comfort. [GeoJSON coordinate order](https://www.rfc-editor.org/rfc/rfc7946.html)
@@ -427,10 +481,10 @@ The environmental inputs include JMA MSM through Open-Meteo and JMA Himawari obs
 
 ### `POST /v1/telemetry`
 
-The application may send this best-effort observation after a separate, explicit
+Production accepts this best-effort observation after a separate, explicit
 analytics opt-in. Use the existing hostname and enrolled client certificate.
 Send an uncompressed UTF-8 `application/json` body of 384 bytes or fewer with a
-`Content-Length` header. The URL takes no query string. Set `consent` to the JSON
+`Content-Length` header. Use the exact URL with an empty query. Send a byte-backed payload, using `URLRequest.httpBody` with `JSONEncoder` or curl with `--data-binary @payload.json` and the JSON content-type header. Avoid streaming bodies, request compression, and `Expect: 100-continue`. Set `consent` to the JSON
 boolean `true` on every submission. The client family is one of `ios`, `android`,
 `web`, `cli`, or `other`.
 
@@ -456,18 +510,18 @@ The service rejects extra fields. Keep exact coordinates, user or device
 identifiers, request identifiers, free-text user-agent fields, and app version
 strings out of the body. A route search contributes to separate origin and
 destination counters. The service stores only counts by Japan-local receipt
-day, event dimension, 2 km cell, client family and route profile. It retains
-30 local calendar days, including the current day. These are client-reported
+day, event dimension, 2 km cell, client family and route profile. The retention job targets
+30 local calendar days, including the current day. Cleanup can lag if the writer or database is unavailable. These are client-reported
 counts. Calls to `GET /v1/routes/walking` work independently of collection.
-There is no analytics read endpoint.
+The API exposes write-only counters. After consent is withdrawn, stop sending and cancel pending observations. Past aggregate counts have no per-device identity for individual retrieval or deletion.
 
 | Status | Client handling |
 | --- | --- |
-| `202` | The observation entered an in-memory queue. It may be lost if the writer or process fails. Discard this event locally. |
+| `202` | The observation entered an in-memory queue. It may be lost if the writer or process fails. Discard the queued event locally. |
 | `400`, `404`, `413`, `415`, `417` | Correct the contract or treat telemetry as disabled at the edge. |
 | `403` | Check the existing mTLS enrollment. |
 | `408` | Stop sending the stalled request. |
-| `429`, `503` | Drop or defer this observation. Respect `Retry-After` and continue the main app flow. |
+| `429`, `503` | Drop this observation. Honor any `Retry-After` when scheduling future observations and continue the main app flow. |
 
 Do not retry a report when its outcome is unknown, as a duplicate increments
 the same aggregate again. Each certificate has a burst of 2 reports and

@@ -66,3 +66,13 @@ curl --fail --cacert "$server_ca" --cert "$client_cert" --key "$client_key" \
 ```
 
 iOSでは `URLSession` のクライアント証明書チャレンジに端末固有の `SecIdentity` を渡し、サーバー証明書は通常のホスト名・信頼チェーン検証を通します。[URLSessionの認証チャレンジ](https://developer.apple.com/documentation/foundation/urlsessiondelegate/urlsession(_:didreceive:completionhandler:))
+
+## 照明と任意の集計
+
+`GET /v1/lighting/slots` で、配信済みのベイク時刻を取得できます。環境格子の
+30分スロットとは別の一覧です。PLATEAUのメッシュと建物・地面の照明テクスチャは
+EC2 APIから返ります。 [照明のクライアント契約](api.md#baked-lighting-textures)
+
+任意の `POST /v1/telemetry` は、同じ証明書で認証し、利用者が明示同意した
+位置・ルート検索の報告だけを受け付けます。端末側で2 km格子に変換し、
+集計キーのみをAurora DSQLに書き込みます。 [集計APIのクライアント契約](api.md#optional-location-and-route-search-telemetry)

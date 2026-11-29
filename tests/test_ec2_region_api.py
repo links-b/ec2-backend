@@ -45,6 +45,13 @@ class RegionApiTests(unittest.TestCase):
     def region(self, params='row=9999&col=9999&height=2&width=2'):
         return f'/v1/region?slot={self.slot}&layer=wind&{params}'
 
+    def test_empty_vector_tile_has_no_content_length(self):
+        empty = 204, b'', 'application/vnd.mapbox-vector-tile', [('Cache-Control', 'private, max-age=300')]
+        with patch.object(self.server.map_data, 'handle', return_value=empty):
+            status, headers, body = self.get('/v1/osm/tile?z=14&x=14552&y=6451', self.header)
+        self.assertEqual((status, body), (204, b''))
+        self.assertNotIn('Content-Length', headers)
+
     def test_readiness_reports_data_failure_without_affecting_liveness(self):
         with patch.object(self.server.readiness, 'unavailable', side_effect=[('lighting',), ()]):
             status, _, body = self.get('/ready')

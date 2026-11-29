@@ -228,7 +228,8 @@ class Handler(BaseHTTPRequestHandler):
     def respond(self, status, payload, content_type='application/json', headers=()):
         self.send_response(status)
         self.send_header('Content-Type', content_type)
-        self.send_header('Content-Length', str(len(payload)))
+        if status not in (204, 304):
+            self.send_header('Content-Length', str(len(payload)))
         if not any(name.lower() == 'cache-control' for name, _ in headers):
             self.send_header('Cache-Control', 'private, no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
