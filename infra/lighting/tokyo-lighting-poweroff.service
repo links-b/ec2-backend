@@ -4,5 +4,5 @@ ConditionPathExists=/etc/tokyo-lighting/stop-after-bake
 
 [Service]
 Type=oneshot
-ExecCondition=/usr/bin/bash -c 'test -f /srv/tokyo-lighting/inputs/slots/$(date -u +%%Y%%m%%d)T040000Z/published'
+ExecCondition=/usr/bin/bash -c 'cd /srv/tokyo-lighting/inputs/slots/$(date -u +%%Y%%m%%d)T040000Z && (test -f published-prt || test -f published-path-tracing || test -f published)'
 ExecStart=/usr/bin/systemctl poweroff
