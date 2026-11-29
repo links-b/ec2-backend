@@ -30,7 +30,7 @@ WAF のレート判定は近似であり、共有 IP の値は同時処理数や
 ## AWSで用意するもの
 
 1. 同一VPCの異なるAZにある、インターネットゲートウェイへのルートを持つ2つ以上のALB用サブネットと、配信APIを実行するプライベートEC2。ALB用サブネットのうち1つをEC2と同じAZに置きます。
-2. 配信ホスト名と、同じリージョンのACMにある発行済みサーバー証明書。既存クライアントは証明書のホスト名 `regional-api.test` と既存のサーバーCAを使用します。配信EC2の切り替えでは現在のALBと証明書を保持します。
+2. 配信ホスト名と、同じリージョンのACMにある発行済みサーバー証明書。公開DNSで解決できるALBホスト名を使います。サーバー証明書のSANにはALBホスト名を設定し、クライアントにはサーバーCAを配布します。配信EC2の切り替えでは現在のALBと証明書を保持します。
 3. クライアントCAの**公開**PEMバンドルを非公開S3に登録します。CAの秘密鍵は発行側で管理し、端末やCLIごとにクライアント証明書を個別に発行します。失効はALBのTrust StoreにCRLを登録して反映します。[ALBのTrust Storeと失効](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/configuring-mtls-with-elb.html)
 4. CloudFormationを操作するロールに、ELBv2、WAFv2、対象SGの作成・変更、Trust StoreのCAバンドル読み取りに必要な権限を付けます。初回にELB用サービスリンクロールが必要なアカウントでは、その作成権限も必要です。
 
@@ -57,12 +57,14 @@ aws cloudformation deploy --stack-name "$stack" \
 
 EC2のAZに既存の公開サブネットがなければ、`TargetAzPublicSubnetCidr`、`TargetAvailabilityZone`、`PublicRouteTableId` を追加指定できます。スタックは未使用CIDRにALB用サブネットを作り、指定した既存の公開ルートテーブルに関連付けます。この場合は `PublicSubnets` に別AZの既存公開サブネットを1つ以上指定します。
 
-既存のエンドポイントは許可済みの送信元IPv4アドレスからアクセスできます。証明書と鍵はGitの外で管理します。CLIではALBのDNS名へ接続しつつ、証明書のホスト名とチェーンを検証できます。
+公開DNS名用のサーバー証明書は、既存のmTLSリスナーにSNI用として追加します。証明書はリスナーと同一リージョンのACMに登録します。インポート済み証明書は期限前に同じARNへ再インポートして更新できます。証明書の秘密鍵はGitの外で管理します。
 
 ```sh
+aws cloudformation deploy --stack-name tokyo-regional-api-dns-certificate \
+  --template-file infra/regional-api/listener-certificate.yaml \
+  --parameter-overrides ListenerArn="$listener_arn" CertificateArn="$dns_acm_arn"
 curl --fail --cacert "$server_ca" --cert "$client_cert" --key "$client_key" \
-  --connect-to "regional-api.test:443:${alb_dns}:443" \
-  https://regional-api.test/v1/snapshots
+  "https://${alb_dns}/v1/snapshots"
 ```
 
 iOSでは `URLSession` のクライアント証明書チャレンジに端末固有の `SecIdentity` を渡し、サーバー証明書は通常のホスト名・信頼チェーン検証を通します。[URLSessionの認証チャレンジ](https://developer.apple.com/documentation/foundation/urlsessiondelegate/urlsession(_:didreceive:completionhandler:))
