@@ -46,6 +46,20 @@ jobs:
           bash infra/deploy/build-release.sh "$RUNNER_TEMP/backend-test.tar.gz"
           bash infra/deploy/check-release.sh "$RUNNER_TEMP/backend-test.tar.gz"
 
+      - name: Encode 1024² textures in the Lambda runtime
+        run: |
+          archive="$RUNNER_TEMP/ktx-linux-x86_64.tar.bz2"
+          curl --fail --silent --show-error --location --retry 3 -o "$archive" \
+            https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.tar.bz2
+          bash infra/lighting-encoder/build.sh "$archive" "$RUNNER_TEMP/encoder.zip"
+          unzip -q "$RUNNER_TEMP/encoder.zip" -d "$RUNNER_TEMP/encoder"
+          docker run --rm --network none --env PYTHONPATH=/var/task --env PYTHONDONTWRITEBYTECODE=1 \
+            --env OPENBLAS_NUM_THREADS=1 --entrypoint /var/lang/bin/python3.12 \
+            -v "$RUNNER_TEMP/encoder:/var/task:ro" -v "$PWD/infra/lighting-encoder/smoke.py:/tmp/encoder-smoke.py:ro" \
+            --workdir /var/task \
+            public.ecr.aws/lambda/python@sha256:ad2f55fe2cf91a997bc986410cab85a41b7c7bae65ba881e69173a76d022133e \
+            /tmp/encoder-smoke.py
+
   deploy:
     name: Deploy production to private EC2
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

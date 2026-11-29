@@ -34,12 +34,14 @@ install_profile requirements-lighting.lock
 "$python" - <<'PY'
 from pathlib import Path
 
+import ec2_lightmap_prt
 import ec2_run_lightmaps
+import scipy
 import warp
 import xatlas
 import zstandard
 
-for module in (ec2_run_lightmaps, warp, xatlas, zstandard):
+for module in (ec2_lightmap_prt, ec2_run_lightmaps, scipy, warp, xatlas, zstandard):
     if not Path(module.__file__).resolve().is_relative_to(Path.cwd()):
         raise RuntimeError(f"{module.__name__} was loaded outside the offline release")
 PY

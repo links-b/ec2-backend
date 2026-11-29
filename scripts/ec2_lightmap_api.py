@@ -109,9 +109,11 @@ class LightmapData:
         path, stamp = self.slot_path(release, slot)
         bbox = parse_bbox(fields["bbox"]) if "bbox" in fields else None
         with reader(path) as db:
-            values = (tile_metadata(encoded) for encoded, in db.execute("SELECT metadata FROM tiles ORDER BY tile"))
-            matches = [tile for tile in values if bbox is None or overlaps(bbox, tile["bounds"])]
-        doc = {"slot": slot, "time_utc": utc(stamp).isoformat(), "model": "diffuse-path-tracing",
+            rows = db.execute("SELECT metadata FROM tiles ORDER BY tile")
+            tiles = [tile_metadata(encoded) for encoded, in rows]
+        mode = tiles[0].get("method", "diffuse-path-tracing") if tiles else "diffuse-path-tracing"
+        matches = [tile for tile in tiles if bbox is None or overlaps(bbox, tile["bounds"])]
+        doc = {"slot": slot, "time_utc": utc(stamp).isoformat(), "model": mode,
                "color": {"output_space": "sRGB", "tone_mapping": "reinhard",
                          "meaning": "modeled diffuse surface appearance"},
                "texcoord": "TEXCOORD_1", "texture_origin": "top-left",

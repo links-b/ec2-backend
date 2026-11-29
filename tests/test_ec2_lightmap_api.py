@@ -62,6 +62,16 @@ class LightmapTest(unittest.TestCase):
         self.assertEqual(json.loads(tile_json)["tiles"], [])
         self.assertEqual(self.charges, [1, 1, 1])
 
+    def test_prt_method_is_advertised_even_for_an_empty_viewport(self):
+        with sqlite3.connect(self.root / "slots" / f"{SLOT}.sqlite3") as db:
+            db.execute("UPDATE tiles SET metadata=?", (json.dumps({
+                "bounds": [139.75, 35.67, 139.78, 35.69],
+                "method": "precomputed-radiance-transfer",
+            }),))
+        _, body, _, _ = self.request("tiles", f"slot={SLOT}&bbox=140,35,141,36")
+        self.assertEqual(json.loads(body)["model"], "precomputed-radiance-transfer")
+        self.assertEqual(json.loads(body)["tiles"], [])
+
     def test_texture_binds_the_atlas_and_is_immutable(self):
         query = f"slot={SLOT}&tile={TILE}&surface=ground&revision={TEXTURE}"
         status, raw, kind, headers = self.request("texture", query)

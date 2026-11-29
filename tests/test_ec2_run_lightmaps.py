@@ -1,4 +1,5 @@
 import json
+import sqlite3
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -31,6 +32,24 @@ class LightingBatchTests(unittest.TestCase):
             self.assertNotEqual(first_hash, full_hash)
             self.assertEqual(repeated, full)
             self.assertEqual(encode_call.call_count, 2)
+
+    def test_incomplete_prt_release_never_qualifies_for_publication(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            slot = "20261128T040000Z"
+            (root / "slots").mkdir()
+            (root / "geometry.sqlite3").write_bytes(b"geometry")
+            with sqlite3.connect(root / "slots" / f"{slot}.sqlite3") as db:
+                db.execute("CREATE TABLE tiles (tile TEXT)")
+                db.execute("INSERT INTO tiles VALUES ('53394611')")
+                db.execute("CREATE TABLE textures (asset TEXT)")
+                db.commit()
+                with self.assertRaisesRegex(ValueError, "expected lighting tiles"):
+                    lighting.validate_prt_release(root, slot, ["53394611", "53394612"])
+                with self.assertRaisesRegex(ValueError, "texture variants"):
+                    lighting.validate_prt_release(root, slot, ["53394611"])
+                db.executemany("INSERT INTO textures VALUES (?)", [(name,) for name in ("b", "g", "bp", "gp")])
+            lighting.validate_prt_release(root, slot, ["53394611"])
 
     def test_manifest_published_after_content_and_current_pointer_last(self):
         with TemporaryDirectory() as directory:
