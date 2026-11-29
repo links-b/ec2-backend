@@ -96,10 +96,10 @@ routes the documented methods and has no HEAD or CORS preflight route. For a
 browser application, serve the viewer and its authorized API bridge on the
 same origin. Fetch whole mesh and texture responses.
 
-PLATEAU USDZ meshes, baked-lighting GLB meshes, and footprint GeoJSON use HTTP `Content-Encoding: gzip`.
+PLATEAU and baked-lighting USDZ meshes and footprint GeoJSON use HTTP `Content-Encoding: gzip`.
 Use `curl --compressed` to decode HTTP content coding, or let URLSession
 decode it before passing the bytes to your parser. A decoded USDZ starts with
-the ZIP signature `PK`, and a decoded baked-lighting GLB starts with `glTF`.
+the ZIP signature `PK`.
 Decode a raster `application/zstd` body explicitly, and decode KTX2's
 internal Zstandard mip levels in the KTX2 loader. These two formats use
 compression within their payloads.
@@ -360,7 +360,7 @@ Returns `slots_utc`, an array of up to 48 available bake timestamps from newest 
 
 ### `GET /v1/lighting/tiles`
 
-Request baked coverage for a listed UTC snapshot ID. The service uses the exact requested half-hour slot. Use `bbox=west,south,east,north` in WGS84 to limit the catalog to the map viewport. The JSON response contains `slot`, ISO 8601 `time_utc`, `model`, `color`, `texcoord`, `texture_origin`, `material` and `tiles`. Top-level `color` describes the tone-mapped sRGB appearance, using Reinhard tone mapping. An empty `tiles` array means the slot exists and the requested viewport has no published tile. Discover each published tile from this response before asking for a mesh or texture. PRT ground textures are 1024 × 1024 in both formats and continue to use the original atlas UVs. After an existing slot is replaced, revalidate its tile catalog on a texture revision 404. Environmental snapshot coverage and baked-lighting coverage are separate. The map view can use ordinary PLATEAU meshes where a bake is unavailable.
+Request baked coverage for a listed UTC snapshot ID. The service uses the exact requested half-hour slot. Use `bbox=west,south,east,north` in WGS84 to limit the catalog to the map viewport. The JSON response contains `slot`, ISO 8601 `time_utc`, `model`, `color`, `mesh_format`, `texcoord`, `texcoord_origin`, `texture_origin`, `material` and `tiles`. Top-level `color` describes the tone-mapped sRGB appearance, using Reinhard tone mapping. An empty `tiles` array means the slot exists and the requested viewport has no published tile. Discover each published tile from this response before asking for a mesh or texture. PRT ground textures are 1024 × 1024 in both formats and continue to use the original atlas UVs. After an existing slot is replaced, revalidate its tile catalog on a texture revision 404. Environmental snapshot coverage and baked-lighting coverage are separate. The map view can use ordinary PLATEAU meshes where a bake is unavailable.
 
 ```http
 GET /v1/lighting/tiles?slot=YYYYMMDDTHHMMSSZ&bbox=139.755,35.675,139.779,35.690
@@ -370,7 +370,7 @@ GET /v1/lighting/tiles?slot=YYYYMMDDTHHMMSSZ&bbox=139.755,35.675,139.779,35.690
 | --- | --- |
 | `tile`, `atlas` | Eight-digit PLATEAU tile ID and 64-digit lowercase hexadecimal atlas revision. |
 | `bounds`, `origin_world_m`, `world_crs`, `axes` | WGS84 `[west, south, east, north]` bounds, mesh placement origin in local metres, local CRS, and east/up/south vertex axes. |
-| `source_lod`, `mesh_detail`, `texcoord` | PLATEAU source detail, baked mesh variant and glTF texture coordinate attribute. |
+| `source_lod`, `mesh_detail`, `texcoord` | PLATEAU source detail, baked mesh variant and USD texture coordinate primvar `st`. |
 | `method`, `samples_per_texel`, `maximum_diffuse_bounces`, `context_m`, `weather` | Bake settings, surrounding mesh search margin and weather input provenance. The method is `precomputed-radiance-transfer` for newly published PRT slots or `diffuse-path-tracing` for earlier slots. For PRT, the sample and bounce settings describe the cached indirect-light calculation. |
 | `prt` | Optional PRT details. The UTC anchor date and hours describe the interpolated sun transfer. `ground_direct_samples`, `building_direct_samples`, `ground_indirect_edge`, and `indirect_denoised` describe the two direct-light paths and the filtered indirect layer. |
 | `surfaces.building`, `surfaces.ground` | Each has the original bake `width`, `height`, WGS84 `bounds`, `valid_texels`, `mesh` and `textures`. Mesh entries have a relative `path`, wire `bytes`, and an `etag` digest without quotes. Texture entries are keyed by `ktx2` or `png` and add the delivered `width`, `height`, `compression` and `mip_levels`. |
@@ -379,17 +379,27 @@ The `weather.source` is `himawari`, `jma-msm-cloud-cover`, or `clear-sky`, accor
 
 ### `GET /v1/lighting/mesh`
 
-Load the mesh URL advertised for the tile and surface. Its `atlas` parameter selects the atlas layout revision. `surface=building` selects the wall and roof mesh, and `surface=ground` selects the ground geometry. The mesh is glTF 2.0 GLB, served as `model/gltf-binary` with HTTP gzip content encoding. For each baked mesh vertex `(x, y, z)`, add the catalog's
-`origin_world_m[0]` to `x` and `origin_world_m[1]` to `z`. Keep its vertical
-`y`. The building and ground bounds can have a wider union than the source
-mesh bounds used to choose the placement origin. Use `bounds` for discovery
-and `origin_world_m` for placement.
+Load the USDZ path advertised for the tile and surface. `atlas` selects the
+same layout revision as the existing texture. Use `surface=building` for walls
+and roofs or `surface=ground` for the ground mesh. The response uses
+`model/vnd.usdz+zip` with HTTP gzip content encoding and returns the atlas hash
+in `X-Lighting-Atlas`. Use the advertised `format=usdz` URL to distinguish it
+from any cached GLB response. Cache the USDZ by tile, surface, and atlas.
+The mesh `bytes` and `etag` are optional catalog hints. The response always
+includes an ETag.
 
 ```http
-GET /v1/lighting/mesh?tile=53394611&surface=building&atlas=ATLAS_REVISION
+GET /v1/lighting/mesh?tile=53394611&surface=building&atlas=ATLAS_REVISION&format=usdz
 ```
 
-Substitute the exact atlas revision from the tile catalog. The GLB supplies `TEXCOORD_1` for the lighting atlas and the catalog supplies the separate texture URL. For both textures the upper-left corner is `(0, 0)`, with texture rows increasing downward. Ground rows progress south in the projected map. Sample the matched texture in an unlit material with a neutral tint to apply the baked illumination once. The static mesh and atlas UV layout can be shared across timestamps that advertise the same atlas revision. Cache by tile ID, surface and revision.
+The USDZ contains the geometry and the `st` texture coordinate on each vertex.
+Apply the matching PNG or KTX2 from the same tile, surface, and slot using an
+unlit material. The image bytes and their top-left row order are unchanged.
+USD stores `st` bottom-left, so the mesh carries the converted vertical
+coordinate `t = 1 - v`. Load the texture with your renderer's normal USD
+conventions and apply no extra vertical flip. For each mesh vertex
+`(x,y,z)`, add the tile's `origin_world_m` to `(x,z)` for placement in the
+Tokyo projected plane. [OpenUSD texture-coordinate orientation](https://openusd.org/release/spec_usdpreviewsurface.html) · [RealityKit material](https://developer.apple.com/documentation/realitykit/material)
 
 ### `GET /v1/lighting/texture`
 
