@@ -22,8 +22,9 @@ from ec2_format import (FRAMES, INTERVAL, LAYERS, SLOT_PATTERN, TILE, WORLD,
 from ec2_geo import cell_center, raster_cell
 from ec2_grid import grid_metadata
 from ec2_lightmap_api import ROUTES as LIGHTMAP_ROUTES, LightmapData
+from ec2_loop_jobs import PATH as LOOP_JOB_PATH, REQUEST_FIELDS as LOOP_JOB_FIELDS, LoopJobs, job_id
 from ec2_map_data import ROUTES as MAP_ROUTES, MapData, MapDataError
-from ec2_pedestrian import EXPLORE_PATH, ROUTE_PATH, SEARCH_PATH, PedestrianData, PedestrianError
+from ec2_pedestrian import EXPLORE_PATH, ROUTE_PATH, SEARCH_PATH, ExploreRequest, PedestrianData, PedestrianError
 from ec2_readiness import DataReadiness
 from ec2_snapshot_catalog import completed_slots, in_rollover_grace, listing, provenance
 from ec2_telemetry import (BODY_LIMIT as TELEMETRY_BODY_LIMIT, PATH as TELEMETRY_PATH,
@@ -38,7 +39,7 @@ MAX_EDGE = 1024
 MAX_IDENTITIES = 1024
 MAX_SAMPLES = 16
 RASTER_ROUTES = ('/v1/snapshots', '/v1/snapshot', '/v1/grid', '/v1/region', '/v1/samples')
-PUBLIC_ROUTES = {*RASTER_ROUTES, *MAP_ROUTES, *LIGHTMAP_ROUTES, SEARCH_PATH, ROUTE_PATH, EXPLORE_PATH}
+PUBLIC_ROUTES = {*RASTER_ROUTES, *MAP_ROUTES, *LIGHTMAP_ROUTES, SEARCH_PATH, ROUTE_PATH, EXPLORE_PATH, LOOP_JOB_PATH}
 LOG = logging.getLogger('regional-api')
 
 
@@ -173,6 +174,7 @@ class RegionalServer(ThreadingHTTPServer):
         self.root = root
         self.map_data = MapData(map_root)
         self.pedestrian = PedestrianData(pedestrian_root)
+        self.loop_jobs = LoopJobs(self.pedestrian.explore_loop_job)
         self.lightmaps = LightmapData(lighting_root)
         self.readiness = DataReadiness(root, map_root, pedestrian_root, lighting_root)
         self.limits = Limits(global_rate, global_burst)
@@ -181,6 +183,10 @@ class RegionalServer(ThreadingHTTPServer):
         self.telemetry_limits = Limits(global_rate=4, global_burst=16, client_rate=1/30, client_burst=2)
         self.worker_slots = BoundedSemaphore(workers)
         super().__init__(address, Handler)
+
+    def server_close(self):
+        self.loop_jobs.close()
+        super().server_close()
 
     def get_request(self):
         request, address = super().get_request()
@@ -254,6 +260,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         self.close_connection = True
+        if self.path.partition('?')[0] == LOOP_JOB_PATH:
+            self.serve_loop_job()
+            return
         try:
             self.collect_telemetry()
         except RequestError as exc:
@@ -266,6 +275,55 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(status, payload, headers=headers)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             pass
+
+    def do_DELETE(self):
+        self.close_connection = True
+        self.serve_loop_job()
+
+    def serve_loop_job(self):
+        try:
+            path, _, query = self.path.partition('?')
+            if path != LOOP_JOB_PATH:
+                raise RequestError(404, 'unknown_route')
+            self.check_empty_request()
+            result = self.loop_job(query, client_identity(self.headers))
+        except (RequestError, PedestrianError) as exc:
+            retry = [('Retry-After', 1)] if exc.status in (429, 503) else []
+            result = exc.status, json.dumps({'error': str(exc)}).encode(), 'application/json', retry
+        try:
+            self.respond(*result)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass
+
+    def loop_job(self, query, owner):
+        try:
+            if self.command == 'POST':
+                fields = parameters(query, LOOP_JOB_FIELDS | {'mode', 'seed'})
+                if not LOOP_JOB_FIELDS <= fields.keys():
+                    raise ValueError
+                identity = job_id(fields['request_id'])
+                request = ExploreRequest.parse(fields, default_mode='loop')
+                if request.mode != 'loop':
+                    raise PedestrianError(400, 'invalid_explore_mode')
+            else:
+                fields = parameters(query, {'id'})
+                if 'id' not in fields:
+                    raise ValueError
+                identity = job_id(fields['id'])
+        except ValueError as exc:
+            raise RequestError(400, 'invalid_route_job_query') from exc
+        if self.command == 'DELETE':
+            self.charge(owner, 1)
+            self.server.loop_jobs.cancel(owner, identity)
+            return 204, b'', 'application/json', []
+        if self.command == 'POST':
+            status, data = self.server.loop_jobs.submit(owner, identity, request, lambda cost: self.charge(owner, cost))
+        else:
+            self.charge(owner, 1)
+            status, data = self.server.loop_jobs.poll(owner, identity)
+        headers = [('Retry-After', 1), ('Location', f'{LOOP_JOB_PATH}?id={identity}')] if status == 202 else []
+        return (status, json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode(),
+                'application/geo+json' if status == 200 else 'application/json', headers)
 
     def collect_telemetry(self):
         if self.path != TELEMETRY_PATH:
@@ -320,11 +378,14 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             self.server.telemetry_body_slots.release()
 
-    def route(self):
+    def check_empty_request(self):
         if len(self.path) > 768:
             raise RequestError(414, 'request_target_too_long')
         if self.headers.get_all('Transfer-Encoding') or self.headers.get_all('Content-Length') not in (None, ['0']):
             raise RequestError(400, 'request_body_not_supported')
+
+    def route(self):
+        self.check_empty_request()
         if self.path == '/health':
             if not self.server.root.is_dir():
                 raise RequestError(503, 'storage_unavailable')
@@ -337,6 +398,8 @@ class Handler(BaseHTTPRequestHandler):
         if path not in PUBLIC_ROUTES:
             raise RequestError(404, 'unknown_route')
         identity = client_identity(self.headers)
+        if path == LOOP_JOB_PATH:
+            return self.loop_job(query, identity)
         if path in MAP_ROUTES:
             return self.server.map_data.handle(path, query, self.headers, lambda cost: self.charge(identity, cost))
         if path in LIGHTMAP_ROUTES:

@@ -33,6 +33,7 @@ GitHubのロールはこのリポジトリの `main` の不変Subjectを信頼�
 | Raster compute and regional API | [EC2 workflow](../.github/workflows/ec2.yml) after protected-main merge | Verify both SSM targets, the authenticated API and the 48-slot raster window. |
 | Source collector | [Collector workflow](../.github/workflows/collector.yml) and its dedicated SSM document | Verify the upstream observation and archive publication timestamps. |
 | ALB catalog and asset Lambda | [Catalog workflow](../.github/workflows/catalog-lambda.yml) | Probe the candidate before promoting the live alias. |
+| Walking loop jobs | The EC2 workflow ships the worker. Apply the regional ALB stack with the exact `POST`/`DELETE` loop job listener rule. | Use one mTLS certificate to submit, poll and cancel. Verify job ID isolation with a different certificate and confirm synchronous one-way routes still respond. |
 | Lighting EC2 and texture encoder | The EC2 workflow publishes the bake application pointer. The operator applies the encoder CloudFormation stack using a checksummed ZIP. | Update the coordinator and encoder together when the codec revision changes. Run a private single-tile canary before switching the bake worker configuration. |
 | Aurora DSQL telemetry | The EC2 workflow ships the API writer. The operator applies the telemetry stack, schema, and systemd configuration. | Verify a synthetic observation through the private API and remove its rows. Enable or disable the exact POST listener rule through the stack. |
 

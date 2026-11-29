@@ -28,7 +28,7 @@ class LightmapTest(unittest.TestCase):
         tile = {"surfaces": {"ground": {"width": 256, "height": 256, "textures": {
             "ktx2": {"bytes": 30_000}, "png": {"width": 128, "height": 100}
         }}}}
-        textures = tile_metadata(json.dumps(tile))["surfaces"]["ground"]["textures"]
+        textures = tile_metadata(tile)["surfaces"]["ground"]["textures"]
         self.assertEqual((textures["ktx2"]["width"], textures["ktx2"]["height"]), (256, 256))
         self.assertEqual((textures["png"]["width"], textures["png"]["height"]), (128, 100))
 
@@ -73,6 +73,25 @@ class LightmapTest(unittest.TestCase):
         _, body, _, _ = self.request("tiles", f"slot={SLOT}&bbox=140,35,141,36")
         self.assertEqual(json.loads(body)["model"], "precomputed-radiance-transfer")
         self.assertEqual(json.loads(body)["tiles"], [])
+
+    def test_viewport_enriches_every_intersecting_tile_only(self):
+        def record(identifier, bounds):
+            return identifier, json.dumps({"tile": identifier, "bounds": bounds})
+
+        east = "53394612"
+        outside = "53394613"
+        with sqlite3.connect(self.root / "slots" / f"{SLOT}.sqlite3") as db:
+            db.execute("DELETE FROM tiles")
+            db.executemany("INSERT INTO tiles VALUES (?,?)", [
+                record(TILE, [139.75, 35.67, 139.77, 35.69]),
+                record(east, [139.77, 35.67, 139.79, 35.69]),
+                record(outside, [139.79, 35.67, 139.81, 35.69]),
+            ])
+        with patch("ec2_lightmap_api.tile_metadata", wraps=tile_metadata) as enrich:
+            status, body, _, _ = self.request("tiles", f"slot={SLOT}&bbox=139.76,35.68,139.79,35.69")
+        self.assertEqual(status, 200)
+        self.assertEqual([tile["tile"] for tile in json.loads(body)["tiles"]], [TILE, east])
+        self.assertEqual([call.args[0]["tile"] for call in enrich.call_args_list], [TILE, east])
 
     def test_texture_binds_the_atlas_and_is_immutable(self):
         query = f"slot={SLOT}&tile={TILE}&surface=ground&revision={TEXTURE}"

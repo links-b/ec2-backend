@@ -19,6 +19,11 @@ Parameters:
     Default: 100
     MinValue: 1
     MaxValue: 50000
+  LoopJobRulePriority:
+    Type: Number
+    Default: 110
+    MinValue: 1
+    MaxValue: 50000
   DedicatedTargetGroupArn:
     Type: String
     Default: ''
@@ -237,6 +242,19 @@ Resources:
           HttpRequestMethodConfig: {Values: [GET]}
         - Field: path-pattern
           PathPatternConfig: {Values: [/v1/*]}
+      Actions:
+        - Type: forward
+          TargetGroupArn: !If [UseDedicatedTarget, !Ref DedicatedTargetGroupArn, !Ref Backend]
+  LoopJobWriteRoutes:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref Listener
+      Priority: !Ref LoopJobRulePriority
+      Conditions:
+        - Field: http-request-method
+          HttpRequestMethodConfig: {Values: [POST, DELETE]}
+        - Field: path-pattern
+          PathPatternConfig: {Values: [/v1/routes/walking/explore/jobs]}
       Actions:
         - Type: forward
           TargetGroupArn: !If [UseDedicatedTarget, !Ref DedicatedTargetGroupArn, !Ref Backend]

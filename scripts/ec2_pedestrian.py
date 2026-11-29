@@ -53,6 +53,9 @@ EXPLORE_MIN_ATTEMPT_EXPANSIONS = 2_000
 EXPLORE_MIN_EXPANSIONS = 24_000
 EXPLORE_MAX_SNAPS = 6
 EXPLORE_SNAP_SPREAD_M = 35
+LOOP_JOB_SECONDS = 8
+LOOP_JOB_PATH_SECONDS = 1
+LOOP_JOB_MAX_PROBES = 44
 LANDMARK_SEARCH_SECONDS = .5
 LANDMARK_MAX_SNAP_M = 80
 LANDMARK_MAX_CHOICES = 6
@@ -78,6 +81,28 @@ class WalkingRoute:
     length: float
     first: Snap
     last: Snap
+
+
+@dataclass(frozen=True)
+class ExploreRequest:
+    start: tuple[float, float]
+    target: int
+    mode: str
+    seed: int | None
+
+    @classmethod
+    def parse(cls, fields, *, default_mode="one_way"):
+        mode = fields.get("mode", default_mode)
+        if mode not in ("one_way", "loop"):
+            raise PedestrianError(400, "invalid_explore_mode")
+        raw_distance = fields["distance_m"]
+        if not re.fullmatch(r"[0-9]{3,4}", raw_distance) or not MIN_EXPLORE_M <= int(raw_distance) <= MAX_EXPLORE_M:
+            raise PedestrianError(400, "invalid_explore_distance")
+        raw_seed = fields.get("seed")
+        if raw_seed is not None and (not re.fullmatch(r"[0-9]{1,10}", raw_seed) or int(raw_seed) > MAX_EXPLORE_SEED):
+            raise PedestrianError(400, "invalid_explore_seed")
+        return cls(coord(fields, "from_lat", "from_lon"), int(raw_distance), mode,
+                   None if raw_seed is None else int(raw_seed))
 
 
 def normalize_name(value):
@@ -281,18 +306,9 @@ class PedestrianData:
     def explore(self, query):
         required = {"from_lat", "from_lon", "distance_m"}
         fields = parameters(query, required | {"mode", "seed"}, required)
-        mode = fields.get("mode", "one_way")
-        if mode not in ("one_way", "loop"):
-            raise PedestrianError(400, "invalid_explore_mode")
-        raw_distance = fields["distance_m"]
-        if not re.fullmatch(r"[0-9]{3,4}", raw_distance) or not MIN_EXPLORE_M <= int(raw_distance) <= MAX_EXPLORE_M:
-            raise PedestrianError(400, "invalid_explore_distance")
-        target = int(raw_distance)
-        raw_seed = fields.get("seed")
-        if raw_seed is not None and (not re.fullmatch(r"[0-9]{1,10}", raw_seed) or int(raw_seed) > MAX_EXPLORE_SEED):
-            raise PedestrianError(400, "invalid_explore_seed")
-        seed = randbits(32) if raw_seed is None else int(raw_seed)
-        start = coord(fields, "from_lat", "from_lon")
+        request = ExploreRequest.parse(fields)
+        start, target, mode = request.start, request.target, request.mode
+        seed = randbits(32) if request.seed is None else request.seed
         if not self.explore_worker.acquire(blocking=False):
             raise PedestrianError(503, "walking_route_busy")
         try:
@@ -322,11 +338,23 @@ class PedestrianData:
                 extra = {"destination_selection": selection, "landmarks": [place for place, _ in landmarks]}
         finally:
             self.explore_worker.release()
-        feature = {"type": "Feature", "geometry": {"type": "LineString", "coordinates": line},
-                   "properties": {"distance_m": round(length, 1), "target_distance_m": target,
-                                  "estimated_duration_s": round(length / 1.3), "start_snap_m": round(start_snap, 1),
-                                  "end_snap_m": round(end_snap, 1)}}
-        return format_collection(source, [feature], profile="walking", mode=mode, seed=seed, **extra)
+        return explore_collection(source, line, length, target, start_snap, end_snap, mode, seed, **extra)
+
+    def explore_loop_job(self, request, cancelled):
+        _, source, bounds, graph = self.dataset(routing=True)
+        self.check_bounds(request.start, bounds)
+        seed = randbits(32) if request.seed is None else request.seed
+        search = WalkingExploration(graph, request.target, seed, True, cancelled=cancelled)
+        line, length, snap = search.route(request.start)
+        return explore_collection(source, line, length, request.target, snap, snap, "loop", seed)
+
+
+def explore_collection(source, line, length, target, start_snap, end_snap, mode, seed, **extra):
+    feature = {"type": "Feature", "geometry": {"type": "LineString", "coordinates": line},
+               "properties": {"distance_m": round(length, 1), "target_distance_m": target,
+                              "estimated_duration_s": round(length / 1.3), "start_snap_m": round(start_snap, 1),
+                              "end_snap_m": round(end_snap, 1)}}
+    return format_collection(source, [feature], profile="walking", mode=mode, seed=seed, **extra)
 
 
 def walking_landmarks(root, graph, origin, target):
@@ -622,23 +650,32 @@ class WalkingGraph:
 class WalkingExploration:
     """Explore a seeded set of destination bearings without changing the walking graph."""
 
-    def __init__(self, graph, target, seed, loop):
+    def __init__(self, graph, target, seed, loop, *, cancelled=None):
         self.graph, self.target, self.loop = graph, target, loop
         self.random = Random(seed)
         self.tolerance = max(25, target * .15)
-        self.deadline = monotonic() + MAX_VISIT_SECONDS
+        self.cancelled = cancelled
+        self.deadline = monotonic() + (MAX_VISIT_SECONDS if cancelled is None else LOOP_JOB_SECONDS)
         self.expansions = 0
-        self.max_expansions = max(EXPLORE_MIN_EXPANSIONS, 18 * target)
-        self.attempt_expansions = max(EXPLORE_MIN_ATTEMPT_EXPANSIONS, 3 * target)
+        self.max_expansions = (max(EXPLORE_MIN_EXPANSIONS, 18 * target) if cancelled is None
+                               else max(120_000, 100 * target))
+        self.attempt_expansions = (max(EXPLORE_MIN_ATTEMPT_EXPANSIONS, 3 * target) if cancelled is None
+                                   else max(8_000, 6 * target))
         self.limited = False
 
     def budget_available(self):
+        if self.cancelled is not None and self.cancelled.is_set():
+            raise PedestrianError(409, "route_job_cancelled")
         return self.expansions < self.max_expansions and monotonic() < self.deadline
 
     def path(self, start, end, limit, blocked, *, stop_after=None):
+        if not self.budget_available():
+            self.limited = True
+            return None
         if self.graph.native is not None:
+            deadline = self.deadline if self.cancelled is None else min(self.deadline, monotonic() + LOOP_JOB_PATH_SECONDS)
             result, expanded, limited = self.graph.native.explore(
-                start, end, blocked, (METRES_PER_X, METRES_PER_Y), limit, stop_after, self.deadline,
+                start, end, blocked, (METRES_PER_X, METRES_PER_Y), limit, stop_after, deadline,
                 min(self.attempt_expansions, self.max_expansions - self.expansions), MAX_GEOMETRY_POINTS,
             )
             self.expansions += expanded
@@ -702,7 +739,7 @@ class WalkingExploration:
 
     def turn_vertices(self, snap, phase):
         seen = set()
-        for index in range(EXPLORE_PROBES):
+        for index in range(EXPLORE_PROBES if self.cancelled is None else LOOP_JOB_MAX_PROBES):
             if not self.budget_available():
                 return
             # Spread probes around the origin while varying straight-line range
