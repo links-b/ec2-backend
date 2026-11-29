@@ -313,13 +313,18 @@ Responses use `model/gltf-binary` (glTF 2.0 binary, or GLB) with HTTP `Content-E
 When a tile advertises `street_objects`, its scene contains the existing
 building nodes and a separate group named `hikagemichi-azabudai` in both LODs.
 Render the whole scene to show crossings, stairs, traffic signals, entrances,
-station exits, elevators, vertical connections and accessible-toilet markers.
+station exits, elevators, vertical connections, accessible-toilet markers, and
+yellow tactile paving.
 Each supplemental node has an `extras.layer` value of `hikagemichi-azabudai`,
 along with `kind`, `source_id`, `source` and `confidence`. Some nodes also carry
 the source's floor label or the basis for crossing markings and orientation.
 These are schematic models at ground-projected positions. Entrance anchors
 may be sidewalk viewpoints from the handoff. Model dimensions, heights and
-ground alignment are illustrative. Bbox filtering selects whole tiles.
+ground alignment are illustrative. The `tactile_guide` nodes follow the
+centerline of OSM pedestrian ways tagged for guidance paving. The
+`tactile_warning` nodes mark explicit OSM attention or tactile kerb points.
+The width and exact offset of blocks within the sidewalk are schematic.
+Bbox filtering selects whole tiles.
 
 ### `GET /v1/plateau/buildings`
 

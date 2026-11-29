@@ -10,6 +10,7 @@ import numpy as np
 
 from ec2_add_hikagemichi_mesh import LAYER, add_shapes, index_placements, prepare, read_glb
 from ec2_geo import LOCAL_CRS, project
+from ec2_hikagemichi_placements import guide_segments, tactile_guide, tactile_warning
 from ec2_map_data import MapData
 from ec2_prepare_map_data import glb
 
@@ -91,3 +92,24 @@ class HikagemichiMeshTest(unittest.TestCase):
         self.assertEqual((vertices, triangles), (3, 1))
         self.assertEqual(doc["nodes"][2]["mesh"], doc["nodes"][3]["mesh"])
         self.assertEqual(doc["meshes"][1]["name"], f"{LAYER}/crossing")
+
+
+    def test_tactile_blocks_follow_mapped_sidewalks_and_explicit_kerbs(self):
+        sidewalk = {"highway": "footway", "footway": "sidewalk", "tactile_paving": "yes"}
+        self.assertTrue(tactile_guide(sidewalk))
+        for excluded in ({"footway": "crossing"}, {"bridge": "yes"}, {"tactile_indicator": "no"},
+                         {"tactile_paving": "partial"}, {"tactile_paving": "no"}):
+            self.assertFalse(tactile_guide({**sidewalk, **excluded}))
+        self.assertFalse(tactile_warning({"highway": "crossing", "tactile_paving": "yes"}))
+        self.assertTrue(tactile_warning({"kerb": "lowered", "tactile_paving": "yes"}))
+        line = [(139.7408, 35.661), (139.741, 35.661), (139.741, 35.6612)]
+        segments = list(guide_segments(123, line, lambda *_: True))
+        self.assertEqual([round(item["heading_deg"]) for item in segments], [90, 0])
+        shapes = {"tactile_guide": (POINTS, INDICES)}
+        tile = {"id": TILE, "bounds": BOUNDS, "origin_world_m": project(BOUNDS[0], BOUNDS[3])}
+        placed = index_placements({**STREETS, "placements": segments}, [tile], shapes)
+        updated, _, _ = add_shapes(RAW, placed[TILE], shapes)
+        doc, _ = read_glb(updated)
+        for item, node in zip(segments, doc["nodes"][2:]):
+            self.assertEqual(node["scale"], [1, 1, item["length_m"]])
+        self.assertEqual(doc["nodes"][2]["mesh"], doc["nodes"][3]["mesh"])

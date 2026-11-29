@@ -11,6 +11,9 @@ import re
 import subprocess
 
 
+from ec2_geo import project, unproject
+
+
 SOURCE_ROOT = "handoff/hikagemichi/azabudai"
 SOURCE_REPOSITORY = "https://github.com/links-b/ec2-backend"
 SOURCE_REVISION = "51efe41ad44fdd57d0d672e5d6dd08ed7fa2af92"
@@ -136,6 +139,46 @@ def uphill(incline):
     return 0
 
 
+def surface(tags):
+    return (tags.get("area") != "yes" and tags.get("indoor") not in {"yes", "corridor"}
+            and tags.get("tunnel") in {None, "no"} and tags.get("bridge") in {None, "no"}
+            and tags.get("layer") in {None, "0"} and tags.get("level") in {None, "0"}
+            and tags.get("access") not in {"private", "no"} and tags.get("foot") not in {"private", "no"})
+
+
+def tactile_guide(tags):
+    if not surface(tags) or tags.get("footway") == "crossing":
+        return False
+    if tags.get("highway") not in {"footway", "path", "pedestrian"}:
+        return False
+    indicator = tags.get("tactile_indicator")
+    return indicator == "guide" or (indicator is None and tags.get("tactile_paving") in {"yes", "contrasted"})
+
+
+def tactile_warning(tags):
+    indicator = tags.get("tactile_indicator")
+    kerb = tags.get("barrier") == "kerb" or tags.get("kerb") not in {None, "no"}
+    return surface(tags) and (indicator == "attention" or (
+        indicator is None and kerb and tags.get("tactile_paving") in {"yes", "contrasted"}
+    ))
+
+
+def guide_segments(identifier, locations, in_area):
+    for segment, (start, end) in enumerate(zip(locations, locations[1:])):
+        x1, z1 = project(*start)
+        x2, z2 = project(*end)
+        length = math.hypot(x2 - x1, z2 - z1)
+        if length < .05:
+            continue
+        lon, lat = unproject((x1 + x2) / 2, (z1 + z2) / 2)
+        if not in_area(lon, lat):
+            continue
+        yield {"id": f"tactile-guide-{identifier}-{segment}", "kind": "tactile_guide",
+               "lon": lon, "lat": lat, "length_m": length, "confidence": "mapped",
+               "source": f"OSM way/{identifier}", "heading_deg": math.degrees(math.atan2(x2 - x1, z1 - z2)) % 360,
+               "heading_source": "osm_footway_geometry"}
+
+
 def add_bearings(path, items):
     # Build-time only, using two streaming passes and retaining only feature nodes.
     import osmium
@@ -143,10 +186,22 @@ def add_bearings(path, items):
     stairs = {int(x["source"].split("/")[-1]): x for x in items if x["kind"] == "steps"}
     crossings = {int(x["source"].split("/")[-1]): x for x in items if x["kind"] == "crossing"}
     stair_ways, crossing_ways = {}, defaultdict(list)
+    guide_ways, warning_nodes = {}, {}
     wanted = set()
+    west = min(item["lon"] for item in items)
+    south = min(item["lat"] for item in items)
+    east = max(item["lon"] for item in items)
+    north = max(item["lat"] for item in items)
+
+    def in_area(lon, lat):
+        return west <= lon <= east and south <= lat <= north
 
     class SelectWays(osmium.SimpleHandler):
         def way(self, way):
+            if tactile_guide(way.tags):
+                refs = tuple(node.ref for node in way.nodes)
+                guide_ways[way.id] = refs
+                wanted.update(refs)
             if way.id in stairs and way.tags.get("highway") == "steps":
                 refs = tuple(node.ref for node in way.nodes)
                 stair_ways[way.id] = refs, uphill(way.tags.get("incline", ""))
@@ -161,8 +216,13 @@ def add_bearings(path, items):
 
     class SelectNodes(osmium.SimpleHandler):
         def node(self, node):
-            if node.id in wanted and node.location.valid():
-                points[node.id] = node.location.lon, node.location.lat
+            if not node.location.valid():
+                return
+            lon, lat = node.location.lon, node.location.lat
+            if node.id in wanted:
+                points[node.id] = lon, lat
+            if in_area(lon, lat) and tactile_warning(node.tags):
+                warning_nodes[node.id] = lon, lat
 
     SelectWays().apply_file(str(path))
     SelectNodes().apply_file(str(path))
@@ -185,6 +245,13 @@ def add_bearings(path, items):
         if distance <= 8:
             item["heading_deg"] = round(heading % 180, 2) % 180
             item["heading_source"] = "osm_crossing_way_axis"
+
+    for identifier, refs in sorted(guide_ways.items()):
+        if all(node in points for node in refs):
+            items.extend(guide_segments(identifier, [points[node] for node in refs], in_area))
+    for identifier, (lon, lat) in sorted(warning_nodes.items()):
+        items.append({"id": f"tactile-warning-{identifier}", "kind": "tactile_warning",
+                      "lon": lon, "lat": lat, "confidence": "mapped", "source": f"OSM node/{identifier}"})
 
 
 def main():

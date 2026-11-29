@@ -19,6 +19,7 @@ COLORS = {
     "concrete": (.51, .54, .57, 1),
     "steel": (.23, .28, .32, 1),
     "glass": (.22, .42, .52, 1),
+    "tactile": (.95, .62, .035, 1),
     "marked": (.92, .91, .83, 1),
     "sign": (.12, .36, .50, 1),
     "housing": (.075, .09, .1, 1),
@@ -180,7 +181,21 @@ def toilet(model):
             model.box("Facilities pictogram leg", (x + offset, -.09, 1.289), (.027, .025, .10), "marked")
 
 
-BUILDERS = (crossing, crossing_marked, station_exit, vertical, elevator, toilet, steps, traffic_signal, entrance)
+def tactile_guide(model):
+    model.box("Guide tile", (0, 0, .011), (.30, 1, .014), "tactile")
+    for x in (-.096, -.032, .032, .096):
+        model.box("Longitudinal raised rib", (x, 0, .022), (.023, 1, .008), "tactile")
+
+
+def tactile_warning(model):
+    model.box("Warning tile", (0, 0, .011), (.56, .56, .014), "tactile")
+    for col in range(-2, 3):
+        for row in range(-2, 3):
+            model.cylinder("Raised warning dot", (col * .11, row * .11, .022), .022, .008, "tactile")
+
+
+BUILDERS = (crossing, crossing_marked, station_exit, vertical, elevator, toilet, steps, traffic_signal, entrance,
+            tactile_guide, tactile_warning)
 
 
 def main():

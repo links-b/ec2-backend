@@ -26,6 +26,8 @@ OVERVIEW_LIMIT = 711_000
 MAX_PLACEMENT_GAP_M = 100
 TEMPLATES = Path(__file__).resolve().parents[1] / "assets/hikagemichi/mesh_templates.json"
 COLORS = {
+    "tactile_guide": [0.95, 0.62, 0.035],
+    "tactile_warning": [0.95, 0.62, 0.035],
     "crossing": [0.88, 0.91, 0.94],
     "crossing_marked": [0.92, 0.94, 0.96],
     "steps": [0.63, 0.64, 0.66],
@@ -75,6 +77,8 @@ def index_placements(data, tiles, shapes):
         x, z = project(lon, lat)
         if "heading_deg" in item and (not math.isfinite(item["heading_deg"]) or not 0 <= item["heading_deg"] < 360):
             raise ValueError(f"Invalid placement heading: {identifier}")
+        if kind == "tactile_guide" and ("heading_deg" not in item or not 0.05 <= item.get("length_m", 0) <= 500):
+            raise ValueError(f"Invalid guidance strip: {identifier}")
         if kind == "crossing" and item.get("marking") == "yes" and "heading_deg" in item:
             kind = "crossing_marked"
         if kind not in shapes:
@@ -148,6 +152,8 @@ def add_shapes(raw, placements, shapes):
         if "heading_deg" in item:
             angle = math.radians(-item["heading_deg"]) / 2
             node["rotation"] = [0, math.sin(angle), 0, math.cos(angle)]
+        if kind == "tactile_guide":
+            node["scale"] = [1, 1, item["length_m"]]
         overlay_nodes.append(len(doc["nodes"]))
         doc["nodes"].append(node)
     bin_chunk = padded(bytes(buffer), b"\0")
@@ -171,9 +177,10 @@ def update_meshes(root, catalog, placement_data, shapes):
             tile["street_objects"] = len(items)
             origin_x, origin_z = tile["origin_world_m"]
             bounds = tile["bounds"]
-            for _, kind, position in items:
+            for item, kind, position in items:
                 x, _, z = position
-                radius = math.ceil(float(np.linalg.norm(shapes[kind][0][:, [0, 2]], axis=1).max()) * 100) / 100
+                horizontal = shapes[kind][0][:, [0, 2]] * [1, item.get("length_m", 1)]
+                radius = math.ceil(float(np.linalg.norm(horizontal, axis=1).max()) * 100) / 100
                 west, south = unproject(origin_x + x - radius, origin_z + z + radius)
                 east, north = unproject(origin_x + x + radius, origin_z + z - radius)
                 bounds = [min(bounds[0], west), min(bounds[1], south), max(bounds[2], east), max(bounds[3], north)]
