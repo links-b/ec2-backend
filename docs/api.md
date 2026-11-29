@@ -462,6 +462,45 @@ The content type is `application/vnd.mapbox-vector-tile`. When `Content-Encoding
 
 Catalogs and assets can be cached privately according to their response headers. Preserve each `ETag` and use `If-None-Match` for conditional refreshes. A `304` uses the existing cached representation. When an asset renderer cannot attach the app's client certificate, fetch the authenticated tile or mesh through the app's API session and give the decoded asset to the renderer.
 
+## Cooling spots
+
+### `GET /v1/cooling-spots?area=azabudai`
+
+Returns the curated pilot catalog of places to cool off near Azabudai Hills.
+Use the existing mTLS connection. The request costs one credit and requires
+`area=azabudai`. Unknown or repeated parameters return
+`400 invalid_cooling_spots_query`. A missing or unsupported area returns
+`400 invalid_cooling_spots_area`.
+
+The response is an `application/geo+json` FeatureCollection with `area`,
+`verified_on` (date the sources were reviewed), and `sources` (name and URL).
+Each feature has a stable string `id` and a WGS84 Point in longitude, latitude order.
+
+| Feature property | Meaning |
+| --- | --- |
+| `name`, `address` | Japanese display name and street address. |
+| `categories` | An array containing `cooling_shelter` for a designated cooling shelter and `tokyo_cool_share` for a registered TOKYO Cool Share Spot. A feature can carry both. |
+| `indoor_location` | The floor and space listed for the facility. |
+| `position_type` | `building` is a building-level map marker. `entrance` is reserved for a verified public entrance. |
+| `guide_url`, `facility_url` | Official guidance on access and opening conditions, and the facility's information page. |
+
+A building may contain separate features at identical coordinates. Show each
+facility's indoor location. Use the links for seasonal and daily opening
+information. The catalog provides no live availability. It is a reviewed
+subset, with five facilities in the initial release. It is updated independently
+of the half-hour environmental snapshots. The response is privately cacheable
+for five minutes and supports `If-None-Match` with HTTP 304.
+
+The initial catalog is maintained in `scripts/ec2_cooling_spots.py`. Use the
+listed public guides to review designations, indoor locations and access before
+updating a feature. Preserve feature IDs when correcting a location. The
+municipal facility pages provide the Iikura and Azabu office coordinates.
+The Azabudai Hills markers use points inside the OpenStreetMap footprints for
+[Mori JP Tower](https://www.openstreetmap.org/way/1158739441) and
+[Garden Plaza C](https://www.openstreetmap.org/way/1228833714), matched to the
+operator's access and floor maps. Show the source credits, including
+[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
 ## Place search
 
 ### `GET /v1/places/search`

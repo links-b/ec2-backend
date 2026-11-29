@@ -17,6 +17,7 @@ from urllib.parse import parse_qsl
 import zstandard as zstd
 
 from ec2_blocks import BLOCK, point_blocks, read_points, read_window
+from ec2_cooling_spots import PATH as COOLING_SPOTS_PATH, cooling_spots
 from ec2_format import (FRAMES, INTERVAL, LAYERS, SLOT_PATTERN, TILE, WORLD,
                         current_slot, latest_window, name_at, oldest_slot, time_of, utc)
 from ec2_geo import cell_center, raster_cell
@@ -38,7 +39,8 @@ MAX_EDGE = 1024
 MAX_IDENTITIES = 1024
 MAX_SAMPLES = 16
 RASTER_ROUTES = ('/v1/snapshots', '/v1/snapshot', '/v1/grid', '/v1/region', '/v1/samples')
-PUBLIC_ROUTES = {*RASTER_ROUTES, *MAP_ROUTES, *LIGHTMAP_ROUTES, SEARCH_PATH, ROUTE_PATH, EXPLORE_PATH}
+PUBLIC_ROUTES = {*RASTER_ROUTES, *MAP_ROUTES, *LIGHTMAP_ROUTES, SEARCH_PATH, ROUTE_PATH, EXPLORE_PATH,
+                 COOLING_SPOTS_PATH}
 LOG = logging.getLogger('regional-api')
 
 
@@ -337,6 +339,15 @@ class Handler(BaseHTTPRequestHandler):
         if path not in PUBLIC_ROUTES:
             raise RequestError(404, 'unknown_route')
         identity = client_identity(self.headers)
+        if path == COOLING_SPOTS_PATH:
+            self.charge(identity, 1)
+            try:
+                area = parameters(query, {'area'}).get('area')
+            except ValueError as exc:
+                raise RequestError(400, 'invalid_cooling_spots_query') from exc
+            if area != 'azabudai':
+                raise RequestError(400, 'invalid_cooling_spots_area')
+            return cooling_spots(self.headers)
         if path in MAP_ROUTES:
             return self.server.map_data.handle(path, query, self.headers, lambda cost: self.charge(identity, cost))
         if path in LIGHTMAP_ROUTES:
