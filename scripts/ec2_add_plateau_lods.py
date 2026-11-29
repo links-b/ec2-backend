@@ -168,12 +168,16 @@ def convert(job):
 def jobs_for(archive, records, inventory, supplement=False):
     wanted = ("3", "4") if supplement else ("2", "3", "4")
     with ZipFile(archive) as z:
-        members = {MEMBER.search(name).group(1): name for name in sorted(z.namelist()) if MEMBER.search(name)
-                   and (not supplement or name.endswith(("_223342_op.gml", "_203040_op.gml")))}
-        if supplement:
-            # The sample carries multiple exports of the same tile. Use the highest
-            # variant at Takeshiba, plus the adjacent one with LOD3.
-            members = {tile: members[tile] for tile in ("53393680", "53393681") if tile in members}
+        members = {}
+        sample_variants = {"53393680": "_223342_op.gml", "53393681": "_203040_op.gml"}
+        for name in sorted(z.namelist()):
+            if not (match := MEMBER.search(name)):
+                continue
+            tile = match[1]
+            # The official archive includes multiple exports per tile.
+            if supplement and (tile not in sample_variants or not name.endswith(sample_variants[tile])):
+                continue
+            members[tile] = name
         for tile, name in members.items():
             if tile not in records:
                 continue
