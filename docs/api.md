@@ -78,7 +78,7 @@ Read operations use `GET` with query parameters and an empty body. The optional 
 
 The same hostname and mTLS identity apply to every route. AWS WAF uses a 60-second per-IP evaluation window across all routes. The rate-based threshold is approximately 100 requests per source IP, or 1,200 for approved shared IPv4 egress. The ALB invokes Lambda for `GET /v1/grid`, `GET /v1/osm/tiles`, `GET /v1/plateau/tiles`, `GET /v1/snapshots`, `GET /v1/snapshot`, `GET /v1/plateau/buildings`, and `GET /v1/plateau/mesh` with explicit `lod=overview`. The serving instance publishes catalogs and bounded PLATEAU assets to private S3. Full meshes and the remaining endpoints are routed to the EC2 application. The exact telemetry POST uses a separate admission budget on EC2. [AWS WAF rate-based rule behavior](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html)
 
-The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An edge rejection can arrive during the TLS handshake or as an HTTP response with a different body format. Read the status and content type before decoding. For EC2-routed endpoints, each certificate refills at 2 credits per second up to 120, and the shared bucket refills at 90 credits per second up to 1,800. The lighting catalogs use one credit. Raster requests use one credit per source block touched. Full PLATEAU meshes, lighting meshes, and lighting textures each use eight credits. OSM vector tiles and place search use four, and ordinary walking routes use twelve. Environmental walking routes also charge for sampled raster blocks. The EC2 server can return HTTP 503 with `Retry-After: 1` when its request workers are busy.
+The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An edge rejection can arrive during the TLS handshake or as an HTTP response with a different body format. Read the status and content type before decoding. For EC2-routed endpoints, each certificate refills at 2 credits per second up to 120, and the shared bucket refills at 90 credits per second up to 1,800. The lighting catalogs use one credit. Raster requests use one credit per source block touched. Full PLATEAU meshes, lighting meshes, and lighting textures each use eight credits. OSM vector tiles and place search use four, and ordinary walking routes and walking exploration each use twelve. Environmental walking routes also charge for sampled raster blocks. The EC2 server can return HTTP 503 with `Retry-After: 1` when its request workers are busy.
 
 | Status | Client handling |
 | --- | --- |
@@ -460,6 +460,56 @@ The response echoes the requested `profile` and includes `features[0].properties
 | `metrics`, `shortest_metrics` | Sample count, per-layer `coverage_fraction`, mean direct solar in W/m², mean relative UV in percent, signed and absolute mean vertical wind in mm/s, and fraction of valid daylight samples at or below 50 W/m². Means use valid observations only. `metrics` can be null when the baseline exceeds the sampling budget. `shortest_metrics` appears only after a comparison. |
 
 These metrics describe the mapped line projected onto the modeled surface. Graph vertices do not include elevation or sidewalk level, so a bridge, tunnel, indoor path or elevated walk can differ materially from the raster at its longitude and latitude. Missing cells remain missing in the descriptive statistics. Low direct sunlight can come from buildings or clouds. It does not measure absolute UV dose, pavement temperature, horizontal wind, or personal comfort. [GeoJSON coordinate order](https://www.rfc-editor.org/rfc/rfc7946.html)
+
+### `GET /v1/routes/walking/explore`
+
+Generate a walk from a single WGS84 origin. One-way exploration selects a
+reachable destination on the mapped network. Loop exploration returns to the
+snapped start and uses each mapped walking segment at most once in either
+direction. An origin in the middle of a segment splits it into two disjoint
+stretches.
+
+| Query field | Meaning |
+| --- | --- |
+| `from_lat`, `from_lon` | Required WGS84 starting coordinate in dot-decimal degrees. |
+| `distance_m` | Required target along-graph distance in whole metres, from 100 to 5000. |
+| `mode` | `one_way` (default) or `loop`. |
+| `seed` | Optional unsigned decimal integer from 0 to 4294967295. Omit it for a fresh randomized search. |
+
+```http
+GET /v1/routes/walking/explore?from_lat=35.68117&from_lon=139.76530&distance_m=1200&mode=loop&seed=42
+```
+
+The response is a GeoJSON `FeatureCollection` with `profile: "walking"`, the
+selected `mode`, the `seed` used, `source`, and `attribution`. Its single
+`LineString` uses longitude then latitude in travel order. The first coordinate
+is the snapped start. For `one_way`, the last coordinate is the selected
+destination. For `loop` the first and last coordinates are identical. Record the
+returned seed to repeat the randomized search against the same walking graph.
+Results remain subject to the search budget.
+
+The feature properties are `distance_m` (actual along-graph distance),
+`target_distance_m`, `estimated_duration_s` (at 1.3 m/s), and `start_snap_m` and
+`end_snap_m` (offsets from requested positions). The destination in one-way mode
+is already on the graph, so `end_snap_m` is zero. For a loop it equals the start
+offset. The distance excludes connectors between the requested origin and the
+graph. An accepted route can differ from the target by up to the greater of 25 m
+or 15% of the target. Use `distance_m` for display.
+
+A graph that ends in a dead end or offers only a shared approach to a circuit can
+make a nonrepeating loop impossible. `404 walking_route_not_found` means the
+bounded search found no eligible route. Use a different starting point, mode, or
+distance. The endpoint shares ordinary walking admission and the 12-credit
+charge. Each API host admits one exploration request at a time, including an
+exploration waiting for a shared walking slot. Successful responses are
+`application/geo+json` and `private, no-store`.
+
+| Error | Meaning |
+| --- | --- |
+| `400 invalid_query`, `invalid_coordinate`, `invalid_explore_distance`, `invalid_explore_mode`, `invalid_explore_seed` | Correct the query, coordinate, target distance, mode, or seed. |
+| `422 outside_osm_coverage`, `no_walkable_segment` | Select a starting point within the mapped area and near a walkable segment. |
+| `422 route_search_limit` | The search exceeded its work budget. Try a shorter target or a different seed. |
+| `503 walking_route_busy`, `osm_data_unavailable` | Reuse a supplied seed to retry after the indicated delay. |
 
 ## Displaying route conditions
 

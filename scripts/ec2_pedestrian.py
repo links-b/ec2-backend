@@ -6,7 +6,9 @@ from heapq import heappop, heappush
 import json
 import math
 from pathlib import Path
+from random import Random
 import re
+from secrets import randbits
 import sqlite3
 from threading import BoundedSemaphore, Lock
 from time import monotonic
@@ -37,6 +39,15 @@ MAX_GEOMETRY_POINTS = 8000
 ATTRIBUTION = "© OpenStreetMap contributors"
 SEARCH_PATH = "/v1/places/search"
 ROUTE_PATH = "/v1/routes/walking"
+EXPLORE_PATH = "/v1/routes/walking/explore"
+MIN_EXPLORE_M = 100
+MAX_EXPLORE_M = 5_000
+MAX_EXPLORE_SEED = 2**32 - 1
+EXPLORE_PROBES = 20
+EXPLORE_MIN_ATTEMPT_EXPANSIONS = 2_000
+EXPLORE_MIN_EXPANSIONS = 24_000
+EXPLORE_MAX_SNAPS = 6
+EXPLORE_SNAP_SPREAD_M = 35
 
 
 class PedestrianError(Exception):
@@ -141,6 +152,7 @@ class PedestrianData:
         self.lock = Lock()
         self.route_worker = RouteAdmission(2, waiting=3, wait_s=.22)
         self.environment_worker = RouteAdmission(1)
+        self.explore_worker = RouteAdmission(1)
 
     def dataset(self, routing=False):
         try:
@@ -257,6 +269,40 @@ class PedestrianData:
         feature = {"type": "Feature", "geometry": {"type": "LineString", "coordinates": route.line},
                    "properties": props}
         return format_collection(source, [feature], profile=profile)
+
+    def explore(self, query):
+        required = {"from_lat", "from_lon", "distance_m"}
+        fields = parameters(query, required | {"mode", "seed"}, required)
+        mode = fields.get("mode", "one_way")
+        if mode not in ("one_way", "loop"):
+            raise PedestrianError(400, "invalid_explore_mode")
+        raw_distance = fields["distance_m"]
+        if not re.fullmatch(r"[0-9]{3,4}", raw_distance) or not MIN_EXPLORE_M <= int(raw_distance) <= MAX_EXPLORE_M:
+            raise PedestrianError(400, "invalid_explore_distance")
+        target = int(raw_distance)
+        raw_seed = fields.get("seed")
+        if raw_seed is not None and (not re.fullmatch(r"[0-9]{1,10}", raw_seed) or int(raw_seed) > MAX_EXPLORE_SEED):
+            raise PedestrianError(400, "invalid_explore_seed")
+        seed = randbits(32) if raw_seed is None else int(raw_seed)
+        start = coord(fields, "from_lat", "from_lon")
+        if not self.explore_worker.acquire(blocking=False):
+            raise PedestrianError(503, "walking_route_busy")
+        try:
+            if not self.route_worker.acquire():
+                raise PedestrianError(503, "walking_route_busy")
+            try:
+                _, source, bounds, graph = self.dataset(routing=True)
+                self.check_bounds(start, bounds)
+                line, length, start_snap = WalkingExploration(graph, target, seed, mode == "loop").route(start)
+            finally:
+                self.route_worker.release()
+        finally:
+            self.explore_worker.release()
+        feature = {"type": "Feature", "geometry": {"type": "LineString", "coordinates": line},
+                   "properties": {"distance_m": round(length, 1), "target_distance_m": target,
+                                  "estimated_duration_s": round(length / 1.3), "start_snap_m": round(start_snap, 1),
+                                  "end_snap_m": round(start_snap, 1) if mode == "loop" else 0.0}}
+        return format_collection(source, [feature], profile="walking", mode=mode, seed=seed)
 
 
 def grams(value):
@@ -452,3 +498,189 @@ class WalkingGraph:
         if length > MAX_PATH_M:
             raise PedestrianError(422, "route_search_limit")
         return WalkingRoute(result[::-1], max(0, length), first_snap, last_snap)
+
+
+class WalkingExploration:
+    """Explore a seeded set of destination bearings without changing the walking graph."""
+
+    def __init__(self, graph, target, seed, loop):
+        self.graph, self.target, self.loop = graph, target, loop
+        self.random = Random(seed)
+        self.tolerance = max(25, target * .15)
+        self.deadline = monotonic() + MAX_VISIT_SECONDS
+        self.expansions = 0
+        self.max_expansions = max(EXPLORE_MIN_EXPANSIONS, 18 * target)
+        self.attempt_expansions = max(EXPLORE_MIN_ATTEMPT_EXPANSIONS, 3 * target)
+        self.limited = False
+
+    def budget_available(self):
+        return self.expansions < self.max_expansions and monotonic() < self.deadline
+
+    def path(self, start, end, limit, blocked, *, stop_after=None):
+        target = self.graph.point(end)
+        queue = [(distance(self.graph.point(start), target), 0.0, start)]
+        previous = {start: None}
+        best = {start: 0.0}
+        expansions = 0
+        while queue:
+            estimate, cost, vertex = heappop(queue)
+            if estimate > limit:
+                return None
+            if cost > best[vertex]:
+                continue
+            if vertex == end or (stop_after is not None and cost >= stop_after):
+                nodes = [vertex]
+                while previous[vertex] is not None:
+                    if len(nodes) >= MAX_GEOMETRY_POINTS:
+                        self.limited = True
+                        return None
+                    vertex = previous[vertex]
+                    nodes.append(vertex)
+                return nodes[::-1], cost
+            if expansions >= self.attempt_expansions or not self.budget_available():
+                self.limited = True
+                return None
+            expansions += 1
+            self.expansions += 1
+            origin = self.graph.point(vertex)
+            for adjacent in self.graph.adjacency[self.graph.offsets[vertex]:self.graph.offsets[vertex + 1]]:
+                neighbor = int(adjacent)
+                point = self.graph.point(neighbor)
+                if blocked and segment_key(origin, point) in blocked:
+                    continue
+                total = cost + distance(origin, point)
+                if total >= best.get(neighbor, math.inf):
+                    continue
+                estimate = total + distance(point, target)
+                if estimate <= limit:
+                    previous[neighbor], best[neighbor] = vertex, total
+                    heappush(queue, (estimate, total, neighbor))
+        return None
+
+    def variants(self, snap):
+        graph = self.graph
+        outgoing = graph.exits(snap.edge, snap.fraction)
+        left, right = map(int, graph.edges[snap.edge, :2])
+        # A virtual split shares the start position between its disjoint halves.
+        # Only a real endpoint can depart and return through the same vertex.
+        at_vertex = left if snap.fraction <= 1e-8 else right if snap.fraction >= 1 - 1e-8 else None
+        if at_vertex is not None:
+            return [(at_vertex, 0.0, at_vertex, 0.0)], set()
+        blocked = {segment_key(graph.point(left), graph.point(right))}
+        if not self.loop:
+            return [(start, first, None, 0.0) for start, first in outgoing.items()], blocked
+        incoming = graph.exits(snap.edge, snap.fraction, incoming=True)
+        return [(start, first, end, last) for start, first in outgoing.items() for end, last in incoming.items()
+                if start != end], blocked
+
+    def turn_vertices(self, snap, phase):
+        seen = set()
+        for index in range(EXPLORE_PROBES):
+            if not self.budget_available():
+                return
+            # Spread probes around the origin while varying straight-line range
+            # to account for how much longer a connected walk can be.
+            angle = phase + index * (math.pi * (3 - math.sqrt(5)))
+            scale = self.random.uniform(.24, .50) if self.loop else self.random.uniform(.65, 1.05)
+            radius = self.target * scale
+            estimate = (snap.point[0] + radius * math.cos(angle) / METRES_PER_X,
+                        snap.point[1] + radius * math.sin(angle) / METRES_PER_Y)
+            try:
+                snaps = self.graph.snaps(estimate)
+            except PedestrianError as error:
+                if error.code != "no_walkable_segment":
+                    raise
+                continue
+            for option in snaps[:2]:
+                if option.error_m > snaps[0].error_m + 10:
+                    break
+                endpoints = sorted(map(int, self.graph.edges[option.edge, :2]),
+                                   key=lambda node: distance(estimate, self.graph.point(node)))
+                for vertex in endpoints:
+                    if vertex not in seen:
+                        seen.add(vertex)
+                        yield vertex
+
+    def segments(self, nodes):
+        points = [self.graph.point(node) for node in nodes]
+        return {segment_key(a, b) for a, b in zip(points, points[1:])}
+
+    def proposal(self, snap, turn, variant, blocked):
+        start, first, end, last = variant
+        upper = self.target + self.tolerance if self.loop else self.target * 1.5
+        return_lower = distance(self.graph.point(turn), self.graph.point(end)) if self.loop else 0
+        # A one-way proposal can finish on the approach to an unreachable
+        # waypoint once its directed path has covered the requested distance.
+        outward = self.path(start, turn, upper - first - last - return_lower, blocked,
+                            stop_after=None if self.loop else self.target - first)
+        if outward is None:
+            return None
+        nodes, length = outward
+        used = self.segments(nodes)
+        if len(used) != len(nodes) - 1:
+            return None
+        if self.loop:
+            inward = self.path(turn, end, upper - first - last - length, blocked | used)
+            if inward is None:
+                return None
+            returning, return_length = inward
+            if len(self.segments(returning)) != len(returning) - 1:
+                return None
+            if first + length + return_length + last < self.target - self.tolerance:
+                return None
+            nodes += returning[1:]
+        points = [snap.point, *(self.graph.point(node) for node in nodes)]
+        if self.loop:
+            points.append(snap.point)
+        line = [geography(points[0])]
+        length = 0.0
+        for left, right in zip(points, points[1:]):
+            step = distance(left, right)
+            if not self.loop and length + step > self.target:
+                fraction = (self.target - length) / step
+                right = tuple(a + (b - a) * fraction for a, b in zip(left, right))
+                point = geography(right)
+                if point != line[-1]:
+                    line.append(point)
+                break
+            length += step
+            point = geography(right)
+            if point != line[-1]:
+                line.append(point)
+        length = sum(distance(a, b) for a, b in zip(line, line[1:]))
+        if (len(line) < 2 or self.loop and len(line) < 4 or len(line) > MAX_GEOMETRY_POINTS
+                or abs(length - self.target) > self.tolerance):
+            return None
+        return line, length, snap.error_m
+
+    def route(self, origin):
+        snaps = self.graph.snaps(origin)
+        phase = self.random.uniform(0, math.tau)
+        best, best_error = None, math.inf
+        close_enough = max(10, self.target * .06)
+        tried = set()
+        for snap in snaps:
+            if (len(tried) == EXPLORE_MAX_SNAPS or snap.error_m > snaps[0].error_m + EXPLORE_SNAP_SPREAD_M
+                    or not self.budget_available()):
+                break
+            variants, blocked = self.variants(snap)
+            key = tuple((start, end) for start, _, end, _ in variants)
+            if not variants or key in tried:
+                continue
+            tried.add(key)
+            self.random.shuffle(variants)
+            for turn in self.turn_vertices(snap, phase):
+                for variant in variants:
+                    route = self.proposal(snap, turn, variant, blocked)
+                    if route is None:
+                        continue
+                    error = abs(route[1] - self.target)
+                    if error <= close_enough:
+                        return route
+                    if error < best_error:
+                        best, best_error = route, error
+        if best is not None:
+            return best
+        if self.limited or not self.budget_available():
+            raise PedestrianError(422, "route_search_limit")
+        raise PedestrianError(404, "walking_route_not_found")

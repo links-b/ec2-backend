@@ -45,6 +45,39 @@ class RegionApiTests(unittest.TestCase):
     def region(self, params='row=9999&col=9999&height=2&width=2'):
         return f'/v1/region?slot={self.slot}&layer=wind&{params}'
 
+    def test_walk_explore_is_an_authenticated_uncached_geojson_route(self):
+        query = 'from_lat=35.66&from_lon=139.74&distance_m=600&mode=loop&seed=42'
+        path = f'{api.EXPLORE_PATH}?{query}'
+        plan = {'type': 'FeatureCollection', 'profile': 'walking', 'mode': 'loop', 'seed': 42, 'features': []}
+        with patch.object(self.server.pedestrian, 'explore', return_value=plan) as explore, patch.object(
+            self.server.limits, 'take', wraps=self.server.limits.take
+        ) as take:
+            self.assertEqual(self.get(path)[0], 403)
+            explore.assert_not_called()
+            status, headers, body = self.get(path, self.header)
+        explore.assert_called_once_with(query)
+        take.assert_called_once()
+        self.assertEqual(take.call_args.args[1], 12)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers['Content-Type'], 'application/geo+json')
+        self.assertEqual(headers['Cache-Control'], 'private, no-store')
+        self.assertEqual(json.loads(body), plan)
+
+    def test_walk_explore_uses_standard_error_response(self):
+        query = 'from_lat=35.66&from_lon=139.74&distance_m=999999'
+        status, _, body = self.get(f'{api.EXPLORE_PATH}?{query}', self.header)
+        self.assertEqual((status, json.loads(body)), (400, {'error': 'invalid_explore_distance'}))
+
+        gate = self.server.pedestrian.explore_worker
+        self.assertTrue(gate.acquire())
+        try:
+            path = f'{api.EXPLORE_PATH}?from_lat=35.66&from_lon=139.74&distance_m=600'
+            status, headers, body = self.get(path, self.header)
+        finally:
+            gate.release()
+        self.assertEqual((status, json.loads(body)), (503, {'error': 'walking_route_busy'}))
+        self.assertEqual(headers['Retry-After'], '1')
+
     def test_empty_vector_tile_has_no_content_length(self):
         empty = 204, b'', 'application/vnd.mapbox-vector-tile', [('Cache-Control', 'private, max-age=300')]
         with patch.object(self.server.map_data, 'handle', return_value=empty):
