@@ -15,4 +15,7 @@ python3 -m pip --isolated download --quiet --index-url https://pypi.org/simple -
   --platform manylinux_2_34_x86_64 --platform manylinux_2_28_x86_64 \
   --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 \
   -r "$temp/requirements-lighting.lock" -d "$temp/wheels"
+native_walking=$(bash infra/deploy/build-walking-wheel.sh "$temp/wheels")
+printf '\n%s\n' "$native_walking" >> "$temp/requirements.lock"
+printf '\n%s\n' "$native_walking" >> "$temp/requirements-lighting.lock"
 tar -C "$temp" -czf "$output" scripts tests requirements.lock requirements-lighting.lock wheels

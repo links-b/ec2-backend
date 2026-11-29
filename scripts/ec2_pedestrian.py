@@ -16,6 +16,8 @@ from urllib.parse import parse_qsl
 
 import numpy as np
 
+from ec2_walking_native import ASTAR, SearchLimit, WalkingSearch
+
 
 E7 = 10_000_000
 METRES_PER_Y = 111_195.0
@@ -273,6 +275,7 @@ class WalkingGraph:
             np.load(root / f"{name}.npy", mmap_mode="r", allow_pickle=False)
             for name in ("nodes", "edges", "adjacency", "offsets", "snap_edges", "snap_keys")
         )
+        self.native = WalkingSearch(self.nodes, self.adjacency, self.offsets) if ASTAR is not None else None
 
     def point(self, vertex):
         x, y = self.nodes[vertex]
@@ -402,6 +405,28 @@ class WalkingGraph:
                 if cost < best_cost and (self.edges[edge, 2] & direction or t0 == t1):
                     direct = WalkingRoute([geography(p0), geography(p1)], length, first_snap, last_snap)
                     best_cost = cost
+        if weight is None and self.native is not None:
+            try:
+                result = self.native.search(starts, ends, end, (METRES_PER_X, METRES_PER_Y),
+                                            best_cost, deadline, max_expansions, MAX_GEOMETRY_POINTS + 1)
+            except SearchLimit as exc:
+                raise PedestrianError(422, "route_search_limit") from exc
+            if result is None:
+                return direct
+            nodes, cost = result
+            first_snap, last_snap = starts[nodes[-1]][1], ends[nodes[0]][1]
+            line = [geography(last_snap.point)]
+            for node in nodes:
+                point = geography(self.point(node))
+                if line[-1] != point:
+                    line.append(point)
+            first = geography(first_snap.point)
+            if line[-1] != first or len(line) == 1:
+                line.append(first)
+            length = cost - SNAP_COST * (first_snap.error_m + last_snap.error_m)
+            if length > MAX_PATH_M or len(line) > MAX_GEOMETRY_POINTS + 1:
+                raise PedestrianError(422, "route_search_limit")
+            return WalkingRoute(line[::-1], max(0, length), first_snap, last_snap)
         next_nodes = [(cost + distance(self.point(node), end), cost, node) for node, (cost, _) in starts.items()]
         next_nodes.sort()
         previous = {node: None for node in starts}
