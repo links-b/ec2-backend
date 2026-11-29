@@ -23,7 +23,7 @@ from ec2_geo import cell_center, raster_cell
 from ec2_grid import grid_metadata
 from ec2_lightmap_api import ROUTES as LIGHTMAP_ROUTES, LightmapData
 from ec2_map_data import ROUTES as MAP_ROUTES, MapData, MapDataError
-from ec2_pedestrian import ROUTE_PATH, SEARCH_PATH, PedestrianData, PedestrianError
+from ec2_pedestrian import EXPLORE_PATH, ROUTE_PATH, SEARCH_PATH, PedestrianData, PedestrianError
 from ec2_readiness import DataReadiness
 from ec2_snapshot_catalog import completed_slots, in_rollover_grace, listing, provenance
 from ec2_telemetry import (BODY_LIMIT as TELEMETRY_BODY_LIMIT, PATH as TELEMETRY_PATH,
@@ -38,7 +38,7 @@ MAX_EDGE = 1024
 MAX_IDENTITIES = 1024
 MAX_SAMPLES = 16
 RASTER_ROUTES = ('/v1/snapshots', '/v1/snapshot', '/v1/grid', '/v1/region', '/v1/samples')
-PUBLIC_ROUTES = {*RASTER_ROUTES, *MAP_ROUTES, *LIGHTMAP_ROUTES, SEARCH_PATH, ROUTE_PATH}
+PUBLIC_ROUTES = {*RASTER_ROUTES, *MAP_ROUTES, *LIGHTMAP_ROUTES, SEARCH_PATH, ROUTE_PATH, EXPLORE_PATH}
 LOG = logging.getLogger('regional-api')
 
 
@@ -341,10 +341,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.server.map_data.handle(path, query, self.headers, lambda cost: self.charge(identity, cost))
         if path in LIGHTMAP_ROUTES:
             return self.server.lightmaps.handle(path, query, self.headers, lambda cost: self.charge(identity, cost))
-        if path in (SEARCH_PATH, ROUTE_PATH):
+        if path in (SEARCH_PATH, ROUTE_PATH, EXPLORE_PATH):
             if path == SEARCH_PATH:
                 self.charge(identity, 4)
                 data = self.server.pedestrian.search(query)
+            elif path == EXPLORE_PATH:
+                self.charge(identity, 12)
+                data = self.server.pedestrian.explore(query)
             else:
                 self.charge(identity, 12)
                 environment = RouteEnvironment(self.server.root, lambda cost: self.charge(identity, cost))

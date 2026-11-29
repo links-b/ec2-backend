@@ -1,0 +1,72 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private Bedrock access for walking landmark ranking from Tokyo through the US Bedrock Runtime
+Parameters:
+  VpcId: {Type: 'AWS::EC2::VPC::Id'}
+  PrivateSubnetId: {Type: 'AWS::EC2::Subnet::Id'}
+  ServeSecurityGroupId: {Type: 'AWS::EC2::SecurityGroup::Id'}
+  ServeRoleName: {Type: String, AllowedPattern: '[A-Za-z0-9+=,.@_-]{1,64}'}
+Resources:
+  EndpointGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Accept Bedrock TLS from the private regional API host
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          SourceSecurityGroupId: !Ref ServeSecurityGroupId
+  ServeEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref ServeSecurityGroupId
+      DestinationSecurityGroupId: !GetAtt EndpointGroup.GroupId
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+  RuntimeEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcEndpointType: Interface
+      VpcId: !Ref VpcId
+      SubnetIds: [!Ref PrivateSubnetId]
+      ServiceName: com.amazonaws.us-east-1.bedrock-runtime
+      ServiceRegion: us-east-1
+      PrivateDnsEnabled: true
+      SecurityGroupIds: [!GetAtt EndpointGroup.GroupId]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: '*'
+            Action: bedrock:InvokeModel
+            Resource:
+              - !Sub 'arn:${AWS::Partition}:bedrock:us-east-1:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0'
+              - !Sub 'arn:${AWS::Partition}:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+              - !Sub 'arn:${AWS::Partition}:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+              - !Sub 'arn:${AWS::Partition}:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+            Condition:
+              ArnEquals:
+                aws:PrincipalArn: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ServeRoleName}'
+  ServeAccess:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: TokyoWalkingLandmarkRanking
+      Roles: [!Ref ServeRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: bedrock:InvokeModel
+            Resource: !Sub 'arn:${AWS::Partition}:bedrock:us-east-1:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0'
+          - Effect: Allow
+            Action: bedrock:InvokeModel
+            Resource:
+              - !Sub 'arn:${AWS::Partition}:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+              - !Sub 'arn:${AWS::Partition}:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+              - !Sub 'arn:${AWS::Partition}:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+            Condition:
+              ArnEquals:
+                bedrock:InferenceProfileArn: !Sub 'arn:${AWS::Partition}:bedrock:us-east-1:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0'
+Outputs:
+  Endpoint: {Value: !Ref RuntimeEndpoint}

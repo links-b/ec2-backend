@@ -21,7 +21,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 binary, directory = map(Path, sys.argv[1:])
 package = "tokyo_walking_native"
-version = "1.0.0"
+version = "1.1.0"
 tag = "py3-none-manylinux_2_34_x86_64"
 info = f"{package}-{version}.dist-info"
 files = {
