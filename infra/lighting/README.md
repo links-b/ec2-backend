@@ -15,7 +15,7 @@ The worker picks up the promoted production GitHub release from the fixed instal
 
 ## PRT releases
 
-The production lighting publisher uses CPU precomputed radiance transfer
+The production lighting worker is configured for CPU precomputed radiance transfer
 (PRT). It filters a 256² ground indirect-light cache and rebuilds ground
 direct shadows at 1024² with eight samples per texel. Building UVs and mesh
 identifiers are reused. Three solar directions at 11:00, 13:00 and 15:00 JST
@@ -36,7 +36,7 @@ and texture revisions. The newest compatible prior slot is retained, then
 ages out under normal retention. Historical same-slot replay requires its
 frozen weather and must preserve the newest published slot. Replaying the
 currently published slot before the first new slot is the supported
-migration path. A partial run with `--tile` is local-only.
+migration path. A partial run with `--tile` is nonpublishing and can validate the cloud encoder.
 
 For a manual production cutover, refresh the root-owned lighting wrapper
 using `install-service.sh` after deploying the protected application release.
@@ -51,8 +51,8 @@ previous worker method for the next bake. The API reports each slot's model.
 A private [encoder stack](../lighting-encoder/README.md) runs one tile per
 Lambda invocation. The bake worker submits content-addressed jobs through
 its existing S3 gateway endpoint and collects completed objects before
-committing the SQLite slot or publishing any release pointer. Configure
-`TOKYO_LIGHTING_ENCODER_BUCKET` only after the queue and Lambda canary pass.
+committing the SQLite slot or publishing any release pointer. Production sets `TOKYO_LIGHTING_ENCODER_BUCKET` through
+`/etc/tokyo-lighting/worker.conf`. Run the canary before setting it on a new worker.
 Existing KTX2/ASTC and fallback PNG URLs remain identical. HEIF and AVIF can
 be evaluated separately as compressed image fallbacks.
 
@@ -60,6 +60,8 @@ be evaluated separately as compressed image fallbacks.
 
 Install the services with [install-service.sh](install-service.sh), specifying the ingest bucket. Set \`EnableDailyWake=true\` in CloudFormation and enable \`tokyo-lighting-bake.timer\` after confirming those units are healthy. EventBridge starts this exact instance at 13:03 JST. The systemd timer attempts the daily 13:00 JST slot from 13:10 through 20:40 JST. It freezes the first valid Himawari observation for retry and uses the matching JMA model cloud field when satellite timing falls outside the accepted window. Settings such as thread count and sample count are in \`/etc/tokyo-lighting/worker.conf\`.
 
-Create the root-owned \`/etc/tokyo-lighting/stop-after-bake\` flag to stop the instance after successful publication. A failure leaves the instance available for the remaining retries and inspection. To inspect a failed or ongoing batch, use Systems Manager and run \`journalctl -u tokyo-lighting-bake\` and \`systemctl list-timers tokyo-lighting-bake.timer\`.
+Create the root-owned \`/etc/tokyo-lighting/stop-after-bake\` flag to stop the instance after successful publication, as recorded by the current day’s method-specific marker. A failure leaves the instance available for the remaining retries and inspection. To inspect a failed or ongoing batch, use Systems Manager and run \`journalctl -u tokyo-lighting-bake\` and \`systemctl list-timers tokyo-lighting-bake.timer\`.
+
+Check the [production checkpoints](../../docs/production-goals.md) for the latest verified published slot and outstanding bake work.
 
 Regional weather retains its separate 30-minute schedule. The API lighting catalog describes available completed bake slots and their coverage. [EventBridge universal targets](https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-targets-universal.html)

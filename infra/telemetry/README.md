@@ -17,6 +17,16 @@ increments and expiry. It has no table read privilege or admin IAM grant.
 [Cluster-specific PrivateLink](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/privatelink-managing-clusters.html) ·
 [DSQL resource policy examples](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/rbp-examples.html)
 
+## Production operation
+
+Production forwards the exact POST through the existing mTLS listener. The
+application uses the PrivateLink endpoint's regional DNS record for transport
+and the canonical DSQL hostname for TLS verification and token signing. Check
+the stack's `EnableIngress` parameter separately from application deployment.
+A successful HTTP 202 reports admission to the bounded queue. For a release
+probe, verify the corresponding synthetic counter reaches DSQL while ingress is
+paused and remove the test rows before reopening it.
+
 ## Rollout
 
 1. Apply [aws.yaml](aws.yaml) in `ap-northeast-1` with the existing application's
@@ -54,7 +64,8 @@ increments and expiry. It has no table read privilege or admin IAM grant.
    [IAM database roles](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/using-database-and-iam-roles.html)
 4. Deploy the reviewed application through the protected release workflow.
    In a root-owned systemd drop-in for `tokyo-regional-api.service`, set
-   `Environment=TOKYO_TELEMETRY_DSQL_HOST=<private-hostname>`. Reload the unit
+   `Environment=TOKYO_TELEMETRY_DSQL_HOST=<private-hostname>` and the optional
+   `TOKYO_TELEMETRY_DSQL_ADDRESS` from step 2. Reload the unit
    configuration and restart the service. The collector stays disabled without
    this setting. With ingress still disabled, verify authenticated private
    POST handling with synthetic cells and confirm that independently counted

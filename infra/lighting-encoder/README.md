@@ -2,8 +2,7 @@
 
 EC2 owns the numerical computation for lighting, radiation, and CFD, including
 pressure projection. The bake EC2 computes linear light and writes a bounded,
-checksummed Zstandard
-job per tile under `v1/jobs/` in a dedicated private S3 bucket. S3 sends a
+checksummed Zstandard job per tile under `v1/jobs/` in a dedicated private S3 bucket. S3 sends a
 notification to SQS. A single Lambda invocation encodes a tile's two surfaces
 to ASTC KTX2 with mipmaps and Zstandard supercompression, plus PNG for image
 clients. It writes one result object to `v1/results/`. Results carry content
@@ -16,6 +15,15 @@ A missing result times out the build and leaves the published pointer on
 the previous release. A retry reuses completed results and re-notifies only
 uncompleted jobs. SQS retries at least once and eventually moves failures to
 the dead-letter queue. The Lambda has no access to the published data bucket.
+
+## Production operation
+
+The production SQS mapping is enabled at 48 concurrent invocations. The EC2
+worker has passed the nonpublishing Tokyo Station canary and has the encoder
+bucket configured. Monitor queue age, errors, throttles, and visible
+dead-letter messages. A failed or incomplete batch leaves the current data
+pointer in place. A manually activated encoder ZIP requires the same codec
+revision as the promoted EC2 application.
 
 ## Provision and verify
 

@@ -158,4 +158,5 @@ class ServiceResilienceTests(unittest.TestCase):
         self.assertNotEqual(new_tag, old_tag)
         status, headers, body = self.get(path, {"If-None-Match": new_tag})
         self.assertEqual((status, headers["ETag"], body), (304, new_tag, b""))
+        self.assertNotIn("Content-Length", headers)
         self.assertIsNone(self.process.poll())
