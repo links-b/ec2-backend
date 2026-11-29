@@ -1,15 +1,17 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Private Bedrock access for walking landmark ranking from Tokyo through the US Bedrock Runtime
+Description: Private Tokyo Lambda ingress for US Bedrock walking landmark ranking
 Parameters:
   VpcId: {Type: 'AWS::EC2::VPC::Id'}
   PrivateSubnetId: {Type: 'AWS::EC2::Subnet::Id'}
   ServeSecurityGroupId: {Type: 'AWS::EC2::SecurityGroup::Id'}
   ServeRoleName: {Type: String, AllowedPattern: '[A-Za-z0-9+=,.@_-]{1,64}'}
+  ArtifactBucket: {Type: String}
+  ArtifactKey: {Type: String, AllowedPattern: 'bedrock-landmarks/[a-f0-9]{64}\.zip'}
 Resources:
   EndpointGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Accept Bedrock TLS from the private regional API host
+      GroupDescription: Allow the serving EC2 to invoke the ranking relay over TLS
       VpcId: !Ref VpcId
       SecurityGroupIngress:
         - IpProtocol: tcp
@@ -24,14 +26,13 @@ Resources:
       IpProtocol: tcp
       FromPort: 443
       ToPort: 443
-  RuntimeEndpoint:
+  LambdaEndpoint:
     Type: AWS::EC2::VPCEndpoint
     Properties:
       VpcEndpointType: Interface
       VpcId: !Ref VpcId
       SubnetIds: [!Ref PrivateSubnetId]
-      ServiceName: com.amazonaws.us-east-1.bedrock-runtime
-      ServiceRegion: us-east-1
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.lambda'
       PrivateDnsEnabled: true
       SecurityGroupIds: [!GetAtt EndpointGroup.GroupId]
       PolicyDocument:
@@ -39,34 +40,69 @@ Resources:
         Statement:
           - Effect: Allow
             Principal: '*'
-            Action: bedrock:InvokeModel
-            Resource:
-              - !Sub 'arn:${AWS::Partition}:bedrock:us-east-1:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0'
-              - !Sub 'arn:${AWS::Partition}:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
-              - !Sub 'arn:${AWS::Partition}:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
-              - !Sub 'arn:${AWS::Partition}:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+            Action: lambda:InvokeFunction
+            Resource: !GetAtt Relay.Arn
             Condition:
               ArnEquals:
                 aws:PrincipalArn: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ServeRoleName}'
   ServeAccess:
     Type: AWS::IAM::Policy
     Properties:
-      PolicyName: TokyoWalkingLandmarkRanking
+      PolicyName: TokyoWalkingLandmarkRelay
       Roles: [!Ref ServeRoleName]
       PolicyDocument:
         Version: '2012-10-17'
         Statement:
           - Effect: Allow
-            Action: bedrock:InvokeModel
-            Resource: !Sub 'arn:${AWS::Partition}:bedrock:us-east-1:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0'
-          - Effect: Allow
-            Action: bedrock:InvokeModel
-            Resource:
-              - !Sub 'arn:${AWS::Partition}:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
-              - !Sub 'arn:${AWS::Partition}:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
-              - !Sub 'arn:${AWS::Partition}:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+            Action: lambda:InvokeFunction
+            Resource: !GetAtt Relay.Arn
             Condition:
-              ArnEquals:
-                bedrock:InferenceProfileArn: !Sub 'arn:${AWS::Partition}:bedrock:us-east-1:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0'
+              StringEquals:
+                aws:SourceVpce: !Ref LambdaEndpoint
+  RelayLog:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}'
+      RetentionInDays: 14
+  RelayRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: RelayAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt RelayLog.Arn
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Sub 'arn:${AWS::Partition}:bedrock:us-east-1:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0'
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+                  - !Sub 'arn:${AWS::Partition}:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+                  - !Sub 'arn:${AWS::Partition}:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+                Condition:
+                  ArnEquals:
+                    bedrock:InferenceProfileArn: !Sub 'arn:${AWS::Partition}:bedrock:us-east-1:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0'
+  Relay:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Ref AWS::StackName
+      Code: {S3Bucket: !Ref ArtifactBucket, S3Key: !Ref ArtifactKey}
+      Handler: handler.handler
+      Runtime: python3.12
+      MemorySize: 256
+      Timeout: 5
+      Role: !GetAtt RelayRole.Arn
 Outputs:
-  Endpoint: {Value: !Ref RuntimeEndpoint}
+  Endpoint: {Value: !Ref LambdaEndpoint}
+  RelayFunctionArn: {Value: !GetAtt Relay.Arn}

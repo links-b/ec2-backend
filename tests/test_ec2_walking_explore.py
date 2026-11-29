@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 
 import numpy as np
 
+from ec2_landmark_index import build_cache
 from ec2_pedestrian import E7, PedestrianData, PedestrianError, WalkingExploration, distance, segment_key, snap_keys
 
 
@@ -135,6 +136,13 @@ class ExploreWalkingTest(unittest.TestCase):
         with patch("ec2_pedestrian.rank_landmarks", return_value=None):
             local = service.explore(query)
         self.assertEqual(local["destination_selection"], "landmark_fallback")
+        with TemporaryDirectory() as directory:
+            index = build_cache(self.root, Path(directory))
+            with sqlite3.connect(index) as db:
+                self.assertEqual(db.execute("SELECT count(*) FROM landmark_positions").fetchone()[0], 3)
+            with patch.dict("os.environ", {"TOKYO_WALK_LANDMARK_INDEX_DIR": directory}), \
+                    patch("ec2_pedestrian.rank_landmarks", return_value=None):
+                self.assertEqual(service.explore(query), local)
         self.assertEqual(set(item["id"] for item in local["landmarks"]), {"node/101", "node/102"})
         with patch("ec2_pedestrian.rank_landmarks", return_value=[1, 0]) as rank:
             ranked = service.explore(query)
