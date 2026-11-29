@@ -18,6 +18,7 @@ import numpy as np
 import osmium
 
 from ec2_osm_access import allows_walking, blocks_walk
+from ec2_landmark_index import populate_landmark_index
 from ec2_pedestrian import E7, METRES_PER_X, METRES_PER_Y, grams, normalize_name, snap_keys
 
 
@@ -213,6 +214,7 @@ def build(source, destination, stamp):
         builder = Builder(database)
         builder.apply_file(source, locations=True, idx="sparse_mem_array")
         builder.flush_places()
+        populate_landmark_index(database)
         database.execute("CREATE INDEX lookup_names ON names (name, place_id)")
         database.execute("INSERT INTO name_fts(name_fts) VALUES('optimize')")
         database.commit()

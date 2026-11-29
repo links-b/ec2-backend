@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from heapq import heappop, heappush
 import json
 import math
+import os
 from pathlib import Path
 from random import Random
 import re
@@ -18,6 +19,7 @@ from urllib.parse import parse_qsl
 
 import numpy as np
 
+from ec2_landmark_index import LANDMARK_CATEGORY
 from ec2_walk_bedrock import rank_landmarks
 from ec2_walking_native import ASTAR, SearchLimit, WalkingSearch
 
@@ -338,18 +340,27 @@ def walking_landmarks(root, graph, origin, target):
     try:
         with closing(sqlite3.connect((root / "places.sqlite3").as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
             db.set_progress_handler(lambda: int(monotonic() >= deadline), 2_000)
-            rows = db.execute("""
-                SELECT osm_type, osm_id, name, category, lon, lat FROM places
-                WHERE lon BETWEEN :west AND :east AND lat BETWEEN :south AND :north
-                  AND (category IN ('leisure/park', 'leisure/garden', 'amenity/place_of_worship',
-                                    'natural/peak', 'man_made/tower')
-                       OR category LIKE 'historic/%'
-                       OR category IN ('tourism/attraction','tourism/museum','tourism/viewpoint',
-                                       'tourism/gallery','tourism/zoo','tourism/aquarium'))
+            cache = os.environ.get("TOKYO_WALK_LANDMARK_INDEX_DIR")
+            sidecar = Path(cache) / f"{root.name}.sqlite3" if cache else None
+            schema = "main"
+            if sidecar is not None and sidecar.is_file():
+                db.execute("ATTACH DATABASE ? AS spatial", (sidecar.as_uri() + "?mode=ro&immutable=1",))
+                schema = "spatial"
+            positions = f"{schema}.landmark_positions"
+            indexed = db.execute(
+                f"SELECT 1 FROM {schema}.sqlite_master WHERE type='table' AND name='landmark_positions'"
+            ).fetchone()
+            lookup = f"{positions} AS position CROSS JOIN places ON places.id = position.id" if indexed else "places"
+            window = ("position.east >= :west AND position.west <= :east "
+                      "AND position.north >= :south AND position.south <= :north") if indexed else "1"
+            rows = db.execute(f"""
+                SELECT osm_type, osm_id, name, category, lon, lat FROM {lookup}
+                WHERE {window} AND lon BETWEEN :west AND :east AND lat BETWEEN :south AND :north
+                  AND {LANDMARK_CATEGORY}
                   AND abs(lon - :lon) * :x + abs(lat - :lat) * :y >= :minimum
                 ORDER BY abs(((lon - :lon) * :x) * ((lon - :lon) * :x) +
                              ((lat - :lat) * :y) * ((lat - :lat) * :y) - :desired),
-                         priority DESC, id
+                         priority DESC, places.id
                 LIMIT 32
                 """, {"west": lon-dx, "east": lon+dx, "south": lat-dy, "north": lat+dy,
                       "lon": lon, "lat": lat, "x": METRES_PER_X, "y": METRES_PER_Y,

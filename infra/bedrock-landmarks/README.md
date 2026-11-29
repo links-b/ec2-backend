@@ -27,8 +27,13 @@ ranking whenever the relay cannot rank the shortlist. [Lambda PrivateLink](https
    resolves to the endpoint's private IP. Use the instance role to invoke the
    output `RelayFunctionArn` with two synthetic public landmark records and
    verify that the response returns both ordinal IDs.
-4. Deploy the backend from protected main. Set
-   `TOKYO_WALK_BEDROCK_ENABLED=1` and
+4. Deploy the backend from protected main. For an existing graph without the
+   embedded spatial index, build the read-only cache from the deployed release.
+   Pass the active `pedestrian-data` path and cache directory to
+   `scripts/ec2_landmark_index.py`. Build the cache again if replacing it with
+   another legacy graph. Newly built datasets include the index.
+   Set `TOKYO_WALK_LANDMARK_INDEX_DIR=<cache-directory>`,
+   `TOKYO_WALK_BEDROCK_ENABLED=1`, and
    `TOKYO_WALK_BEDROCK_RELAY_ARN=<RelayFunctionArn>` in a root-owned systemd
    drop-in for `tokyo-regional-api.service`. Reload systemd and restart the API.
 5. Call the authenticated walking exploration endpoint near Tokyo Station and

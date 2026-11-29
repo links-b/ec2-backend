@@ -10,6 +10,8 @@ OSM coordinates and signs can be incomplete or stale, and the same two-dimension
 
 The production EC2 release runs shortest-path graph traversal, landmark
 reachability checks, and the bounded search for exploratory loops in Rust.
+A read-only SQLite R-tree bounds the landmark shortlist. Legacy snapshots can
+use a separate cache keyed by the immutable routing revision.
 Loop searches identify blocked segments by both endpoint coordinates, in either
 direction. The API handles snapping, request validation, Bedrock ranking and
 GeoJSON serialization in Python. The solver reads the existing graph arrays as shared read-only memory
