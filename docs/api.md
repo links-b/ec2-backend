@@ -73,11 +73,17 @@ curl --fail-with-body --cacert "$SERVER_CA" --cert "$CLIENT_CERT" --key "$CLIENT
 
 ## Request and response behavior
 
-Read operations use `GET` with query parameters and an empty body. The optional telemetry endpoint uses `POST` with a JSON body. The request target permits at most 768 encoded bytes. Timestamps in requests are UTC in compact `YYYYMMDDTHHMMSSZ` format and aligned to `:00` or `:30`. Convert to local time only for display. Substitute a currently listed slot for the example timestamps when trying the requests. Responses are private. For transient GET failures, honor `Retry-After` when present, then use exponential backoff with jitter. Telemetry has its own retry rules. Cancel requests for off-screen tiles and coalesce repeated viewport or sample requests.
+Read operations use `GET` with query parameters and an empty body. The walking loop job endpoint uses `POST` and `DELETE` with query parameters and an empty body. The optional telemetry endpoint uses `POST` with a JSON body. The request target permits at most 768 encoded bytes. Timestamps in requests are UTC in compact `YYYYMMDDTHHMMSSZ` format and aligned to `:00` or `:30`. Convert to local time only for display. Substitute a currently listed slot for the example timestamps when trying the requests. Responses are private. For transient GET failures, honor `Retry-After` when present, then use exponential backoff with jitter. Telemetry has its own retry rules. Cancel requests for off-screen tiles and coalesce repeated viewport or sample requests.
 
-The same hostname and mTLS identity apply to every route. AWS WAF uses a 60-second per-IP evaluation window across all routes. The rate-based threshold is approximately 100 requests per source IP, or 1,200 for approved shared IPv4 egress. The ALB invokes Lambda for `GET /v1/grid`, `GET /v1/osm/tiles`, `GET /v1/plateau/tiles`, `GET /v1/snapshots`, `GET /v1/snapshot`, `GET /v1/plateau/buildings`, and `GET /v1/plateau/mesh` with explicit `lod=overview`. The serving instance publishes catalogs and bounded PLATEAU assets to private S3. The ALB also sends place search through Lambda to Amazon Location Service. Full meshes and the remaining endpoints are routed to the EC2 application. The exact telemetry POST uses a separate admission budget on EC2. [AWS WAF rate-based rule behavior](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html)
+The same hostname and mTLS identity apply to every route. AWS WAF applies two independent 60-second rate limits per source IP. The asset limit covers `/v1/osm/{tiles,tile}`, `/v1/plateau/{tiles,mesh,buildings}`, and `/v1/lighting/{slots,tiles,mesh,texture}`. Its default threshold is approximately 480 requests, or 4,800 for approved shared IPv4 egress. The threshold for other requests, including walking routes, loop jobs and place search, is 100 requests, or 1,200 for approved shared IPv4 egress. [AWS WAF rate-based rule behavior](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html)
 
-The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An edge rejection can arrive during the TLS handshake or as an HTTP response with a different body format. Read the status and content type before decoding. For EC2-routed endpoints, each certificate refills at 2 credits per second up to 120, and the shared bucket refills at 90 credits per second up to 1,800. The lighting catalogs use one credit. Raster requests use one credit per source block touched. Full PLATEAU meshes, lighting meshes, and lighting textures each use eight credits. OSM vector tiles use four, and ordinary walking routes and walking exploration each use twelve. Environmental walking routes also charge for sampled raster blocks. The EC2 server can return HTTP 503 with `Retry-After: 1` when its request workers are busy.
+The ALB invokes Lambda for `GET /v1/grid`, `GET /v1/osm/tiles`, `GET /v1/plateau/tiles`, `GET /v1/snapshots`, `GET /v1/snapshot`, `GET /v1/plateau/buildings`, and `GET /v1/plateau/mesh` with explicit `lod=overview`. The serving instance publishes catalogs and bounded PLATEAU assets to private S3. The ALB also sends place search through Lambda to Amazon Location Service. Full meshes and the remaining endpoints are routed to the EC2 application. The exact telemetry POST uses a separate admission budget on EC2.
+
+For EC2 requests in the asset group, each certificate refills at 32 asset credits per second up to 128, and the shared asset bucket defaults to 128 credits per second up to 512. Lighting catalogs use one credit. Full PLATEAU meshes, lighting meshes, and lighting textures each use eight. OSM vector tiles use four.
+
+For the other EC2 GETs and route jobs, each certificate refills at 2 credits per second up to 120, and the production shared bucket refills at 90 credits per second up to 1,800. Raster requests use one credit per source block touched. Ordinary walking routes and walking exploration each use twelve. Environmental walking routes also charge for sampled raster blocks.
+
+The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An EC2 asset budget rejection uses HTTP 429 with `asset_budget_exhausted` and `Retry-After`. Four of the eight production EC2 request workers can serve assets concurrently. A full asset group returns HTTP 503 with `asset_delivery_busy` and `Retry-After: 1`. An asset rate rejection from WAF uses HTTP 429 with `Retry-After: 5`. An edge rejection can arrive during the TLS handshake or as an HTTP response with a different body format. Read the status and content type before decoding.
 
 | Status | Client handling |
 | --- | --- |
@@ -288,6 +294,8 @@ Get the PLATEAU mesh catalog and the source/version information for Tokyo's 2022
 GET /v1/plateau/tiles?bbox=139.755,35.675,139.779,35.690
 ```
 
+For a 3D viewport, use the WGS84 envelope of the visible area and request the mesh for every returned tile. Update the envelope after moving or zooming the camera. Bbox filtering selects whole tiles that intersect the envelope. The catalog does not clip meshes to the requested bounds.
+
 Each catalog tile has these fields.
 
 | Field | Meaning |
@@ -356,7 +364,6 @@ ground alignment are illustrative. The `tactile_guide` nodes follow the
 centerline of OSM pedestrian ways tagged for guidance paving. The
 `tactile_warning` nodes mark explicit OSM attention or tactile kerb points.
 The width and exact offset of blocks within the sidewalk are schematic.
-Bbox filtering selects whole tiles.
 
 ### `GET /v1/plateau/buildings`
 
@@ -383,6 +390,8 @@ Request baked coverage for a listed UTC snapshot ID. The service uses the exact 
 ```http
 GET /v1/lighting/tiles?slot=YYYYMMDDTHHMMSSZ&bbox=139.755,35.675,139.779,35.690
 ```
+
+Each intersecting published tile is returned for the selected slot. Request the mesh and texture paths for each visible surface in those tiles. A viewport that spans several tiles can load them progressively while keeping the slot and atlas fixed for each pair.
 
 | Tile field | Meaning |
 | --- | --- |
@@ -646,6 +655,25 @@ exploration waiting for a shared walking slot. Successful responses are
 | `422 outside_osm_coverage`, `no_walkable_segment` | Select a starting point within the mapped area and near a walkable segment. |
 | `422 route_search_limit` | The search exceeded its work budget. Try a shorter target or a different seed. |
 | `503 walking_route_busy`, `osm_data_unavailable` | Reuse a supplied seed to retry after the indicated delay. |
+
+### Walking loop jobs
+
+For interactive loop requests, use the background job endpoint. This uses the same directed walking graph and loop rules as `mode=loop` above. Finding a loop requires finding both outbound and return paths without reusing a segment. The synchronous endpoint retains its shorter search deadline. A dedicated loop worker can spend up to eight seconds on the search with higher node and probe caps. It keeps the target distance and loop shape unchanged. A search can still end with `422 route_search_limit` or `404 walking_route_not_found`.
+
+```http
+POST /v1/routes/walking/explore/jobs?from_lat=35.6626&from_lon=139.7414&distance_m=1200&mode=loop&request_id=4477c94a-f7d4-4ca9-b205-27dc6b9f0322
+GET /v1/routes/walking/explore/jobs?id=4477c94a-f7d4-4ca9-b205-27dc6b9f0322
+DELETE /v1/routes/walking/explore/jobs?id=4477c94a-f7d4-4ca9-b205-27dc6b9f0322
+```
+
+Submit with the existing `from_lat`, `from_lon`, and `distance_m` fields. Optional `mode` must be `loop` and `seed` has the same meaning as in the synchronous endpoint. Generate a fresh UUID as `request_id` for each walk. Reuse that UUID with the same parameters after an interrupted submission. The UUID becomes the job ID and is returned in lowercase. All three requests use the same mTLS client certificate. IDs and job results are scoped to its leaf certificate.
+
+- A queued or running job returns `202` and `{"id":"…","status":"queued"}` or `{"id":"…","status":"running"}`, with `Location` and `Retry-After: 1`. Poll the returned resource at the indicated pace.
+- A completed job returns `200` and the same GeoJSON response as the synchronous loop endpoint. A worker failure returns its HTTP status and a JSON body with `status: "failed"` and `error`. Stop polling a terminal response, including a terminal `503`.
+- An unknown, expired, or other certificate's ID returns `404 route_job_not_found`. Reusing an ID with different input returns `409 route_job_request_mismatch`. A client may have one active job at a time (`429 route_job_already_active`), and the host queues at most four pending jobs (`503 route_job_queue_full`). Each new job costs 12 request credits. Polling, cancellation and idempotent replay cost one credit each.
+- Send `DELETE` to abandon a job, even if the submit response was lost. The server returns `204`, discards queued work and stops a running search at a bounded search checkpoint. Cancelled polls return `409 route_job_cancelled` with `status: "failed"`.
+
+The serving host keeps job state in process memory for up to five minutes after completion or cancellation, subject to a bounded per-certificate and host history. Restarting the serving process loses outstanding jobs. Start a new job if the user requests another search after an expired or lost job.
 
 ## Displaying route conditions
 

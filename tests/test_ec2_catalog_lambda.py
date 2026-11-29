@@ -65,6 +65,7 @@ class CatalogLambdaTests(unittest.TestCase):
     def test_bbox_body_etag_and_conditional_response_match_disk_catalog(self):
         original = {"tiles": [
             {"id": "53394611", "bounds": [139.76, 35.68, 139.77, 35.69]},
+            {"id": "53394612", "bounds": [139.77, 35.68, 139.78, 35.69]},
             {"id": "53397200", "bounds": [139.90, 35.80, 139.91, 35.81]},
         ]}
         bbox = "139.765,35.685,139.775,35.695"
@@ -79,6 +80,8 @@ class CatalogLambdaTests(unittest.TestCase):
             reply = api.handler(event, None)
             self.assertEqual(reply["statusCode"], 200)
             self.assertEqual(reply["body"].encode(), expected_body)
+            self.assertEqual([tile["id"] for tile in json.loads(reply["body"])["tiles"]],
+                             ["53394611", "53394612"])
             etag = dict(expected_headers)["ETag"]
             self.assertEqual(reply["multiValueHeaders"]["ETag"], [etag])
             event["multiValueHeaders"]["if-none-match"] = [etag]

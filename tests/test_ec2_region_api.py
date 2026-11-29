@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Event, Thread
 import unittest
 from unittest.mock import patch
 from urllib.parse import quote
@@ -167,6 +167,88 @@ class RegionApiTests(unittest.TestCase):
             self.assertTrue(limits.take(b'one', 120))
             self.assertFalse(limits.take(b'one', 1))
             self.assertTrue(limits.take(b'new', 1))
+
+    def test_assets_and_walking_routes_have_independent_budgets(self):
+        mesh = '/v1/plateau/mesh'
+        texture = '/v1/lighting/texture'
+        plan = {'type': 'FeatureCollection', 'features': []}
+
+        def deliver(_path, _query, _headers, charge):
+            charge(8)
+            return 200, b'{}', 'application/json', []
+
+        with patch.object(api.time, 'monotonic', return_value=10), patch.object(
+            self.server, 'limits', api.Limits()
+        ), patch.object(
+            self.server, 'asset_limits', api.Limits(4, 128, client_rate=32, client_burst=128)
+        ), patch.object(
+            self.server.map_data, 'handle', side_effect=deliver
+        ), patch.object(
+            self.server.lightmaps, 'handle', side_effect=deliver
+        ), patch.object(
+            self.server.pedestrian, 'route', return_value=plan
+        ), patch.object(
+            self.server.pedestrian, 'search', return_value=plan
+        ):
+            self.assertEqual(self.get(texture)[0], 403)
+            for _ in range(8):
+                self.assertEqual(self.get(mesh, self.header)[0], 200)
+                self.assertEqual(self.get(texture, self.header)[0], 200)
+            status, headers, body = self.get(texture, self.header)
+            self.assertEqual((status, json.loads(body)), (429, {'error': 'asset_budget_exhausted'}))
+            self.assertEqual(headers['Retry-After'], '2')
+            for _ in range(10):
+                self.assertEqual(self.get(api.ROUTE_PATH, self.header)[0], 200)
+            status, headers, body = self.get(api.SEARCH_PATH, self.header)
+            self.assertEqual((status, json.loads(body)), (429, {'error': 'request_budget_exhausted'}))
+            self.assertEqual(headers['Retry-After'], '1')
+
+    def test_exhausted_route_budget_still_allows_assets(self):
+        lighting_root = self.server.root / 'lighting'
+        lighting_root.mkdir()
+        with patch.object(api.time, 'monotonic', return_value=10), patch.object(
+            self.server, 'limits', api.Limits(global_burst=1)
+        ), patch.object(
+            self.server, 'asset_limits', api.Limits(client_rate=32, client_burst=128)
+        ), patch.object(
+            self.server.lightmaps, 'root', lighting_root
+        ):
+            self.assertEqual(self.get('/v1/grid', self.header)[0], 200)
+            self.assertEqual(self.get('/v1/grid', self.header)[0], 429)
+            self.assertEqual(self.get('/v1/lighting/slots', self.header)[0], 200)
+
+    def test_asset_workers_leave_capacity_for_walking_routes(self):
+        started = [Event() for _ in range(2)]
+        finish = Event()
+        path = '/v1/lighting/texture'
+        results = []
+
+        def deliver(_path, query, _headers, _charge):
+            started[int(query)].set()
+            finish.wait(timeout=2)
+            return 200, b'{}', 'application/json', []
+
+        def get_asset(index):
+            results.append(self.get(f'{path}?{index}', self.header)[0])
+
+        with patch.object(self.server.lightmaps, 'handle', side_effect=deliver), patch.object(
+            self.server.pedestrian, 'route', return_value={}
+        ):
+            workers = [Thread(target=get_asset, args=(index,)) for index in range(2)]
+            for worker in workers:
+                worker.start()
+            try:
+                self.assertTrue(all(event.wait(timeout=2) for event in started))
+                self.assertEqual(self.get(path)[0], 403)
+                status, headers, body = self.get(path, self.header)
+                self.assertEqual((status, json.loads(body)), (503, {'error': 'asset_delivery_busy'}))
+                self.assertEqual(headers['Retry-After'], '1')
+                self.assertEqual(self.get(api.ROUTE_PATH, self.header)[0], 200)
+            finally:
+                finish.set()
+                for worker in workers:
+                    worker.join(timeout=2)
+            self.assertEqual(results, [200, 200])
 
     def test_previous_48_slots_are_visible_while_next_slot_is_incomplete(self):
         now = current_slot()

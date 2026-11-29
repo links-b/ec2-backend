@@ -2,7 +2,7 @@
 
 `iOS / CLI ↔ HTTPS 443 ↔ ALB (mTLS verify) + WAF ↔ プライベートEC2:8765 または Lambda`
 
-Shield StandardはAWS側で自動適用されます。ALBはサーバー証明書を提示し、S3に置いた公開クライアントCAバンドルで端末のクライアント証明書を検証します。WAF のリージョナル Web ACL は実際の送信元 IP ごとに 60 秒のリクエスト数を集計します。既存の承認済み共有送信元は 1,200 リクエスト、その他は 100 リクエストをしきい値とし、超過を検知した場合は 429 を返します。EC2の8765/TCPはALBのセキュリティグループからだけ許可します。ターゲットへの通信はVPC内のHTTPです。
+Shield StandardはAWS側で自動適用されます。ALBはサーバー証明書を提示し、S3に置いた公開クライアントCAバンドルで端末のクライアント証明書を検証します。WAF のリージョナル Web ACL は送信元 IP ごとに、経路・検索を含む通常リクエストと地図・照明アセットを独立して 60 秒間集計します。各しきい値の超過を検知すると 429 を返します。EC2の8765/TCPはALBのセキュリティグループからだけ許可します。ターゲットへの通信はVPC内のHTTPです。
 
 - [ALBのmTLS verify](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/mutual-authentication.html)
 - [AWS WAFのレートベースルール](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html)
@@ -14,15 +14,21 @@ Shield StandardはAWS側で自動適用されます。ALBはサーバー証明�
 - `GET /v1/region?slot=YYYYMMDDTHHMMSSZ&layer=wind&row=169500&col=179500&height=256&width=256` は指定したセル範囲のレイヤーを1つのZstandardフレームで返します。
 - `row` と `col` は左上から南・東に数えた0始まりの整数です。配信APIは既存格子の行列座標を使います。緯度経度から格子への変換については [データセットの座標仕様](regional-dataset-1m.md) を参照してください。
 - 応答の `Content-Type` は `application/zstd` です。展開後はヘッダーのない行優先配列です。`X-Raster-Height`、`X-Raster-Width`、`X-Raster-Dtype`、`X-Raster-Nodata` が配列を記述します。風と日射はリトルエンディアンの符号付き16ビット、紫外線は符号なし8ビットです。
-- 1回の読み出しは最大24ソースブロック、軸ごとに1,024セル、展開後2 MiBです。EC2で処理するリクエストにはクレジット制限があり、クライアント証明書ごとに毎秒2クレジットを最大120まで、全体では毎秒90クレジットを最大1,800まで補充します。本番の HTTP ワーカーは8、ワーカーの待機上限は80 ms、listen backlog設定値は64です。制限を超えた場合は413、429または503を返します。Lambda にルーティングされるパスは [API 仕様](api.md#request-and-response-behavior) を参照してください。
+- 格子の1回の読み出しは最大24ソースブロック、軸ごとに1,024セル、展開後2 MiBです。EC2で処理する通常リクエストには、証明書あたり毎秒2クレジットを最大120まで、本番の全体枠では毎秒90クレジットを最大1,800まで補充します。アセットは証明書あたり毎秒32クレジットを最大128まで、全体枠では毎秒128クレジットを最大512まで補充します。本番の HTTP ワーカー8件のうち、アセットを同時処理できるのは最大4件です。ワーカーの待機上限は80 ms、listen backlog設定値は64です。Lambda にルーティングされるパスは [API 仕様](api.md#request-and-response-behavior) を参照してください。
 - `/health` は内部の稼働確認、`/ready` は配信ターゲットグループのデータ準備確認です。ALB の公開リスナーは `/v1/*` を転送します。
 
 ## 共有送信元のレート制限
 
 `ApprovedSharedEgressCidrs` に登録するのは、既存のネットワーク許可を受けた固定 IPv4
 送信元の `/32` のみです。空に戻すと共有送信元ルールを取り外し、全送信元に
-`WafIpRequestsPerMinute` を適用します。セキュリティグループと mTLS の許可は
-別に判定し、EC2 は証明書ごとの予算と実際の処理コストを使った全体予算も適用します。
+標準のしきい値を適用します。セキュリティグループと mTLS の許可は別に判定し、
+EC2 は証明書ごとの予算と実際の処理コストを使った全体予算も適用します。
+
+| 対象 | 標準のしきい値 | 承認済み共有送信元のしきい値 |
+| --- | --- | --- |
+| 経路・検索を含む通常リクエスト | `WafIpRequestsPerMinute` (100) | `WafSharedEgressRequestsPerMinute` (1,200) |
+| 地図・照明アセット | `WafAssetIpRequestsPerMinute` (480) | `WafAssetSharedEgressRequestsPerMinute` (4,800) |
+
 WAF のレート判定は近似であり、共有 IP の値は同時処理数や一定の処理速度を保証する値では
 ありません。レート設定を変更すると、既存カウンターがリセットされます。
 [AWS WAF のレート判定](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html)

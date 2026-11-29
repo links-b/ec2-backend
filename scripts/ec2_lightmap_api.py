@@ -47,8 +47,7 @@ def immutable(body, content_type, headers, max_age, etag, extras=()):
     ]
 
 
-def tile_metadata(encoded, usdz_cache=None):
-    tile = json.loads(encoded)
+def tile_metadata(tile, usdz_cache=None):
     if "texcoord" in tile:
         tile["texcoord"] = "st"
     for surface in tile.get("surfaces", {}).values():
@@ -121,13 +120,17 @@ class LightmapData:
         slot = fields.get("slot", "")
         path, stamp = self.slot_path(release, slot)
         bbox = parse_bbox(fields["bbox"]) if "bbox" in fields else None
+        mode = "diffuse-path-tracing"
+        matches = []
         with ExitStack() as stack:
             db = stack.enter_context(reader(path))
             cache = stack.enter_context(reader(self.usdz_cache)) if self.usdz_cache.is_file() else None
-            tiles = [tile_metadata(encoded, cache)
-                     for encoded, in db.execute("SELECT metadata FROM tiles ORDER BY tile")]
-        mode = tiles[0].get("method", "diffuse-path-tracing") if tiles else "diffuse-path-tracing"
-        matches = [tile for tile in tiles if bbox is None or overlaps(bbox, tile["bounds"])]
+            for index, (encoded,) in enumerate(db.execute("SELECT metadata FROM tiles ORDER BY tile")):
+                tile = json.loads(encoded)
+                if index == 0:
+                    mode = tile.get("method", mode)
+                if bbox is None or overlaps(bbox, tile["bounds"]):
+                    matches.append(tile_metadata(tile, cache))
         doc = {"slot": slot, "time_utc": utc(stamp).isoformat(), "model": mode,
                "color": {"output_space": "sRGB", "tone_mapping": "reinhard",
                          "meaning": "modeled diffuse surface appearance"},
