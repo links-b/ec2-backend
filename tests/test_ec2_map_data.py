@@ -10,6 +10,7 @@ from xml.etree import ElementTree
 
 import numpy as np
 
+from ec2_add_plateau_lods import HREF, ID, coordinates, polygons
 from ec2_map_data import GLB, MVT, USDZ, USDZ_FORMAT, MapData, MapDataError
 from ec2_prepare_map_data import glb, plan_feature
 
@@ -74,6 +75,37 @@ class MapDataTest(unittest.TestCase):
             status, body, kind, headers = self.request("/v1/plateau/mesh", query)
             self.assertEqual((status, body, kind), (200, payload, USDZ))
             self.assertIn(("Content-Encoding", "gzip"), headers)
+
+    def test_exact_lod_selection_and_parts(self):
+        (self.root / "plateau/catalog.json").write_text(json.dumps({"mesh_format": USDZ_FORMAT, "tiles": []}))
+        detail = gzip.compress(b"PK separate LOD4 part")
+        with sqlite3.connect(self.root / "plateau/buildings.sqlite3") as db:
+            db.execute("INSERT INTO meshes VALUES (?,?,?,?)", ("53394611", "lod4:1", detail, sha256(detail).hexdigest()))
+        self.assertEqual(self.request("/v1/plateau/mesh", "tile=53394611&lod=lod1")[1], self.mesh)
+        self.assertEqual(self.request("/v1/plateau/mesh", "tile=53394611&lod=lod4&part=1")[:3], (200, detail, USDZ))
+        for query, code in (("lod=lod3", 404), ("lod=lod4", 404), ("lod=full&part=1", 400),
+                            ("lod=lod4&part=-1", 400)):
+            with self.subTest(query=query), self.assertRaises(MapDataError) as error:
+                self.request("/v1/plateau/mesh", f"tile=53394611&{query}")
+            self.assertEqual(error.exception.status, code)
+
+    def test_source_detail_resolves_inline_and_linked_surface_once(self):
+        node = ElementTree.fromstring("""
+            <gml:MultiSurface xmlns:gml="http://www.opengis.net/gml" xmlns:xlink="http://www.w3.org/1999/xlink">
+              <gml:surfaceMember xlink:href="#roof"/>
+              <gml:surfaceMember><gml:Polygon gml:id="roof">
+                <gml:exterior><gml:LinearRing>
+                  <gml:posList>35 139 2 35 140 2 36 139 2 35 139 2</gml:posList>
+                </gml:LinearRing></gml:exterior>
+              </gml:Polygon></gml:surfaceMember>
+            </gml:MultiSurface>
+        """)
+        ids = {child.get(ID): child for child in node.iter() if child.get(ID)}
+        surface, = polygons([node], ids)
+        np.testing.assert_array_equal(coordinates(surface)[0], [[35, 139, 2], [35, 140, 2], [36, 139, 2]])
+        node[0].set(HREF, "#missing")
+        with self.assertRaisesRegex(ValueError, "Missing local CityGML surface"):
+            list(polygons([node], ids))
 
     def test_osm_uses_north_origin(self):
         status, body, kind, headers = self.request("/v1/osm/tile", "z=3&x=7&y=2")
