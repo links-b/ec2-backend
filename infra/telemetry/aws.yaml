@@ -1,0 +1,112 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private Aurora DSQL aggregate telemetry for the Tokyo regional API
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  EndpointSubnets:
+    Type: List<AWS::EC2::Subnet::Id>
+  ApiSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+  ApiRoleName:
+    Type: String
+    AllowedPattern: '[A-Za-z0-9+=,.@_-]{1,64}'
+  ListenerArn:
+    Type: String
+    AllowedPattern: 'arn:aws:elasticloadbalancing:ap-northeast-1:[0-9]{12}:listener/app/.+'
+  ApiTargetGroupArn:
+    Type: String
+    AllowedPattern: 'arn:aws:elasticloadbalancing:ap-northeast-1:[0-9]{12}:targetgroup/.+'
+  ListenerPriority:
+    Type: Number
+    Default: 180
+    MinValue: 1
+    MaxValue: 50000
+  EnableIngress:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+Conditions:
+  RouteTraffic: !Equals [!Ref EnableIngress, 'true']
+Resources:
+  Counts:
+    Type: AWS::DSQL::Cluster
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      DeletionProtectionEnabled: true
+      PolicyDocument: !Sub |
+        {
+          "Version": "2012-10-17",
+          "Statement": [{
+            "Sid": "RequireApplicationVpcForSql",
+            "Effect": "Deny",
+            "Principal": {"AWS": "*"},
+            "Action": ["dsql:DbConnect", "dsql:DbConnectAdmin"],
+            "Resource": "*",
+            "Condition": {"StringNotEquals": {"aws:SourceVpc": "${VpcId}"}}
+          }]
+        }
+      Tags:
+        - Key: Application
+          Value: TokyoRegional
+        - Key: Component
+          Value: Telemetry
+  EndpointSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Aurora DSQL PrivateLink from the regional API security group
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - Description: PostgreSQL from the regional API
+          SourceSecurityGroupId: !Ref ApiSecurityGroupId
+          IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+  ApiToDsql:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      Description: PostgreSQL to the private aggregate telemetry endpoint
+      GroupId: !Ref ApiSecurityGroupId
+      DestinationSecurityGroupId: !Ref EndpointSecurityGroup
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+  CountsEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcEndpointType: Interface
+      PrivateDnsEnabled: true
+      VpcId: !Ref VpcId
+      SubnetIds: !Ref EndpointSubnets
+      ServiceName: !GetAtt Counts.VpcEndpointServiceName
+      SecurityGroupIds: [!Ref EndpointSecurityGroup]
+  ApiConnect:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: TokyoAnonymousTelemetryWriter
+      Roles: [!Ref ApiRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: dsql:DbConnect
+            Resource: !GetAtt Counts.ResourceArn
+  Ingress:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Condition: RouteTraffic
+    Properties:
+      ListenerArn: !Ref ListenerArn
+      Priority: !Ref ListenerPriority
+      Conditions:
+        - Field: http-request-method
+          HttpRequestMethodConfig: {Values: [POST]}
+        - Field: path-pattern
+          PathPatternConfig: {Values: [/v1/telemetry]}
+      Actions:
+        - Type: forward
+          TargetGroupArn: !Ref ApiTargetGroupArn
+Outputs:
+  ClusterId: {Value: !GetAtt Counts.Identifier}
+  ClusterArn: {Value: !GetAtt Counts.ResourceArn}
+  EndpointServiceName: {Value: !GetAtt Counts.VpcEndpointServiceName}
+  EndpointId: {Value: !Ref CountsEndpoint}

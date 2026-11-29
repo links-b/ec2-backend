@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded read-only raster delivery behind an ALB mTLS verify listener."""
+"""Regional API with bounded reads and opt-in telemetry behind an ALB mTLS verify listener."""
 import argparse
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -26,6 +26,8 @@ from ec2_map_data import ROUTES as MAP_ROUTES, MapData, MapDataError
 from ec2_pedestrian import ROUTE_PATH, SEARCH_PATH, PedestrianData, PedestrianError
 from ec2_readiness import DataReadiness
 from ec2_snapshot_catalog import completed_slots, in_rollover_grace, listing, provenance
+from ec2_telemetry import (BODY_LIMIT as TELEMETRY_BODY_LIMIT, PATH as TELEMETRY_PATH,
+                           TelemetryCollector, observations, receipt_day)
 from ec2_request_identity import LEAF_HEADER, leaf_fingerprint
 from ec2_route_environment import RouteEnvironment
 from solar import solar_position
@@ -134,10 +136,12 @@ def client_identity(headers):
 
 class Limits:
     """Charge real source blocks, with a global ceiling and bounded per-certificate state."""
-    def __init__(self, global_rate=20, global_burst=1200):
+    def __init__(self, global_rate=20, global_burst=1200, *, client_rate=2, client_burst=120):
         self.clients = OrderedDict()
         self.global_rate = global_rate
         self.global_burst = global_burst
+        self.client_rate = client_rate
+        self.client_burst = client_burst
         self.global_bucket = (global_burst, time.monotonic())
         self.lock = Lock()
 
@@ -148,9 +152,9 @@ class Limits:
                 self.clients.popitem(last=False)
             if identity not in self.clients and len(self.clients) >= MAX_IDENTITIES:
                 return False
-            credits, seen = self.clients.get(identity, (120, now))
+            credits, seen = self.clients.get(identity, (self.client_burst, now))
             global_credits, global_seen = self.global_bucket
-            credits = min(120, credits + (now - seen) * 2)
+            credits = min(self.client_burst, credits + (now - seen) * self.client_rate)
             global_credits = min(self.global_burst, global_credits + (now - global_seen) * self.global_rate)
             if min(credits, global_credits) < cost:
                 return False
@@ -163,7 +167,7 @@ class Limits:
 class RegionalServer(ThreadingHTTPServer):
     def __init__(self, address, root, workers, map_root=Path('map-data'), pedestrian_root=Path('pedestrian-data'),
                  lighting_root=Path('lighting-data'), *, admission_timeout=0.020, backlog=16,
-                 global_rate=20, global_burst=1200):
+                 global_rate=20, global_burst=1200, telemetry=None):
         self.request_queue_size = backlog
         self.admission_timeout = admission_timeout
         self.root = root
@@ -172,6 +176,9 @@ class RegionalServer(ThreadingHTTPServer):
         self.lightmaps = LightmapData(lighting_root)
         self.readiness = DataReadiness(root, map_root, pedestrian_root, lighting_root)
         self.limits = Limits(global_rate, global_burst)
+        self.telemetry = telemetry
+        self.telemetry_body_slots = BoundedSemaphore(2)
+        self.telemetry_limits = Limits(global_rate=4, global_burst=16, client_rate=1/30, client_burst=2)
         self.worker_slots = BoundedSemaphore(workers)
         super().__init__(address, Handler)
 
@@ -213,7 +220,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/ready' or (path == '/health' and code == 200):
             # Product-level readiness changes are logged once per transition.
             return
-        LOG.info('status=%s route=%s', code, path if path == '/health' or path in PUBLIC_ROUTES else 'other')
+        LOG.info('status=%s route=%s', code, path if path in ('/health', TELEMETRY_PATH) or path in PUBLIC_ROUTES else 'other')
+
+    def log_error(self, _format, *_args):
+        LOG.warning('HTTP request parsing failed')
 
     def respond(self, status, payload, content_type='application/json', headers=()):
         self.send_response(status)
@@ -240,6 +250,74 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(status, payload, content_type, headers)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             pass
+
+    def do_POST(self):
+        self.close_connection = True
+        try:
+            self.collect_telemetry()
+        except RequestError as exc:
+            status = exc.status
+            payload = json.dumps({'error': str(exc)}).encode()
+            headers = [('Retry-After', 30)] if status == 429 else [('Retry-After', 10)] if status == 503 else []
+        else:
+            status, payload, headers = 202, b'{"status":"accepted"}', []
+        try:
+            self.respond(status, payload, headers=headers)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass
+
+    def collect_telemetry(self):
+        if self.path != TELEMETRY_PATH:
+            raise RequestError(404, 'unknown_route')
+        identity = client_identity(self.headers)
+        if self.server.telemetry is None:
+            raise RequestError(503, 'telemetry_unavailable')
+        if self.headers.get_all('Expect'):
+            raise RequestError(417, 'telemetry_expectation_not_supported')
+        content_types = self.headers.get_all('Content-Type', [])
+        if (len(content_types) != 1
+                or re.fullmatch(r'application/json(?:;[ \t]*charset=utf-8)?', content_types[0], re.I) is None
+                or self.headers.get_all('Content-Encoding')):
+            raise RequestError(415, 'telemetry_content_type_not_supported')
+        lengths = self.headers.get_all('Content-Length', [])
+        if (len(lengths) != 1 or re.fullmatch(r'[1-9][0-9]{0,9}', lengths[0]) is None
+                or self.headers.get_all('Transfer-Encoding')):
+            raise RequestError(400, 'invalid_telemetry_framing')
+        length = int(lengths[0])
+        if length > TELEMETRY_BODY_LIMIT:
+            raise RequestError(413, 'telemetry_body_too_large')
+        if not self.server.telemetry_body_slots.acquire(blocking=False):
+            raise RequestError(503, 'telemetry_unavailable')
+        try:
+            if not self.server.telemetry_limits.take(identity, 1):
+                raise RequestError(429, 'telemetry_budget_exhausted')
+            deadline = time.monotonic() + 1
+            payload = bytearray()
+            original_timeout = self.connection.gettimeout()
+            try:
+                while len(payload) < length:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError
+                    self.connection.settimeout(remaining)
+                    part = self.rfile.read1(length - len(payload))
+                    if not part:
+                        raise RequestError(400, 'invalid_telemetry_framing')
+                    payload.extend(part)
+            except TimeoutError as exc:
+                raise RequestError(408, 'telemetry_body_timeout') from exc
+            except OSError as exc:
+                raise RequestError(400, 'invalid_telemetry_framing') from exc
+            finally:
+                self.connection.settimeout(original_timeout)
+            try:
+                keys = observations(payload, receipt_day())
+            except ValueError as exc:
+                raise RequestError(400, 'invalid_telemetry_event') from exc
+            if not self.server.telemetry.submit(keys):
+                raise RequestError(503, 'telemetry_unavailable')
+        finally:
+            self.server.telemetry_body_slots.release()
 
     def route(self):
         if len(self.path) > 768:
@@ -396,10 +474,15 @@ def main():
     logging.basicConfig(level=logging.INFO)
     LOG.info('admission workers=%s wait_ms=%s backlog=%s rate=%s burst=%s',
              workers, admission_ms, backlog, global_rate, global_burst)
-    with RegionalServer((args.bind, args.port), args.root, workers, args.map_root, args.pedestrian_root,
-                        args.lighting_root, admission_timeout=admission_ms / 1000, backlog=backlog,
-                        global_rate=global_rate, global_burst=global_burst) as server:
-        server.serve_forever()
+    telemetry = TelemetryCollector.from_environment()
+    try:
+        with RegionalServer((args.bind, args.port), args.root, workers, args.map_root, args.pedestrian_root,
+                            args.lighting_root, admission_timeout=admission_ms / 1000, backlog=backlog,
+                            global_rate=global_rate, global_burst=global_burst, telemetry=telemetry) as server:
+            server.serve_forever()
+    finally:
+        if telemetry is not None:
+            telemetry.close()
 
 
 if __name__ == '__main__':

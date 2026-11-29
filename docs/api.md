@@ -59,7 +59,7 @@ curl --fail-with-body --cacert "$SERVER_CA" --cert "$CLIENT_CERT" --key "$CLIENT
 
 ## Request and response behavior
 
-All listed API operations use `GET` with query parameters and an empty body. The request target permits at most 768 encoded bytes. Timestamps in requests are UTC in compact `YYYYMMDDTHHMMSSZ` format and aligned to `:00` or `:30`. Convert to local time only for display. Substitute a currently listed slot for the example timestamps when trying the requests. Responses are private. For transient retries, honor `Retry-After` when present, then use exponential backoff with jitter. Cancel requests for off-screen tiles and coalesce repeated viewport or sample requests.
+Read operations use `GET` with query parameters and an empty body. The optional telemetry endpoint uses `POST` with a JSON body. The request target permits at most 768 encoded bytes. Timestamps in requests are UTC in compact `YYYYMMDDTHHMMSSZ` format and aligned to `:00` or `:30`. Convert to local time only for display. Substitute a currently listed slot for the example timestamps when trying the requests. Responses are private. For transient retries, honor `Retry-After` when present, then use exponential backoff with jitter. Cancel requests for off-screen tiles and coalesce repeated viewport or sample requests.
 
 The same hostname and mTLS identity apply to every route. AWS WAF uses a 60-second per-IP evaluation window across all routes. The limit is 100 requests per source IP, or 1,200 for approved shared IPv4 egress. The ALB invokes Lambda for `GET /v1/grid`, `GET /v1/osm/tiles`, `GET /v1/plateau/tiles`, `GET /v1/snapshots`, `GET /v1/snapshot`, `GET /v1/plateau/buildings`, and `GET /v1/plateau/mesh` with explicit `lod=overview`. The serving instance publishes catalogs and bounded PLATEAU assets to private S3. Full meshes and the remaining endpoints are routed to the EC2 application.
 
@@ -421,3 +421,56 @@ For light-sensitive users, expose the relative contrast and data quality. Indivi
 Keep visible map attribution for OSM tiles, place results and routes. Attribute OSM data as “© OpenStreetMap contributors” and make the ODbL license information accessible. Attribute the PLATEAU 2022 Tokyo 23-ward dataset and identify the mesh as processed from the published source. [OpenStreetMap copyright and license](https://www.openstreetmap.org/copyright) · [PLATEAU source dataset](https://www.geospatial.jp/ckan/dataset/plateau-tokyo23ku-2022) · [PLATEAU terms](https://www.mlit.go.jp/plateau/site-policy/)
 
 The environmental inputs include JMA MSM through Open-Meteo and JMA Himawari observations through the NOAA open data archive. [Open-Meteo data license](https://open-meteo.com/en/license) · [NOAA Himawari open-data catalog](https://registry.opendata.aws/noaa-himawari/)
+
+## Optional location and route-search telemetry
+
+### `POST /v1/telemetry`
+
+The application may send this best-effort observation after a separate, explicit
+analytics opt-in. Use the existing hostname and enrolled client certificate.
+Send an uncompressed UTF-8 `application/json` body of 384 bytes or fewer with a
+`Content-Length` header. The URL takes no query string. Set `consent` to the JSON
+boolean `true` on every submission. The client family is one of `ios`, `android`,
+`web`, `cli`, or `other`.
+
+Project any location on the device using the [Tokyo grid](#coordinate-systems).
+Divide each resulting 1 m index by 2,000 using integer floor division. Send the
+result as `[coarse_row, coarse_col]`. Both indices are integers in `0...149`;
+skip samples outside the grid. For example, a 1 m cell at row 170001 and column
+180001 is sent as `[85,90]`.
+
+```json
+{"event":"location","consent":true,"client":"ios","cell":[85,90]}
+```
+
+Send a single report per explicit location observation or route search. For
+a route search, use the cells of the requested origin and destination and the
+profile used in the search. The profiles are `walking`, `shade` and `shade_wind`.
+
+```json
+{"event":"route_search","consent":true,"client":"ios","origin":[85,90],"destination":[85,91],"profile":"shade"}
+```
+
+The service rejects extra fields. Keep exact coordinates, user or device
+identifiers, request identifiers, free-text user-agent fields, and app version
+strings out of the body. A route search contributes to separate origin and
+destination counters. The service stores only counts by Japan-local receipt
+day, event dimension, 2 km cell, client family and route profile. It retains
+30 local calendar days, including the current day. These are client-reported
+counts. Calls to `GET /v1/routes/walking` work independently of collection.
+There is no analytics read endpoint.
+
+| Status | Client handling |
+| --- | --- |
+| `202` | The observation entered an in-memory queue. It may be lost if the writer or process fails. Discard this event locally. |
+| `400`, `404`, `413`, `415`, `417` | Correct the contract or treat telemetry as disabled at the edge. |
+| `403` | Check the existing mTLS enrollment. |
+| `408` | Stop sending the stalled request. |
+| `429`, `503` | Drop or defer this observation. Respect `Retry-After` and continue the main app flow. |
+
+Do not retry a report when its outcome is unknown, as a duplicate increments
+the same aggregate again. Each certificate has a burst of 2 reports and
+refills one per 30 seconds, shared across both event types. The API host
+allows a global burst of 16 and refills four reports per second independently
+of the functional route budget. On iOS, use the existing mTLS URLSession for
+asynchronous submissions. Stop sending when the user revokes consent.
