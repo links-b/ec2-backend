@@ -1,5 +1,6 @@
 """Bounded offline lookup and pedestrian routing over a versioned OSM extract."""
 
+from collections import deque
 from contextlib import closing
 from dataclasses import dataclass
 from heapq import heappop, heappush
@@ -53,7 +54,7 @@ EXPLORE_MIN_ATTEMPT_EXPANSIONS = 2_000
 EXPLORE_MIN_EXPANSIONS = 24_000
 EXPLORE_MAX_SNAPS = 6
 EXPLORE_SNAP_SPREAD_M = 35
-LOOP_JOB_SECONDS = 8
+LOOP_JOB_SECONDS = 20
 LOOP_JOB_PATH_SECONDS = 1
 LOOP_JOB_MAX_PROBES = 44
 LANDMARK_SEARCH_SECONDS = .5
@@ -657,26 +658,29 @@ class WalkingExploration:
         self.cancelled = cancelled
         self.deadline = monotonic() + (MAX_VISIT_SECONDS if cancelled is None else LOOP_JOB_SECONDS)
         self.expansions = 0
-        self.max_expansions = (max(EXPLORE_MIN_EXPANSIONS, 18 * target) if cancelled is None
-                               else max(120_000, 100 * target))
+        self.max_expansions = max(EXPLORE_MIN_EXPANSIONS, 18 * target) if cancelled is None else None
         self.attempt_expansions = (max(EXPLORE_MIN_ATTEMPT_EXPANSIONS, 3 * target) if cancelled is None
-                                   else max(8_000, 6 * target))
+                                   else MAX_EXPANSIONS)
         self.limited = False
 
     def budget_available(self):
         if self.cancelled is not None and self.cancelled.is_set():
             raise PedestrianError(409, "route_job_cancelled")
-        return self.expansions < self.max_expansions and monotonic() < self.deadline
+        return ((self.max_expansions is None or self.expansions < self.max_expansions)
+                and monotonic() < self.deadline)
 
     def path(self, start, end, limit, blocked, *, stop_after=None):
         if not self.budget_available():
             self.limited = True
             return None
+        deadline = self.deadline if self.cancelled is None else min(self.deadline, monotonic() + LOOP_JOB_PATH_SECONDS)
         if self.graph.native is not None:
-            deadline = self.deadline if self.cancelled is None else min(self.deadline, monotonic() + LOOP_JOB_PATH_SECONDS)
+            expansion_limit = self.attempt_expansions
+            if self.max_expansions is not None:
+                expansion_limit = min(expansion_limit, self.max_expansions - self.expansions)
             result, expanded, limited = self.graph.native.explore(
                 start, end, blocked, (METRES_PER_X, METRES_PER_Y), limit, stop_after, deadline,
-                min(self.attempt_expansions, self.max_expansions - self.expansions), MAX_GEOMETRY_POINTS,
+                expansion_limit, MAX_GEOMETRY_POINTS,
             )
             self.expansions += expanded
             self.limited |= limited
@@ -701,7 +705,8 @@ class WalkingExploration:
                     vertex = previous[vertex]
                     nodes.append(vertex)
                 return nodes[::-1], cost
-            if expansions >= self.attempt_expansions or not self.budget_available():
+            if (expansions >= self.attempt_expansions or not self.budget_available()
+                    or self.cancelled is not None and monotonic() >= deadline):
                 self.limited = True
                 return None
             expansions += 1
@@ -817,11 +822,8 @@ class WalkingExploration:
             return None
         return line, length, snap.error_m
 
-    def route(self, origin):
-        snaps = self.graph.snaps(origin)
+    def snapped_proposals(self, snaps):
         phase = self.random.uniform(0, math.tau)
-        best, best_error = None, math.inf
-        close_enough = max(10, self.target * .06)
         tried = set()
         for snap in snaps:
             if (len(tried) == EXPLORE_MAX_SNAPS or snap.error_m > snaps[0].error_m + EXPLORE_SNAP_SPREAD_M
@@ -833,16 +835,43 @@ class WalkingExploration:
                 continue
             tried.add(key)
             self.random.shuffle(variants)
-            for turn in self.turn_vertices(snap, phase):
-                for variant in variants:
-                    route = self.proposal(snap, turn, variant, blocked)
-                    if route is None:
-                        continue
-                    error = abs(route[1] - self.target)
-                    if error <= close_enough:
-                        return route
-                    if error < best_error:
-                        best, best_error = route, error
+            yield self.proposals(snap, phase, variants, blocked)
+
+    def proposals(self, snap, phase, variants, blocked):
+        for turn in self.turn_vertices(snap, phase):
+            for variant in variants:
+                yield self.proposal(snap, turn, variant, blocked)
+
+    def scheduled_proposals(self, snaps):
+        proposals = self.snapped_proposals(snaps)
+        if self.cancelled is None:
+            for group in proposals:
+                yield from group
+            return
+        # A nearby segment may lead into a dead end. Let each eligible snap
+        # make progress before spending the shared job budget on more probes.
+        active = deque(proposals)
+        while active and self.budget_available():
+            group = active.popleft()
+            try:
+                route = next(group)
+            except StopIteration:
+                continue
+            active.append(group)
+            yield route
+
+    def route(self, origin):
+        snaps = self.graph.snaps(origin)
+        best, best_error = None, math.inf
+        close_enough = max(10, self.target * .06)
+        for route in self.scheduled_proposals(snaps):
+            if route is None:
+                continue
+            error = abs(route[1] - self.target)
+            if error <= close_enough:
+                return route
+            if error < best_error:
+                best, best_error = route, error
         if best is not None:
             return best
         if self.limited or not self.budget_available():
