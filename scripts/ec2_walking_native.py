@@ -1,4 +1,4 @@
-"""Load the packaged zero-copy Rust search for unweighted walking routes."""
+"""Load the packaged zero-copy Rust search for walking routes and exploration."""
 
 import ctypes as c
 from importlib.util import find_spec
@@ -24,6 +24,20 @@ class Request(c.Structure):
     ]
 
 
+Segment = (c.c_int32 * 2) * 2
+
+
+class Explore(c.Structure):
+    _fields_ = [
+        ("nodes", c.c_void_p), ("node_count", c.c_size_t),
+        ("adjacency", c.c_void_p), ("adjacency_count", c.c_size_t), ("offsets", c.c_void_p),
+        ("blocked", c.POINTER(Segment)), ("blocked_count", c.c_size_t),
+        ("start", c.c_int32), ("end", c.c_int32), ("metres", c.c_double * 2),
+        ("cost_limit", c.c_double), ("stop_after", c.c_double), ("expansion_limit", c.c_size_t),
+        ("budget_ns", c.c_uint64), ("expansions", c.c_size_t),
+    ]
+
+
 class Output(c.Structure):
     _fields_ = [
         ("path", c.POINTER(c.c_int32)), ("capacity", c.c_size_t),
@@ -40,15 +54,21 @@ def load():
     if path is None:
         package = find_spec("tokyo_walking_native")
         if package is None:
-            return None
+            return None, None
         path = str(Path(package.origin).with_name("search.so"))
-    function = c.CDLL(path).tokyo_walking_astar
-    function.argtypes = [c.POINTER(Request), c.POINTER(Output)]
-    function.restype = c.c_int
-    return function
+    library = c.CDLL(path)
+    astar, explore = library.tokyo_walking_astar, library.tokyo_walking_explore
+    astar.argtypes = [c.POINTER(Request), c.POINTER(Output)]
+    explore.argtypes = [c.POINTER(Explore), c.POINTER(Output)]
+    astar.restype = explore.restype = c.c_int
+    return astar, explore
 
 
-ASTAR = load()
+ASTAR, EXPLORE = load()
+
+
+def remaining_ns(deadline):
+    return int(min(max(0, (deadline - monotonic()) * 1e9), 2**63 - 1))
 
 
 class WalkingSearch:
@@ -73,7 +93,7 @@ class WalkingSearch:
             self.nodes.ctypes.data, len(self.nodes), self.adjacency.ctypes.data, len(self.adjacency),
             self.offsets.ctypes.data, first, len(first), last, len(last),
             (c.c_double * 2)(*target), (c.c_double * 2)(*metres), cost_limit,
-            expansions, int(min(max(0, (deadline - monotonic()) * 1e9), 2**63 - 1)),
+            expansions, remaining_ns(deadline),
         )
         # CDLL releases the GIL while Rust traverses the graph. Each call owns
         # its frontier and path buffer, allowing concurrent requests.
@@ -84,4 +104,24 @@ class WalkingSearch:
             return path[:output.count], output.cost
         if status == 2:
             raise SearchLimit
+        raise ValueError("Invalid native walking graph")
+
+    def explore(self, start, end, blocked, metres, cost_limit, stop_after, deadline, expansions, capacity):
+        point = c.c_int32 * 2
+        blocked_segments = (Segment * len(blocked))(*(Segment(point(*a), point(*b)) for a, b in blocked))
+        path = (c.c_int32 * capacity)()
+        output = Output(path, capacity)
+        request = Explore(
+            self.nodes.ctypes.data, len(self.nodes), self.adjacency.ctypes.data, len(self.adjacency),
+            self.offsets.ctypes.data, blocked_segments, len(blocked_segments), start, end,
+            (c.c_double * 2)(*metres), cost_limit, float("inf") if stop_after is None else stop_after,
+            expansions, remaining_ns(deadline),
+        )
+        status = EXPLORE(c.byref(request), c.byref(output))
+        if status == 0:
+            return None, request.expansions, False
+        if status == 1:
+            return (path[:output.count][::-1], output.cost), request.expansions, False
+        if status == 2:
+            return None, request.expansions, True
         raise ValueError("Invalid native walking graph")

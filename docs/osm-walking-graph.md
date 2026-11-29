@@ -8,9 +8,11 @@ The static graph keeps only directions that remain available under the modeled c
 
 OSM coordinates and signs can be incomplete or stale, and the same two-dimensional coordinate can lie over multiple levels. The API routes between snaps to the mapped graph. Keep the reported offsets visible when relevant and leave off-graph connectors unconfirmed. A returned route can include stairs, narrow paths, or unsignalized crossings. It supports general walking guidance and provides no guarantee of wheelchair accessibility, pet access, or road safety.
 
-The production EC2 release runs shortest-path graph traversal in Rust. The
-API still handles snapping, request validation and GeoJSON serialization in
-Python. The solver reads the existing graph arrays as shared read-only memory
+The production EC2 release runs shortest-path graph traversal, landmark
+reachability checks, and the bounded search for exploratory loops in Rust.
+Loop searches identify blocked segments by both endpoint coordinates, in either
+direction. The API handles snapping, request validation, Bedrock ranking and
+GeoJSON serialization in Python. The solver reads the existing graph arrays as shared read-only memory
 maps. Its per-request search state is independent and it releases the Python GIL
 while running, so the two admitted ordinary walking searches can execute in
 parallel. The weighted environmental alternative search uses its existing

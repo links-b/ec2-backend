@@ -68,7 +68,8 @@ The offline EC2 release includes a hash-pinned Rust wheel built with Rust
 1.75.0. The wheel uses the host's glibc 2.34 ABI and the existing routine
 verify-and-install path. The serving host installs it with the Python
 dependencies, without downloading a toolchain. The release smoke test requires
-the native module and runs the walking graph contract tests through it.
+both native search entry points and runs the walking graph and exploration
+contract tests through them.
 
 A source checkout without the wheel uses the Python solver for local
 development. To run the same native contract tests from a source checkout,

@@ -625,6 +625,14 @@ class WalkingExploration:
         return self.expansions < self.max_expansions and monotonic() < self.deadline
 
     def path(self, start, end, limit, blocked, *, stop_after=None):
+        if self.graph.native is not None:
+            result, expanded, limited = self.graph.native.explore(
+                start, end, blocked, (METRES_PER_X, METRES_PER_Y), limit, stop_after, self.deadline,
+                min(self.attempt_expansions, self.max_expansions - self.expansions), MAX_GEOMETRY_POINTS,
+            )
+            self.expansions += expanded
+            self.limited |= limited
+            return result
         target = self.graph.point(end)
         queue = [(distance(self.graph.point(start), target), 0.0, start)]
         previous = {start: None}

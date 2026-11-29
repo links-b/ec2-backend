@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 
 import numpy as np
 
-from ec2_pedestrian import E7, PedestrianData, PedestrianError, distance, segment_key, snap_keys
+from ec2_pedestrian import E7, PedestrianData, PedestrianError, WalkingExploration, distance, segment_key, snap_keys
 
 
 def make_graph(root, coordinates, links):
@@ -62,6 +62,35 @@ class ExploreWalkingTest(unittest.TestCase):
         self.assertEqual(len(segments), 5)
         self.assertAlmostEqual(sum(distance(a, b) for a, b in zip(line, line[1:])), 439, delta=2)
         self.assertEqual(result, service.explore(self.query("loop", 440)))
+
+    def test_native_search_preserves_blocked_segments_across_duplicate_nodes(self):
+        vertices = [*self.vertices, self.vertices[0], self.vertices[1]]
+        edges = [*self.edges, (0, 4, 3), (4, 5, 3), (5, 1, 3)]
+        service = make_graph(self.root, vertices, edges)
+        graph = service.dataset(routing=True)[3]
+        if graph.native is None:
+            self.skipTest("Rust walking solver unavailable")
+        blocked = {segment_key(*vertices[:2])}
+        native = WalkingExploration(graph, 440, 42, True)
+        result = native.path(0, 1, 500, blocked)
+        with patch.object(graph, "native", None):
+            python = WalkingExploration(graph, 440, 42, True)
+            expected = python.path(0, 1, 500, blocked)
+        self.assertEqual(result[0], [0, 3, 2, 1])
+        self.assertEqual(result[0], expected[0])
+        self.assertAlmostEqual(result[1], expected[1])
+        self.assertEqual(native.expansions, python.expansions)
+
+    def test_native_search_reports_consumed_budget_on_limit(self):
+        service = make_graph(self.root, self.vertices, self.edges)
+        graph = service.dataset(routing=True)[3]
+        if graph.native is None:
+            self.skipTest("Rust walking solver unavailable")
+        native = WalkingExploration(graph, 440, 42, True)
+        native.max_expansions = 1
+        self.assertIsNone(native.path(0, 2, 500, set()))
+        self.assertTrue(native.limited)
+        self.assertEqual(native.expansions, 1)
 
     def test_one_way_chooses_between_nearby_targets_by_seed(self):
         service = make_graph(self.root, self.vertices, self.edges)
