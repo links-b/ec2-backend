@@ -38,13 +38,14 @@ aws lambda wait function-updated-v2 --function-name "$fn"
 slot=""
 tile=""
 for path in /v1/grid /v1/osm/tiles /v1/plateau/tiles /v1/snapshots /v1/snapshot \
-  /v1/plateau/buildings /v1/plateau/mesh; do
+  /v1/plateau/buildings /v1/plateau/mesh /v1/places/search; do
   jq -n --arg path "$path" --arg target "$CATALOG_TARGET_GROUP_ARN" --arg slot "$slot" --arg tile "$tile" '
     {path:$path,httpMethod:"GET",requestContext:{elb:{targetGroupArn:$target}},
      multiValueHeaders:{"x-amzn-mtls-clientcert-leaf":["-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----"]},
      multiValueQueryStringParameters:(if $path == "/v1/snapshot" then {slot:[$slot]}
        elif $path == "/v1/plateau/buildings" then {tile:[$tile]}
-       elif $path == "/v1/plateau/mesh" then {tile:[$tile],lod:["overview"]} else {} end),
+       elif $path == "/v1/plateau/mesh" then {tile:[$tile],lod:["overview"]}
+       elif $path == "/v1/places/search" then {q:["%E6%9D%B1%E4%BA%AC%E9%A7%85"],limit:["2"]} else {} end),
      isBase64Encoded:false,body:""}' > "$dir/event"
   aws lambda invoke --function-name "$fn" --payload "fileb://$dir/event" "$dir/response" > "$dir/invoke.json"
   if ! jq -e 'has("FunctionError") | not' "$dir/invoke.json" >/dev/null ||
@@ -63,6 +64,9 @@ for path in /v1/grid /v1/osm/tiles /v1/plateau/tiles /v1/snapshots /v1/snapshot 
     tile=$(jq -er '.body | fromjson | .tiles[0].id | select(test("^[0-9]{8}$"))' "$dir/response")
   elif [[ $path == /v1/snapshots ]]; then
     slot=$(jq -er '.body | fromjson | .slots_utc | select(length == 48) | .[0]' "$dir/response")
+  elif [[ $path == /v1/places/search ]]; then
+    jq -e '.body | fromjson | .source.name == "Amazon Location Service" and
+      (.features | length == 1 and .[0].properties.category == "railway/station")' "$dir/response" >/dev/null
   elif [[ $path == /v1/snapshot ]]; then
     jq -e --arg slot "$slot" '.body | fromjson | .slot_utc == $slot and (.wind_model | type == "object")' \
       "$dir/response" >/dev/null

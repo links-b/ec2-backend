@@ -76,9 +76,9 @@ curl --fail-with-body --cacert "$SERVER_CA" --cert "$CLIENT_CERT" --key "$CLIENT
 
 Read operations use `GET` with query parameters and an empty body. The optional telemetry endpoint uses `POST` with a JSON body. The request target permits at most 768 encoded bytes. Timestamps in requests are UTC in compact `YYYYMMDDTHHMMSSZ` format and aligned to `:00` or `:30`. Convert to local time only for display. Substitute a currently listed slot for the example timestamps when trying the requests. Responses are private. For transient GET failures, honor `Retry-After` when present, then use exponential backoff with jitter. Telemetry has its own retry rules. Cancel requests for off-screen tiles and coalesce repeated viewport or sample requests.
 
-The same hostname and mTLS identity apply to every route. AWS WAF uses a 60-second per-IP evaluation window across all routes. The rate-based threshold is approximately 100 requests per source IP, or 1,200 for approved shared IPv4 egress. The ALB invokes Lambda for `GET /v1/grid`, `GET /v1/osm/tiles`, `GET /v1/plateau/tiles`, `GET /v1/snapshots`, `GET /v1/snapshot`, `GET /v1/plateau/buildings`, and `GET /v1/plateau/mesh` with explicit `lod=overview`. The serving instance publishes catalogs and bounded PLATEAU assets to private S3. Full meshes and the remaining endpoints are routed to the EC2 application. The exact telemetry POST uses a separate admission budget on EC2. [AWS WAF rate-based rule behavior](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html)
+The same hostname and mTLS identity apply to every route. AWS WAF uses a 60-second per-IP evaluation window across all routes. The rate-based threshold is approximately 100 requests per source IP, or 1,200 for approved shared IPv4 egress. The ALB invokes Lambda for `GET /v1/grid`, `GET /v1/osm/tiles`, `GET /v1/plateau/tiles`, `GET /v1/snapshots`, `GET /v1/snapshot`, `GET /v1/plateau/buildings`, and `GET /v1/plateau/mesh` with explicit `lod=overview`. The serving instance publishes catalogs and bounded PLATEAU assets to private S3. The ALB also sends place search through Lambda to Amazon Location Service. Full meshes and the remaining endpoints are routed to the EC2 application. The exact telemetry POST uses a separate admission budget on EC2. [AWS WAF rate-based rule behavior](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html)
 
-The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An edge rejection can arrive during the TLS handshake or as an HTTP response with a different body format. Read the status and content type before decoding. For EC2-routed endpoints, each certificate refills at 2 credits per second up to 120, and the shared bucket refills at 90 credits per second up to 1,800. The lighting catalogs use one credit. Raster requests use one credit per source block touched. Full PLATEAU meshes, lighting meshes, and lighting textures each use eight credits. OSM vector tiles and place search use four, and ordinary walking routes use twelve. Environmental walking routes also charge for sampled raster blocks. The EC2 server can return HTTP 503 with `Retry-After: 1` when its request workers are busy.
+The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An edge rejection can arrive during the TLS handshake or as an HTTP response with a different body format. Read the status and content type before decoding. For EC2-routed endpoints, each certificate refills at 2 credits per second up to 120, and the shared bucket refills at 90 credits per second up to 1,800. The lighting catalogs use one credit. Raster requests use one credit per source block touched. Full PLATEAU meshes, lighting meshes, and lighting textures each use eight credits. OSM vector tiles use four, and ordinary walking routes use twelve. Environmental walking routes also charge for sampled raster blocks. The EC2 server can return HTTP 503 with `Retry-After: 1` when its request workers are busy.
 
 | Status | Client handling |
 | --- | --- |
@@ -408,15 +408,37 @@ Catalogs and assets can be cached privately according to their response headers.
 
 ### `GET /v1/places/search`
 
-Search names from the local OSM index. Supply a UTF-8 `q` of 2–80 characters after trimming, with at least two letters or digits after normalization. Set `limit` to 1–20, default 8. Optional `lat` and `lon` must be sent together and bias ranked matches toward the current map position. For Japanese queries and aliases, build URLs with the URL encoding APIs. Debounce suggestions during typing.
+Search places and addresses in Japan with Amazon Location Service Places V2.
+Supply a UTF-8 `q` of 2–80 characters after trimming. The optional `limit` is
+1–20 (default 8). Supply `lat` and `lon` together in WGS84 to bias named
+results. The default bias is Tokyo Station. Search uses the provider's spelling
+tolerance and normalizes full-width characters and common variants of 京.
+Common station aliases within 500 m are consolidated when their normalized
+names match. The provider's first result represents the station.
 
 ```http
 GET /v1/places/search?q=%E6%9D%B1%E4%BA%AC%E9%A7%85&limit=8&lat=35.68124&lon=139.76713
 ```
 
-The `application/geo+json` body is a GeoJSON `FeatureCollection` with `source`, `attribution` and `features`. The `source` object includes `name`, `extract`, `snapshot_date`, `license` and `attribution_url`. Each feature is a WGS84 point whose `id` combines OSM element type and ID. Its properties contain `name`, `category`, `osm_type` and `osm_id`. A near-point query also includes a `distance_m` estimate to that reference, measured as straight-line distance. Use the feature geometry for selection and route input. An empty `features` array indicates no indexed match.
+A category query such as `カフェ` searches within 2 km of the caller's point
+or the default bias. A phrase such as `丸の内でカフェ` resolves Marunouchi
+first and searches within 2 km of that point. Supported category terms are
+`カフェ`, `喫茶店`, `coffee shop`, `cafe`, and `コンビニ`. Nearby results
+are sorted by straight-line distance from `search_center`, returned as
+`[longitude, latitude]`. An unresolved area returns `404 search_area_not_found`.
+Address patterns such as `千代田区丸の内1-9-1` are sent to the Geocode operation.
 
-Local text retrieval ranks a railway-station base-name match first when the query ends in ` station` or `駅`. For other matches, exact names and aliases precede prefixes and substrings. Among matches in the same text rank, indexed place priority takes precedence over optional proximity. The response gives source feature records. The available OSM name tags determine search and language coverage. Way and relation locations represent a point for the feature, so an entrance chosen for navigation can be elsewhere. An optional reference point outside the indexed coverage produces `422 outside_osm_coverage`.
+HTTP 200 returns an `application/geo+json` FeatureCollection. Each point has
+`name`, `category`, `place_id`, `place_type`, `address`, and provider
+`categories`. `distance_m` is present when there is an explicit location or
+nearby search center. The feature ID is `amazon-location/<place_id>`; place IDs
+are opaque and scoped to this provider. Use the point geometry for navigation
+handoff and display the returned source attribution. Coordinates can represent
+the facility or address rather than its pedestrian entrance. Responses use
+`Cache-Control: private, no-store` and are for single use. A provider failure
+returns `503 place_search_unavailable` with `Retry-After: 1`. During explicit
+operator rollback, the endpoint serves its previous OSM-based name search
+with OSM feature IDs and attribution. [Amazon Location Places V2](https://docs.aws.amazon.com/location/latest/developerguide/places.html) · [Data attribution](https://docs.aws.amazon.com/location/latest/developerguide/data-attribution.html)
 
 ## Walking routes
 
