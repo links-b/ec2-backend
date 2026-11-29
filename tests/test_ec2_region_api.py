@@ -45,6 +45,47 @@ class RegionApiTests(unittest.TestCase):
     def region(self, params='row=9999&col=9999&height=2&width=2'):
         return f'/v1/region?slot={self.slot}&layer=wind&{params}'
 
+    def test_cooling_spots_are_authenticated_and_cacheable(self):
+        path = '/v1/cooling-spots?area=azabudai'
+        self.assertEqual(self.get(path)[0], 403)
+        status, headers, body = self.get(path, self.header)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers['Content-Type'], 'application/geo+json')
+        self.assertEqual(headers['Cache-Control'], 'private, max-age=300')
+        catalog = json.loads(body)
+        self.assertEqual((catalog['type'], catalog['area']), ('FeatureCollection', 'azabudai'))
+        self.assertTrue(catalog['sources'])
+        features = {feature['id']: feature for feature in catalog['features']}
+        self.assertEqual(len(features), len(catalog['features']))
+        self.assertEqual(set(features), {'mori-jp-tower', 'garden-plaza', 'iikura-ikiiki-plaza',
+                                         'azabu-regional-office', 'azabu-civic-center'})
+        self.assertEqual(features['mori-jp-tower']['properties']['categories'], ['cooling_shelter'])
+        self.assertEqual(features['azabu-regional-office']['properties']['categories'],
+                         ['cooling_shelter', 'tokyo_cool_share'])
+        self.assertEqual(features['azabu-regional-office']['geometry'], features['azabu-civic-center']['geometry'])
+        self.assertNotEqual(features['azabu-regional-office']['properties']['indoor_location'],
+                            features['azabu-civic-center']['properties']['indoor_location'])
+        for feature in features.values():
+            self.assertEqual(feature['geometry']['type'], 'Point')
+            lon, lat = feature['geometry']['coordinates']
+            self.assertTrue(139.73 < lon < 139.75 and 35.65 < lat < 35.67)
+            self.assertEqual(feature['properties']['position_type'], 'building')
+
+        status, cached_headers, body = self.get(path, {**self.header, 'If-None-Match': headers['ETag']})
+        self.assertEqual((status, cached_headers['ETag'], body), (304, headers['ETag'], b''))
+
+    def test_cooling_spots_reject_missing_area_and_extra_parameters(self):
+        for query, error in (
+            ('', 'invalid_cooling_spots_area'),
+            ('?area=', 'invalid_cooling_spots_area'),
+            ('?area=tokyo', 'invalid_cooling_spots_area'),
+            ('?area=azabudai&area=azabudai', 'invalid_cooling_spots_query'),
+            ('?area=azabudai&lat=35.66', 'invalid_cooling_spots_query'),
+        ):
+            with self.subTest(query=query):
+                status, _, body = self.get(f'/v1/cooling-spots{query}', self.header)
+                self.assertEqual((status, json.loads(body)), (400, {'error': error}))
+
     def test_walk_explore_is_an_authenticated_uncached_geojson_route(self):
         query = 'from_lat=35.66&from_lon=139.74&distance_m=600&mode=loop&seed=42'
         path = f'{api.EXPLORE_PATH}?{query}'
