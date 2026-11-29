@@ -1,6 +1,8 @@
 # Private lighting encoder
 
-The bake EC2 computes linear light and writes a bounded, checksummed Zstandard
+EC2 owns the numerical computation for lighting, radiation, and CFD, including
+pressure projection. The bake EC2 computes linear light and writes a bounded,
+checksummed Zstandard
 job per tile under `v1/jobs/` in a dedicated private S3 bucket. S3 sends a
 notification to SQS. A single Lambda invocation encodes a tile's two surfaces
 to ASTC KTX2 with mipmaps and Zstandard supercompression, plus PNG for image
