@@ -326,7 +326,25 @@ the raster. Use `vy` as relative height above the normalized flat scene
 ground. The API returns `404 map_tile_not_found` when a tile, detail level,
 or explicitly requested format is unavailable. [Apple USD assets](https://developer.apple.com/documentation/usd/creating-usd-files-for-apple-devices)
 
-When a tile advertises `street_objects`, its scene contains the existing
+#### Source building detail levels
+
+`lod=lod1` is an alias for `full`. Where source geometry is available, the
+tile catalog also advertises `lods.lod2`, `lods.lod3`, and `lods.lod4`.
+Each entry has a `source_lod`, a `source` key in the top-level
+`detail_sources` index, a building count, and a list of `parts`. Load all
+advertised part URLs for the level using the same tile anchor. If omitted,
+`part` defaults to zero. An unavailable level or part returns
+`404 map_tile_not_found`.
+
+These variants contain buildings that have that exact source LOD, so an
+LOD4 entry can cover fewer buildings than the standard map tile. The optional
+higher-detail source variants are separate building geometry. The street
+object layer is included in the standard `full` and `overview` variants.
+Both the Tokyo 23 wards 2022 source and the separate Takeshiba sample retain
+their own provenance. Source geometry is triangulated for delivery; source
+photographic textures are outside this mesh product.
+
+When a tile advertises `street_objects`, its standard scene contains the existing
 building nodes and a separate group named `hikagemichi-azabudai` in both LODs.
 Render the whole scene to show crossings, stairs, traffic signals, entrances,
 station exits, elevators, vertical connections, accessible-toilet markers, and

@@ -122,3 +122,14 @@ of the input mesh, so a later release with a different atlas is converted on
 demand. The serving backend bounds concurrent cold conversions. Replace the
 prewarm cache when the active atlas changes to retain low-latency requests.
 The slot databases and their PNG and KTX2 payloads need no migration.
+
+### Add exact CityGML detail levels
+
+Build from an active-format USDZ map with
+`uv run --locked --with mapbox-earcut==2.1.0 python scripts/ec2_add_plateau_lods.py /path/to/base-usdz-map /path/to/detailed-map /path/to/tokyo-2022.zip --takeshiba /path/to/takeshiba-sample.zip`.
+Use the official [Takeshiba sample](https://www.geospatial.jp/ckan/dataset/plateau-tokyo-takeshiba-2023).
+Only the relevant building GML members are needed if staging a subset ZIP.
+An optional `--inventory` JSON object maps source ZIP member paths to
+levels and avoids parsing members known to have no detailed geometry.
+The resulting immutable map includes the old overview asset pack and keeps
+its existing ETags. Ship the EC2 API before activating the new manifest.

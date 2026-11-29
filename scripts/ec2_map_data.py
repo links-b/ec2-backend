@@ -17,6 +17,7 @@ MVT = "application/vnd.mapbox-vector-tile"
 GLB = "model/gltf-binary"
 USDZ = "model/vnd.usdz+zip"
 USDZ_FORMAT = "USDZ"
+DETAIL_LODS = frozenset(("lod2", "lod3", "lod4"))
 MAX_ASSET_BYTES = 4 * 1024**2
 GZIP = b"\x1f\x8b"
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -129,20 +130,22 @@ class MapData:
 
     @staticmethod
     def mesh(root, query, headers):
-        fields = read_query(query, {"tile", "lod", "format"})
+        fields = read_query(query, {"tile", "lod", "format", "part"})
         tile, lod = fields.get("tile", ""), fields.get("lod", "full")
-        if (not re.fullmatch(r"[0-9]{8}", tile) or lod not in ("full", "overview")
-                or fields.get("format", "usdz") != "usdz"):
+        if (not re.fullmatch(r"[0-9]{8}", tile) or lod not in {"full", "overview", "lod1", *DETAIL_LODS}
+                or fields.get("format", "usdz") != "usdz"
+                or "part" in fields and (lod not in DETAIL_LODS or not re.fullmatch(r"0|[1-9][0-9]{0,3}", fields["part"]))):
             raise MapDataError(400, "invalid_plateau_tile")
         catalog_path = root / "catalog.json"
         mesh_format = metadata(catalog_path.resolve(strict=True)).get("mesh_format") if catalog_path.is_file() else None
         mime = USDZ if mesh_format == USDZ_FORMAT else GLB
-        if "format" in fields and mime != USDZ:
+        if ("format" in fields or lod in DETAIL_LODS) and mime != USDZ:
             raise MapDataError(404, "map_tile_not_found")
+        key = f"{lod}:{fields.get('part', '0')}" if lod in DETAIL_LODS else "full" if lod == "lod1" else lod
         with reader(root / "buildings.sqlite3") as db:
             record = db.execute(
                 "SELECT body, etag FROM meshes WHERE tile=? AND lod=? AND length(body)<=?",
-                (tile, lod, MAX_ASSET_BYTES),
+                (tile, key, MAX_ASSET_BYTES),
             ).fetchone()
         if record is None:
             raise MapDataError(404, "map_tile_not_found")

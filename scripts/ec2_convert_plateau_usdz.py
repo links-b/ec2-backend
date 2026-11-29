@@ -28,7 +28,7 @@ def array(doc, buffer, index, dtype, width):
     return np.frombuffer(buffer, dtype, count=accessor["count"] * width, offset=position).reshape(-1, width)
 
 
-def package(glb, directory):
+def package(glb, directory, double_sided=False):
     from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
 
     doc, buffer = read_glb(glb)
@@ -61,6 +61,8 @@ def package(glb, directory):
         mesh.CreatePointsAttr(Vt.Vec3fArray.FromNumpy(points))
         mesh.CreateExtentAttr([Gf.Vec3f(*map(float, point)) for point in (points.min(axis=0), points.max(axis=0))])
         mesh.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
+        if double_sided:
+            mesh.CreateDoubleSidedAttr(True)
         indices = np.concatenate([array(doc, buffer, part["indices"], "<i4", 1).ravel() for part in parts])
         if indices.size % 3 or indices.min() < 0 or indices.max() >= len(points):
             raise ValueError("Invalid PLATEAU triangles")
