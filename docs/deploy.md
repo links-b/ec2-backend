@@ -67,7 +67,7 @@ workflows.
    4,800 requests per source IP in 60 seconds. Apply the change set after
    confirming the existing ALB, listener, and trust store are retained.
 3. Confirm that the asset-only WAF rules and the rules for all other requests
-   are active. With one enrolled test client, fetch visible 2D and 3D textures
+   are active. With one HTTPS test client, fetch visible 2D and 3D textures
    and meshes, and verify walking routes, loop job polling, and place search
    during asset downloads. Compare asset WAF blocks, EC2 asset `429` and `503`
    responses, and the rate and latency of walking and search responses.

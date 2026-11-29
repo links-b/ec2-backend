@@ -34,7 +34,7 @@ The backend returns `{"error":"machine_readable_code"}` for ordinary errors. An 
 | Status | Client handling |
 | --- | --- |
 | `400` | Correct the query, encoding, or unsupported request body. Use each documented parameter once. |
-| `403` | Check device identity, egress allowlist, and enrollment configuration. |
+| `403` | Check the configured HTTPS endpoint and report persistent refusals to the service operator. |
 | `404` | Look up the current snapshot list or tile catalog when the requested resource is unavailable. Route lookup may report no connected route. |
 | `413` | Reduce the request size, raster area or source-block count. |
 | `414` | Shorten the URL. Keep search or point batches bounded. |
