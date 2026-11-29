@@ -107,5 +107,17 @@ with `uv run --locked --with usd-core==25.11 python scripts/ec2_convert_plateau_
 The output preserves footprint and OSM data and uses a new manifest digest.
 Roll out the EC2 and catalog Lambda code before activating the new map manifest.
 Validate `model/vnd.usdz+zip`, the decoded archive, and the catalog ETag for
-each LOD after activation. The separate baked-lighting mesh and its UV atlas
-retain their existing GLB contract.
+each LOD after activation.
+
+### Prewarm baked-lighting USDZ meshes
+
+The serving backend converts the stable geometry atlas to USDZ while the bake
+and texture publication pipeline continues using its original atlas layout.
+To prewarm the current atlas, run
+`uv run --locked python scripts/ec2_lighting_usdz.py /path/to/geometry.sqlite3 /path/to/lighting-usdz.sqlite3`.
+Verify the artifact digest, then install the file atomically beside the
+serving instance's `lighting-data` symlink. Cache rows are keyed by the SHA-256
+of the input mesh, so a later release with a different atlas is converted on
+demand. The serving backend bounds concurrent cold conversions. Replace the
+prewarm cache when the active atlas changes to retain low-latency requests.
+The slot databases and their PNG and KTX2 payloads need no migration.

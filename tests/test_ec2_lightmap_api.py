@@ -1,5 +1,6 @@
 from pathlib import Path
 import gzip
+from hashlib import sha256
 import json
 import sqlite3
 import struct
@@ -10,6 +11,7 @@ from unittest.mock import patch
 import numpy as np
 
 from ec2_encode_lightmap import KTX_MAGIC, PNG_MAGIC, dilated_lighting, encode_surface, png, resized_appearance
+from ec2_lighting_usdz import CACHE_FILENAME, convert
 from ec2_lightmap_api import LightmapData, LightmapDataError, tile_metadata
 from ec2_prepare_lightmap import glb, ground_cell
 
@@ -33,8 +35,8 @@ class LightmapTest(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
-        (self.root / "slots").mkdir()
+        self.root = Path(temp.name) / "lighting-data"
+        (self.root / "slots").mkdir(parents=True)
         points = np.asarray([[0, 0, 0], [0, 0, 1], [1, 0, 1]], dtype=np.float32)
         faces = np.asarray([[0, 1, 2]], dtype=np.uint32)
         uv = np.asarray([[0, 0], [0, 1], [1, 1]], dtype=np.float32)
@@ -83,14 +85,44 @@ class LightmapTest(unittest.TestCase):
             self.request("texture", query.replace(TEXTURE, ATLAS))
         self.assertEqual((caught.exception.status, caught.exception.code), (404, "lighting_texture_revision_not_found"))
 
-    def test_glb_uv_channels(self):
-        query = f"tile={TILE}&surface=ground&atlas={ATLAS}"
-        status, raw, kind, _ = self.request("mesh", query)
-        self.assertEqual((status, gzip.decompress(raw), kind), (200, self.glb, "model/gltf-binary"))
-        json_size, chunk = struct.unpack_from("<I4s", self.glb, 12)
-        self.assertEqual(chunk, b"JSON")
-        contents = json.loads(self.glb[20:20 + json_size])
-        self.assertIn("TEXCOORD_1", contents["meshes"][0]["primitives"][0]["attributes"])
+    def test_usdz_preserves_baked_texture_coordinates_and_cache(self):
+        from pxr import Usd, UsdGeom
+
+        query = f"tile={TILE}&surface=ground&atlas={ATLAS}&format=usdz"
+        status, raw, kind, headers = self.request("mesh", query)
+        self.assertEqual((status, kind), (200, "model/vnd.usdz+zip"))
+        self.assertEqual(dict(headers)["X-Lighting-Atlas"], ATLAS)
+        self.assertIn("immutable", dict(headers)["Cache-Control"])
+        path = self.root / "Tile.usdz"
+        decoded = gzip.decompress(raw)
+        path.write_bytes(decoded)
+        name, extra = struct.unpack_from("<HH", decoded, 26)
+        self.assertEqual((30 + name + extra) % 64, 0)
+        stage = Usd.Stage.Open(str(path))
+        mesh = UsdGeom.Mesh(stage.GetPrimAtPath("/Tile/Mesh"))
+        uv = UsdGeom.PrimvarsAPI(mesh).GetPrimvar("st")
+        self.assertEqual(uv.GetInterpolation(), "vertex")
+        np.testing.assert_array_equal(np.asarray(uv.Get()), [[0, 1], [0, 0], [1, 0]])
+        self.assertEqual(list(mesh.GetFaceVertexIndicesAttr().Get()), [0, 1, 2])
+        tag = sha256(raw).hexdigest()
+        self.assertEqual(convert(gzip.compress(self.glb)), (raw, tag))
+
+        with sqlite3.connect(self.root.parent / CACHE_FILENAME) as db:
+            db.execute("CREATE TABLE meshes (source_etag, body, etag)")
+            db.execute("INSERT INTO meshes VALUES (?,?,?)", (MESH_ETAG, raw, tag))
+        metadata = {"texcoord": "TEXCOORD_1", "bounds": [139.75,35.67,139.78,35.69],
+                    "surfaces": {"ground": {"width": 2, "height": 2, "mesh": {
+                        "path": "/v1/lighting/mesh?" + query.removesuffix("&format=usdz"), "etag": MESH_ETAG,
+                    }}}}
+        with sqlite3.connect(self.root / "slots" / f"{SLOT}.sqlite3") as db:
+            db.execute("UPDATE tiles SET metadata=?", (json.dumps(metadata),))
+        with patch("ec2_lightmap_api.convert_cached", side_effect=AssertionError("unexpected conversion")):
+            self.assertEqual(self.request("mesh", query, {"If-None-Match": f'"{tag}"'})[:2], (304, b""))
+        catalog = json.loads(self.request("tiles", f"slot={SLOT}")[1])
+        self.assertEqual((catalog["mesh_format"], catalog["texcoord_origin"]), ("USDZ", "bottom-left"))
+        self.assertEqual(catalog["tiles"][0]["surfaces"]["ground"]["mesh"], {
+            "path": "/v1/lighting/mesh?" + query, "etag": tag, "bytes": len(raw),
+        })
 
     def test_invalid_or_unavailable_slot(self):
         for value, expected in (("20261128T040100Z", 400), ("20261128T050000Z", 404), ("../../1", 400)):

@@ -1,12 +1,14 @@
 """Serve precomputed GI geometry and textures on the regional API."""
 
+from contextlib import ExitStack
 import json
 from pathlib import Path
 import re
 import sqlite3
 
 from ec2_format import INTERVAL, SLOT_PATTERN, time_of, utc
-from ec2_map_data import (GLB, MAX_ASSET_BYTES, SHA256, MapDataError, encode_json, overlaps, parse_bbox,
+from ec2_lighting_usdz import CACHE_FILENAME, COLD_CONVERSIONS, cached_row, convert_cached
+from ec2_map_data import (MAX_ASSET_BYTES, SHA256, USDZ, USDZ_FORMAT, MapDataError, encode_json, overlaps, parse_bbox,
                           read_query, reader, response)
 
 
@@ -45,9 +47,19 @@ def immutable(body, content_type, headers, max_age, etag, extras=()):
     ]
 
 
-def tile_metadata(encoded):
+def tile_metadata(encoded, usdz_cache=None):
     tile = json.loads(encoded)
+    if "texcoord" in tile:
+        tile["texcoord"] = "st"
     for surface in tile.get("surfaces", {}).values():
+        if mesh := surface.get("mesh"):
+            path = mesh["path"] + "&format=usdz"
+            surface["mesh"] = {"path": path}
+            if usdz_cache is not None:
+                row = usdz_cache.execute("SELECT length(body),etag FROM meshes WHERE source_etag=?",
+                                         (mesh.get("etag"),)).fetchone()
+                if row:
+                    surface["mesh"].update(bytes=row[0], etag=row[1])
         for texture in surface.get("textures", {}).values():
             # Releases made before per-format resizing stored the common dimensions once.
             texture.setdefault("width", surface["width"])
@@ -58,6 +70,7 @@ def tile_metadata(encoded):
 class LightmapData:
     def __init__(self, root):
         self.root = Path(root)
+        self.usdz_cache = self.root.parent / CACHE_FILENAME
 
     def handle(self, path, query, headers, charge):
         try:
@@ -72,7 +85,7 @@ class LightmapData:
                 return self.tiles(release, fields, headers)
             if path == "/v1/lighting/mesh":
                 charge(8)
-                fields = read_query(query, {"tile", "surface", "atlas"})
+                fields = read_query(query, {"tile", "surface", "atlas", "format"})
                 return self.mesh(release, fields, headers)
             if path == "/v1/lighting/texture":
                 charge(8)
@@ -108,34 +121,49 @@ class LightmapData:
         slot = fields.get("slot", "")
         path, stamp = self.slot_path(release, slot)
         bbox = parse_bbox(fields["bbox"]) if "bbox" in fields else None
-        with reader(path) as db:
-            rows = db.execute("SELECT metadata FROM tiles ORDER BY tile")
-            tiles = [tile_metadata(encoded) for encoded, in rows]
+        with ExitStack() as stack:
+            db = stack.enter_context(reader(path))
+            cache = stack.enter_context(reader(self.usdz_cache)) if self.usdz_cache.is_file() else None
+            tiles = [tile_metadata(encoded, cache)
+                     for encoded, in db.execute("SELECT metadata FROM tiles ORDER BY tile")]
         mode = tiles[0].get("method", "diffuse-path-tracing") if tiles else "diffuse-path-tracing"
         matches = [tile for tile in tiles if bbox is None or overlaps(bbox, tile["bounds"])]
         doc = {"slot": slot, "time_utc": utc(stamp).isoformat(), "model": mode,
                "color": {"output_space": "sRGB", "tone_mapping": "reinhard",
                          "meaning": "modeled diffuse surface appearance"},
-               "texcoord": "TEXCOORD_1", "texture_origin": "top-left",
+               "mesh_format": USDZ_FORMAT, "texcoord": "st", "texcoord_origin": "bottom-left",
+               "texture_origin": "top-left",
                "material": "unlit", "tiles": matches,
                "source": {"geometry": "https://www.geospatial.jp/ckan/dataset/plateau-tokyo23ku-2022",
                           "license": "https://www.mlit.go.jp/plateau/site-policy/",
                           "attribution": "Derived from Project PLATEAU (MLIT), Tokyo 23 wards, 2022"}}
         return response(encode_json(doc), "application/json", headers, 300)
 
-    @staticmethod
-    def mesh(release, fields, headers):
+    def mesh(self, release, fields, headers):
         tile, surface = surface_query(fields)
         atlas = fields.get("atlas", "")
         if not re.fullmatch(r"[0-9a-f]{64}", atlas):
             raise LightmapDataError(400, "invalid_lighting_atlas")
+        if fields.get("format", "usdz") != "usdz":
+            raise LightmapDataError(400, "invalid_lighting_mesh_format")
+        params = tile, atlas, surface, MAX_ASSET_BYTES
         with reader(release / "geometry.sqlite3") as db:
-            result = db.execute("SELECT body,etag FROM meshes WHERE tile=? AND atlas=? AND surface=? "
-                                "AND length(body)<=?", (tile, atlas, surface, MAX_ASSET_BYTES)).fetchone()
-        if result is None:
-            raise LightmapDataError(404, "lighting_tile_not_found")
+            match = " FROM meshes WHERE tile=? AND atlas=? AND surface=? AND length(body)<=?"
+            source = db.execute("SELECT etag" + match, params).fetchone()
+            if source is None:
+                raise LightmapDataError(404, "lighting_tile_not_found")
+            result = cached_row(self.usdz_cache, source[0])
+            if result is None:
+                if not COLD_CONVERSIONS.acquire(blocking=False):
+                    raise LightmapDataError(503, "lighting_mesh_busy")
+                try:
+                    blob, = db.execute("SELECT body" + match, params).fetchone()
+                    result = convert_cached(blob)
+                finally:
+                    COLD_CONVERSIONS.release()
         body, etag = result
-        return immutable(body, GLB, headers, 31536000, etag, [("Content-Encoding", "gzip")])
+        age = 31536000 if "format" in fields else 300
+        return immutable(body, USDZ, headers, age, etag, [("Content-Encoding", "gzip"), ("X-Lighting-Atlas", atlas)])
 
     def texture(self, release, fields, headers):
         tile, surface = surface_query(fields)
