@@ -226,6 +226,7 @@ class WalkingRouteContractTest(unittest.TestCase):
         graph = self.make_street(nodes=20).dataset(routing=True)[-1]
         start = point(39, 1)
         search = WalkingExploration(graph, 1500, 42, loop=True, cancelled=Event())
+        search.max_expansions = 100
         result = ([start, point(60, 40), start], 1500, 20)
 
         def proposals(snap, _phase, _variants, _blocked):
@@ -239,6 +240,15 @@ class WalkingRouteContractTest(unittest.TestCase):
 
         with patch.object(search, "proposals", side_effect=proposals):
             self.assertEqual(search.route(start), result)
+
+    def test_async_loop_job_keeps_its_time_budget_after_the_previous_node_limit(self):
+        graph = self.make_street(nodes=20).dataset(routing=True)[-1]
+        with patch("ec2_pedestrian.monotonic", return_value=10.0) as clock:
+            search = WalkingExploration(graph, 1500, 42, loop=True, cancelled=Event())
+            search.expansions = 150_000
+            self.assertTrue(search.budget_available())
+            clock.return_value = search.deadline
+            self.assertFalse(search.budget_available())
 
     def test_search_time_limit_stops_both_initial_and_fallback_search(self):
         pedestrian = self.make_street(nodes=160)
