@@ -1,6 +1,6 @@
 {
  "town": "azabudai",
- "note": "機械が導出した入口の座標。",
+ "note": "機械が導出した入口の座標。places.json は書き換えていない。人が実際の入口を測ったら places.json 側に書いて、こちらより優先させる。",
  "entrances": {
   "osm-node-1126262342": [
    {
@@ -251,6 +251,17 @@
      "安全第一"
     ],
     "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央下部の「安全第一」と書かれた白い工事用パネルの左脇に、暗い通路状の入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 45.3m）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6632253,
+    "lng": 139.7417989,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/3667138841",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 48m・どの面の入口かは不明）"
    }
   ],
   "osm-node-1420776013": [
@@ -510,6 +521,17 @@
     "sv_date": null,
     "signs": [],
     "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央右寄りの白い植え込みと円形ガラス張り部分の間にある、ひさし下の奥まった開口が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 21.5m）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6575122,
+    "lng": 139.7359509,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/14095906100",
+    "faces": null,
+    "level": "0",
+    "note": "OSM の入口ノード（重心から 9m・どの面の入口かは不明）"
    }
   ],
   "osm-node-1420789272": [
@@ -565,6 +587,17 @@
      "WIZASAN"
     ],
     "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。茶色いレンガ造りの建物正面右側、濃い色のひさしの下にあるガラス張りの開口が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 46.5m）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.665444,
+    "lng": 139.7478305,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/11633640091",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 57m・どの面の入口かは不明）"
    }
   ],
   "osm-node-1420797393": [
@@ -1055,6 +1088,17 @@
      "PIZZERIA BAGGIO"
     ],
     "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。薄緑色の階段脇にある「PIZZERIA BAGGIO」の看板の下、奥まった場所に入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 40.0m）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6619499,
+    "lng": 139.7301794,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/9855542031",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 59m・どの面の入口かは不明）"
    }
   ],
   "osm-node-2408510858": [
@@ -1386,6 +1430,17 @@
      "FUJIFILM SQUARE"
     ],
     "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面中央右の「FUJIFILM SQUARE」看板の下にあるガラス張りの入口。／看板では館名を確認できていない（撮影 2018-10・建物まで 40.8m）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6652205,
+    "lng": 139.7303697,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/4753024579",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 29m・どの面の入口かは不明）"
    }
   ],
   "osm-node-4807675725": [
@@ -2537,6 +2592,17 @@
      "I-6-8"
     ],
     "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。灰色のタイル張り建物の中央、車の間にある木製両開き扉が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 87.0m）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6604624,
+    "lng": 139.7406986,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/12342536349",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 26m・どの面の入口かは不明）"
    }
   ],
   "azabudai-garden-plaza-c": [
@@ -2666,6 +2732,17 @@
     "sv_date": null,
     "signs": [],
     "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面左寄りの黒いひさしの下、植栽と格子状の囲いの奥にある茶色の扉が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 59.1m）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6609982,
+    "lng": 139.7414294,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/12342536348",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 59m・どの面の入口かは不明）"
    }
   ],
   "osm-way-849487789": [
@@ -3073,6 +3150,17 @@
     "sv_date": null,
     "signs": [],
     "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。建物左寄りの黒い門と黒いひさしの下に入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 34.1m）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6748086,
+    "lng": 139.74419,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/12730571278",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 3m・どの面の入口かは不明）"
    }
   ],
   "osm-node-1420777015": [
@@ -3422,6 +3510,39 @@
      "McDonald's"
     ],
     "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。赤地に黄色いMの看板の下、右側のガラス張り部分に入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 42.8m）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6567447,
+    "lng": 139.7539267,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/9085095108",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 33m・どの面の入口かは不明）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6567477,
+    "lng": 139.7538962,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/9085031393",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 35m・どの面の入口かは不明）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6567561,
+    "lng": 139.7538079,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/9085031394",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 42m・どの面の入口かは不明）"
    }
   ],
   "osm-node-1420796483": [
@@ -4310,6 +4431,1775 @@
     "sv_date": null,
     "signs": [],
     "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画像右寄りの茶色い外壁にある灰色の扉が入口として写っている。／看板では館名を確認できていない（撮影 不明・建物まで 28.9m）"
+   }
+  ],
+  "osm-node-4769477521": [
+   {
+    "name": "入口（建物の北東側）",
+    "lat": 35.65992542435453,
+    "lng": 139.72963336723515,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "O7HbQIZXG_1ttN634W4X0A",
+    "sv_date": "2013-04",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面中央左のガラス張り店舗の正面、地下へ降りる階段の脇にあるガラス扉が入口です。／看板では館名を確認できていない（撮影 2013-04・建物まで 58.4m）"
+   },
+   {
+    "name": "入口（OMEGA の見える側）",
+    "lat": 35.65921915787302,
+    "lng": 139.72893175579674,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "J0ESOEZ2JfixmvimLFofYg",
+    "sv_date": null,
+    "signs": [
+     "OMEGA"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央右の「OMEGA」看板があるガラス面の中央付近に入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 42.5m）"
+   },
+   {
+    "name": "入口（TION の見える側）",
+    "lat": 35.65990116225378,
+    "lng": 139.72922148812134,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "回転扉",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "1GV0oKpuoxweLjrCxtAo4w",
+    "sv_date": "2013-04",
+    "signs": [
+     "TION"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央奥の石張り壁とガラス手すりの間に、ガラスの回転扉が見える。／看板では館名を確認できていない（撮影 2013-04・建物まで 42.7m）"
+   }
+  ],
+  "osm-node-5130825868": [
+   {
+    "name": "入口（建物の南東側）",
+    "lat": 35.65488354579386,
+    "lng": 139.7348426690577,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "ozzSz6JxVIAQnobK0-RicQ",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央の灰色の建物の左下、歩行者の奥にある奥まった開口が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 41.9m）"
+   },
+   {
+    "name": "入口（建物の北東側）",
+    "lat": 35.65538079915847,
+    "lng": 139.73487525445654,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "no",
+    "panoid": "wkV0I2KEzIKP4xgzvVHQtA",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央の黒い看板の下、白い案内板の右脇にある開口が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 40.6m）"
+   }
+  ],
+  "osm-node-5412018876": [
+   {
+    "name": "入口（建物の南側）",
+    "lat": 35.66942648649409,
+    "lng": 139.73287417000876,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "WiSl5_I0jklByNpGw1jgkw",
+    "sv_date": "2010-09",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面の赤茶色の建物の1階、左寄りの灰色の開口部が入口です。／看板では館名を確認できていない（撮影 2010-09・建物まで 36.1m）"
+   },
+   {
+    "name": "入口（建物の北東側）",
+    "lat": 35.66989672044741,
+    "lng": 139.7332437458096,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "no",
+    "panoid": "iJVq6SgxeNB55ZbaMf6jXw",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面右手前の白い建物の大きなガラス張りの開口が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 37.3m）"
+   },
+   {
+    "name": "入口（建物の北西側）",
+    "lat": 35.66996007813314,
+    "lng": 139.7326871613221,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "unclear",
+    "panoid": "buWikGDzT-EirFXE3K0BfA",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面の薄い緑色の建物の1階、オレンジ色のコーンの奥にある暗い開口部。／看板では館名を確認できていない（撮影 不明・建物まで 28.6m）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.669698,
+    "lng": 139.7329505,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/5412018875",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 9m・どの面の入口かは不明）"
+   }
+  ],
+  "osm-node-5780600743": [
+   {
+    "name": "入口（FamilyMart・酒たばこ の見える側）",
+    "lat": 35.66909178081726,
+    "lng": 139.75363775064397,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "gv0X6-PdPTXAnjHGQEW-1Q",
+    "sv_date": null,
+    "signs": [
+     "FamilyMart",
+     "酒たばこ"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央の緑と青のFamilyMart看板の下、歩道に面したガラス張り部分が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 41.3m）"
+   },
+   {
+    "name": "入口（建物の北東側）",
+    "lat": 35.66948400129933,
+    "lng": 139.75355813292902,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "cqFdzVlWocs7lxaPZ3Y-1A",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面左側の灰色の壁にある、搬入口の脇の白い扉が入口として写っている。／看板では館名を確認できていない（撮影 不明・建物まで 28.2m）"
+   },
+   {
+    "name": "入口（6-11 の見える側）",
+    "lat": 35.66934710116508,
+    "lng": 139.75286902696425,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "L1ylpea4Lp6vgeGzQW63Ig",
+    "sv_date": null,
+    "signs": [
+     "6-11"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面中央左の緑色のひさしの下、植木の脇にあるガラス張りの入口。／看板では館名を確認できていない（撮影 不明・建物まで 38.9m）"
+   }
+  ],
+  "osm-node-5788520128": [
+   {
+    "name": "入口（建物の西側）",
+    "lat": 35.669182719682134,
+    "lng": 139.74928053386796,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の西側の通り",
+    "level": null,
+    "step": "yes",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "rl65yL3K6WTCa3_VPLMZBA",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。建物正面の左側、白い案内表示の脇にあるガラス張りの入口です。／看板では館名を確認できていない（撮影 不明・建物まで 38.2m）"
+   },
+   {
+    "name": "入口（やきとり とこや の見える側）",
+    "lat": 35.66942428955666,
+    "lng": 139.74941402629128,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "ocv1s-t0ShaMZQBNn72RWg",
+    "sv_date": null,
+    "signs": [
+     "やきとり とこや"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面右側の白い「やきとり とこや」看板の左にある暗い開口が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 36.2m）"
+   },
+   {
+    "name": "入口（建物の東側）",
+    "lat": 35.66924805799879,
+    "lng": 139.75015603754866,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "no",
+    "panoid": "xxHJu89EuTIVLuntDBjoFA",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央左の緑と青の帯がある店舗正面のガラス張り部分に入口が写っています。／看板では館名を確認できていない（撮影 不明・建物まで 41.3m）"
+   }
+  ],
+  "osm-node-5862534045": [
+   {
+    "name": "入口（建物の南東側）",
+    "lat": 35.66829288603693,
+    "lng": 139.74941480603766,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "7qVo-C4xkgDjxieTKtUnfg",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央左のベージュ色タイル張り建物で、黒い案内機の右奥にある暗色のガラス入口。／看板では館名を確認できていない（撮影 不明・建物まで 22.8m）"
+   },
+   {
+    "name": "入口（7-ELEVEN の見える側）",
+    "lat": 35.66875506166368,
+    "lng": 139.74963859366235,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "9dxw2dvqIXLWvjB9d5wwRg",
+    "sv_date": null,
+    "signs": [
+     "7-ELEVEN"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。右側の茶色い建物で、7-ELEVEN看板の下にあるガラス張りの入口。／看板では館名を確認できていない（撮影 不明・建物まで 44.1m）"
+   },
+   {
+    "name": "入口（LAWSON の見える側）",
+    "lat": 35.66873614236853,
+    "lng": 139.7490049727712,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "lIpX3MHYbjXdm2CCpNSZZQ",
+    "sv_date": null,
+    "signs": [
+     "LAWSON"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。右側のLAWSON看板がある灰色の建物の、歩道に面したガラス張り部分が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 39.2m）"
+   }
+  ],
+  "osm-node-6233834712": [
+   {
+    "name": "入口（建物の東側）",
+    "lat": 35.654239182782,
+    "lng": 139.75026138269024,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の東側の通り",
+    "level": null,
+    "step": "yes",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "Zp0kyGY9u2gv2X7Uu2QfEg",
+    "sv_date": "2015-12",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。写真右側の案内板の奥、茶色い壁と灰色のひさしの下に入口が見える。／看板では館名を確認できていない（撮影 2015-12・建物まで 33.3m）"
+   }
+  ],
+  "osm-node-6443199834": [
+   {
+    "name": "入口（建物の北側）",
+    "lat": 35.66710520094977,
+    "lng": 139.72619577659665,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "unclear",
+    "panoid": "ww4z-N5512F69KtQx-ukEQ",
+    "sv_date": "2018-05",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面奥の赤茶色の建物の、通路に面した暗い開口部が入口です。／看板では館名を確認できていない（撮影 2018-05・建物まで 47.1m）"
+   }
+  ],
+  "osm-node-7786715969": [
+   {
+    "name": "入口（東京メトロ・Tokyo Metro・虎ノ門駅・Toranomon Sta. の見える側）",
+    "lat": 35.67015867563434,
+    "lng": 139.75048221041848,
+    "method": "streetview+codex",
+    "confidence": "medium",
+    "faces": "建物の東側の通り",
+    "level": null,
+    "step": "yes",
+    "auto_door": "扉なしの開口",
+    "tactile": "yes",
+    "canopy": "yes",
+    "panoid": "GH3JDZomrp0tTcEtexSRog",
+    "sv_date": null,
+    "signs": [
+     "東京メトロ",
+     "Tokyo Metro",
+     "虎ノ門駅",
+     "Toranomon Sta."
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央左の「虎ノ門駅」看板の下、階段の脇にある地下鉄入口です。／看板の文字が館名と一致（撮影 不明・建物まで 38.6m）"
+   },
+   {
+    "name": "入口（建物の北側）",
+    "lat": 35.670668247516716,
+    "lng": 139.75017311420956,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "22qp3i4dZixAY3rNcnNERA",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面左寄りの灰色の柱の奥にあるガラス張りの自動ドアが入口です。／看板では館名を確認できていない（撮影 不明・建物まで 54.5m）"
+   },
+   {
+    "name": "入口（建物の北西側）",
+    "lat": 35.67048094571238,
+    "lng": 139.7497661607836,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "unclear",
+    "panoid": "aDir_psqr53dsLEfR8Mfxw",
+    "sv_date": "2010-11",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央の大きな観葉植物の奥、通路の突き当たりにガラス張りの入口が見える。／看板では館名を確認できていない（撮影 2010-11・建物まで 41.9m）"
+   }
+  ],
+  "osm-node-9093654625": [
+   {
+    "name": "入口（建物の西側）",
+    "lat": 35.65784589416951,
+    "lng": 139.75121635935653,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "yes",
+    "canopy": "yes",
+    "panoid": "4BcaZSai_8ru_6mR4jPF-w",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面左側の石張りの建物の奥、黄色い点字ブロックの脇にあるガラス扉が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 47.3m）"
+   },
+   {
+    "name": "入口（高さ2.6m の見える側）",
+    "lat": 35.65798555322859,
+    "lng": 139.7519800710349,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "RqkWntEEXa9X9ivvIEDFGA",
+    "sv_date": null,
+    "signs": [
+     "高さ2.6m"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。灰色の石張りの建物中央、車路の奥にあるガラス扉の入口。／看板では館名を確認できていない（撮影 不明・建物まで 24.0m）"
+   }
+  ],
+  "osm-node-9662187346": [
+   {
+    "name": "入口（建物の北東側）",
+    "lat": 35.67260327707146,
+    "lng": 139.73867453850855,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "JbsL3U-YYkkRfQcpbKSmrw",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。写真中央右の茶色い外壁の下、ガラス張りの開口部分に入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 44.6m）"
+   },
+   {
+    "name": "入口（建物の南西側）",
+    "lat": 35.67213370818368,
+    "lng": 139.73802583259726,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "扉なしの開口",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "N53oguTd7FvduroCIUwy3A",
+    "sv_date": "2010-09",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央奥のベージュ色の暖簾が掛かった通路状の開口が入口です。／看板では館名を確認できていない（撮影 2010-09・建物まで 34.2m）"
+   }
+  ],
+  "osm-node-10847840531": [
+   {
+    "name": "入口（ビル3・2F の見える側）",
+    "lat": 35.675266209830724,
+    "lng": 139.73686705147801,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南西側の通り",
+    "level": null,
+    "step": "yes",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "Lht6HeSq68XYjq2C12GKHw",
+    "sv_date": null,
+    "signs": [
+     "ビル3",
+     "2F"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画像右側の赤茶色タイル張りの建物で、「ビル3」の看板の下にある階段上の開口が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 36.3m）"
+   },
+   {
+    "name": "入口（BEST ROOM の見える側）",
+    "lat": 35.67550112116749,
+    "lng": 139.73754154914337,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の東側の通り",
+    "level": null,
+    "step": "yes",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "og7hoitZFiokYibQhT_Rvg",
+    "sv_date": null,
+    "signs": [
+     "BEST ROOM"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央右の大きなひさしの下、木製柵の奥にある赤茶色の開口が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 37.7m）"
+   },
+   {
+    "name": "入口（建物の南側）",
+    "lat": 35.675081371868416,
+    "lng": 139.73697408810108,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南側の通り",
+    "level": null,
+    "step": "yes",
+    "auto_door": "引き戸",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "Fp9NknR8v-kGCg2wg7BsvQ",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面中央の木格子と黒いタイルの外壁の建物にある入口。／看板では館名を確認できていない（撮影 不明・建物まで 50.3m）"
+   }
+  ],
+  "osm-node-11129071894": [
+   {
+    "name": "入口（入居者募集中 の見える側）",
+    "lat": 35.65257366111977,
+    "lng": 139.73385108366907,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "kRlJoL5BTrihN6qlfOAHXg",
+    "sv_date": null,
+    "signs": [
+     "入居者募集中"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。緑色の「入居者募集中」看板の右脇、建物の奥まった暗い部分に入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 29.0m）"
+   },
+   {
+    "name": "入口（建物の南側）",
+    "lat": 35.65230768267943,
+    "lng": 139.73418161028897,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "imLzVFQvQgIS7kdmNxpAnA",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。右側の黒い外壁の下、オレンジ色の線が曲がる暗い車寄せ部分の奥に入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 39.2m）"
+   }
+  ],
+  "osm-node-11129188725": [
+   {
+    "name": "入口（建物の北東側）",
+    "lat": 35.65426954480546,
+    "lng": 139.73471973339616,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "VTDVA_PusekVcj2MRs-Pbw",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面右手前のベージュ色タイル張り建物で、ショーウィンドウ左脇のガラス部分が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 46.2m）"
+   }
+  ],
+  "osm-node-11173683643": [
+   {
+    "name": "入口（FamilyMart の見える側）",
+    "lat": 35.67383447302392,
+    "lng": 139.736905250979,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "yes",
+    "canopy": "yes",
+    "panoid": "qU0OhO_ZPnNEsAHmo4qtoQ",
+    "sv_date": null,
+    "signs": [
+     "FamilyMart"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央のガラス張り建物の左寄り、黒いひさしの下にある茶色い壁の脇の入口。／看板では館名を確認できていない（撮影 不明・建物まで 38.2m）"
+   },
+   {
+    "name": "入口（横浜家系ラーメン の見える側）",
+    "lat": 35.67382836307874,
+    "lng": 139.73753718343804,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南東側の通り",
+    "level": null,
+    "step": "yes",
+    "auto_door": "引き戸",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "DUWTZdqsnra_MwAkj4RgyA",
+    "sv_date": null,
+    "signs": [
+     "横浜家系ラーメン"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。左側の灰色の建物1階、赤い「横浜家系ラーメン」の看板の下にあるガラス戸の入口。／看板では館名を確認できていない（撮影 不明・建物まで 40.2m）"
+   },
+   {
+    "name": "入口（建物の北側）",
+    "lat": 35.67444119054123,
+    "lng": 139.73727251315142,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "p05ej62f1JJC9UzWHTqaAg",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面の茶色い縦格子の建物で、閉じたシャッターの左脇にある暗いガラス張りの開口が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 41.3m）"
+   }
+  ],
+  "osm-node-11350667209": [
+   {
+    "name": "入口（建物の南西側）",
+    "lat": 35.671291807268105,
+    "lng": 139.73807229657507,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "5KarNWihS-cO7lvboS-JNw",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面左側の植え込みと大きな丸い木の脇に、ガラス張りの入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 46.5m）"
+   },
+   {
+    "name": "入口（LOOKS LIKE の見える側）",
+    "lat": 35.67201822484595,
+    "lng": 139.73838538365695,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "U5qUShziRHo39hcP7yDdag",
+    "sv_date": "2022-09",
+    "signs": [
+     "LOOKS LIKE"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。茶色いレンガ造りの建物右側、アーチ状に奥まった暗い開口部の奥に入口が見える。／看板では館名を確認できていない（撮影 2022-09・建物まで 41.4m）"
+   }
+  ],
+  "osm-node-11559401262": [
+   {
+    "name": "入口（建物の南西側）",
+    "lat": 35.66541907205004,
+    "lng": 139.72954341458782,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "DXWM6pMqjSOOSNdcoZHn9w",
+    "sv_date": "2021-05",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。白い車の右奥、黒い外壁に囲まれたガラス扉の入口。／看板では館名を確認できていない（撮影 2021-05・建物まで 44.0m）"
+   },
+   {
+    "name": "入口（TOKYO MIDTOWN・GALLERIA の見える側）",
+    "lat": 35.66539753025589,
+    "lng": 139.72983081143627,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "dcH2uqa2JSMp_YXTFzK8UQ",
+    "sv_date": "2018-10",
+    "signs": [
+     "TOKYO MIDTOWN",
+     "GALLERIA"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。右側の「TOKYO MIDTOWN」表示の大きな庇の下、ガラス張り部分が入口です。／看板では館名を確認できていない（撮影 2018-10・建物まで 34.6m）"
+   },
+   {
+    "name": "入口（建物の西側）",
+    "lat": 35.665813512736094,
+    "lng": 139.72938580291284,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "no",
+    "panoid": "RQSDVzIoRnxj06C_f2o8Pg",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面中央の波板状の灰色外壁の右下、黒い縦看板の脇に入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 46.1m）"
+   }
+  ],
+  "osm-node-11563440616": [
+   {
+    "name": "入口（wework の見える側）",
+    "lat": 35.66760312760514,
+    "lng": 139.72694303144485,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "yes",
+    "canopy": "yes",
+    "panoid": "_vXHJyFPxVjOXOKGf0WstQ",
+    "sv_date": null,
+    "signs": [
+     "wework"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。「wework」の看板がある建物の中央、白い柱の右脇にガラス張りの入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 47.5m）"
+   },
+   {
+    "name": "入口（建物の北西側）",
+    "lat": 35.667765879120616,
+    "lng": 139.72616826233394,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "扉なしの開口",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "_389jMl1U4pS6fvy2nL9oQ",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面左下、階段の右脇にある緑色の床マットへ続く白い開口が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 34.0m）"
+   },
+   {
+    "name": "入口（建物の西側）",
+    "lat": 35.667505616663796,
+    "lng": 139.7258969396511,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の西側の通り",
+    "level": null,
+    "step": "yes",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "sSWQO8zI-Ai70_hMHHbe1w",
+    "sv_date": "2022-09",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画像右側の白いタイル張りの建物で、黒い手すりと植木の脇にある白い扉が入口です。／看板では館名を確認できていない（撮影 2022-09・建物まで 47.6m）"
+   }
+  ],
+  "osm-node-13863949701": [
+   {
+    "name": "入口（建物の北側）",
+    "lat": 35.654434056365915,
+    "lng": 139.74254836719712,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "n-gI03IvKX9EkHbIUzVHug",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央の並木道の奥、茶色い建物の1階にある暗いガラス張りの開口が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 78.1m）"
+   }
+  ],
+  "osm-node-14351082401": [
+   {
+    "name": "入口（建物の北西側）",
+    "lat": 35.65134673442389,
+    "lng": 139.73500372529435,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "ruwGFZQxmqHvz5HT-lSxqg",
+    "sv_date": "2022-09",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。左側の大きな白い建物の1階、銀色のバンの奥にガラス張りの入口が見える。／看板では館名を確認できていない（撮影 2022-09・建物まで 26.3m）"
+   },
+   {
+    "name": "入口（建物の南西側）",
+    "lat": 35.650926838400544,
+    "lng": 139.73485210167132,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "fzMgQLIe_QIi64P_66f0WQ",
+    "sv_date": "2018-03",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面中央の黒いひさしの下、白い壁の脇にあるガラス張りの入口。／看板では館名を確認できていない（撮影 2018-03・建物まで 52.5m）"
+   }
+  ],
+  "osm-node-14351082501": [
+   {
+    "name": "入口（建物の西側）",
+    "lat": 35.65142498988451,
+    "lng": 139.73494206237567,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "LYAz6lm1GXZY42_iZl0MCw",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。白い建物の1階、丸い柱の奥のガラス張り部分に入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 44.7m）"
+   },
+   {
+    "name": "入口（建物の南東側）",
+    "lat": 35.65102875764198,
+    "lng": 139.73586662310635,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "vwsFJIxI6KbJOYGihM9Mdg",
+    "sv_date": "2022-09",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。白いミニバンの奥、茶色いタイル外壁の建物正面にあるガラス扉が入口です。／看板では館名を確認できていない（撮影 2022-09・建物まで 50.2m）"
+   },
+   {
+    "name": "入口（建物の西側）",
+    "lat": 35.65132765359056,
+    "lng": 139.73502165510575,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "vp_-8g_H0kmi676JSg1UMg",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。建物中央の丸い柱の右脇、植え込みの左にあるガラス張りの開口が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 34.8m）"
+   }
+  ],
+  "osm-node-14351082601": [
+   {
+    "name": "入口（建物の南西側）",
+    "lat": 35.650926838400544,
+    "lng": 139.73485210167132,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "fzMgQLIe_QIi64P_66f0WQ",
+    "sv_date": "2018-03",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面中央右の自転車の奥、黒いひさしの下にあるガラス張りの入口です。／看板では館名を確認できていない（撮影 2018-03・建物まで 59.4m）"
+   },
+   {
+    "name": "入口（建物の東側）",
+    "lat": 35.65145446841208,
+    "lng": 139.7359710853434,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "PVF-hZmGoMNbfTdimCAd-g",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央の車庫スペース奥、車の右側にある灰色の扉が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 63.5m）"
+   },
+   {
+    "name": "入口（建物の北西側）",
+    "lat": 35.65152320028186,
+    "lng": 139.73486395090708,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "扉",
+    "tactile": "no",
+    "canopy": "no",
+    "panoid": "K05AyJ7iMmGZ_pwgoS7LUQ",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。赤茶色のレンガ造りの建物の、植木鉢の脇にある茶色い扉が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 43.8m）"
+   }
+  ],
+  "osm-way-103425086": [
+   {
+    "name": "入口（建物の南東側）",
+    "lat": 35.66477928350422,
+    "lng": 139.72686929543735,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "yl63wfAZ6u_8PZfsk1XWdQ",
+    "sv_date": "2015-09",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。写真右側のガラス張りの建物正面、白い案内板の奥に入口があります。／看板では館名を確認できていない（撮影 2015-09・建物まで 43.0m）"
+   },
+   {
+    "name": "入口（建物の南西側）",
+    "lat": 35.66478079759415,
+    "lng": 139.72619047639773,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "no",
+    "panoid": "rw1lf2E3M8u4e2vQnHJqxA",
+    "sv_date": "2015-09",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央の緑がかったガラス張り外壁の間に、開いた両開き扉の入口が写っている。／看板では館名を確認できていない（撮影 2015-09・建物まで 38.8m）"
+   },
+   {
+    "name": "入口（建物の北側）",
+    "lat": 35.665389819590416,
+    "lng": 139.72642165904398,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "unclear",
+    "canopy": "no",
+    "panoid": "FZKFJ_AUQ56Fvve_Bye7GQ",
+    "sv_date": "2018-01",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面中央右寄りの、明るい屋外が見える開口部が入口です。／看板では館名を確認できていない（撮影 2018-01・建物まで 41.4m）"
+   }
+  ],
+  "osm-way-146179567": [
+   {
+    "name": "入口（建物の北東側）",
+    "lat": 35.67327497404594,
+    "lng": 139.73542320634604,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "unclear",
+    "panoid": "2JQCZ9b0VbwdMYeKUVt2UA",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。桜の木の奥、行列ができている黒い外壁の建物正面に入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 51.8m）"
+   }
+  ],
+  "osm-way-215253444": [
+   {
+    "name": "入口（建物の南西側）",
+    "lat": 35.654876922744734,
+    "lng": 139.72727110322919,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "5s7IaydYMPAB957ITHBSMA",
+    "sv_date": "2024-09",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面中央の青い枠が付いた白い建物の、銀色の門扉の奥に入口が見える。／看板では館名を確認できていない（撮影 2024-09・建物まで 31.1m）"
+   },
+   {
+    "name": "入口（建物の西側）",
+    "lat": 35.65486445138677,
+    "lng": 139.72715971918615,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "MPyidJa7eau4o3VP4byoXg",
+    "sv_date": "2024-09",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。路地の正面奥、青い枠のある建物の1階中央に入口が見える。／看板では館名を確認できていない（撮影 2024-09・建物まで 41.0m）"
+   },
+   {
+    "name": "入口（建物の北西側）",
+    "lat": 35.65526723575757,
+    "lng": 139.72735185484262,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "引き戸",
+    "tactile": "no",
+    "canopy": "no",
+    "panoid": "o8--CDJ-DObAwrQooSuBEQ",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。建物正面の右寄り、植え込みの左脇にある黒い格子状の引き戸が入口として写っている。／看板では館名を確認できていない（撮影 不明・建物まで 37.4m）"
+   }
+  ],
+  "tokyo-tower": [
+   {
+    "name": "入口（建物の北東側）",
+    "lat": 35.65892139249673,
+    "lng": 139.7458792295376,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "unclear",
+    "canopy": "yes",
+    "panoid": "55z-vVJ6GTTAJas6ubDHLA",
+    "sv_date": "2009-11",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央の白いタイル張りの壁の下、ガラス面の脇にある入口。／看板では館名を確認できていない（撮影 2009-11・建物まで 56.2m）"
+   },
+   {
+    "name": "入口（建物の南側）",
+    "lat": 35.65844372070672,
+    "lng": 139.74546138984257,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "unclear",
+    "panoid": "h7tjOjHn2-DcSHI1gmqOAQ",
+    "sv_date": "2012-12",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面左奥の大きなガラス張りの開口部が入口です。／看板では館名を確認できていない（撮影 2012-12・建物まで 13.5m）"
+   },
+   {
+    "name": "入口（建物の東側）",
+    "lat": 35.658602084362876,
+    "lng": 139.745627932798,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "扉なしの開口",
+    "tactile": "no",
+    "canopy": "no",
+    "panoid": "dhpenwP12nBbsGNNWhKjKQ",
+    "sv_date": "2012-11",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央の黒い壁面の左寄りにある暗い長方形の開口が入口です。／看板では館名を確認できていない（撮影 2012-11・建物まで 17.5m）"
+   }
+  ],
+  "zojoji": [
+   {
+    "name": "入口（御忌 の見える側）",
+    "lat": 35.65705781484379,
+    "lng": 139.75009615231104,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南東側の通り",
+    "level": null,
+    "step": "yes",
+    "auto_door": "不明",
+    "tactile": "yes",
+    "canopy": "yes",
+    "panoid": "4Q9TaK8Jh1g-QclZhRXrsQ",
+    "sv_date": null,
+    "signs": [
+     "御忌"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。白いのれんが掛かった赤い建物の正面中央右側に入口がある。／看板では館名を確認できていない（撮影 不明・建物まで 38.8m）"
+   },
+   {
+    "name": "入口（建物の西側）",
+    "lat": 35.65730657218196,
+    "lng": 139.74935843040325,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "扉なしの開口",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "C0Um_R6XntJ9_eHPzmaqhA",
+    "sv_date": "2015-12",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面中央の赤い門の、屋根の下にある暗い通り抜けの開口が入口です。／看板では館名を確認できていない（撮影 2015-12・建物まで 39.9m）"
+   },
+   {
+    "name": "入口（建物の東側）",
+    "lat": 35.657322717421174,
+    "lng": 139.75029093550594,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "no",
+    "panoid": "owqp3zpjhqyzg4FXYBtymw",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。赤い外壁の中央左寄りにある白い枠の開口部が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 44.4m）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6572548,
+    "lng": 139.7499992,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/6987286700",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 19m・どの面の入口かは不明）"
+   }
+  ],
+  "toranomon-hills-mori": [
+   {
+    "name": "入口（建物の西側）",
+    "lat": 35.667078014797056,
+    "lng": 139.74900972919127,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "26oY2w-7CXvF-B3X7-zYcg",
+    "sv_date": "2017-06",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。写真中央奥のガラス張りの建物正面、植え込みの右脇に入口が見える。／看板では館名を確認できていない（撮影 2017-06・建物まで 38.9m）"
+   },
+   {
+    "name": "入口（建物の北側）",
+    "lat": 35.667402247647146,
+    "lng": 139.7494304009667,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "WogymeUkFibWGn2Z6FQgHg",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面中央左、植え込みの奥の茶色い壁の下にあるガラス張りの開口が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 33.6m）"
+   },
+   {
+    "name": "入口（建物の北東側）",
+    "lat": 35.66728294365167,
+    "lng": 139.749801483513,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "mZuGvfqvABPv3oGNbPgaDg",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央左の緑がかったガラス張りの建物の、植え込みの奥にある明るい室内部分が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 38.5m）"
+   }
+  ],
+  "roppongi-hills-mori": [
+   {
+    "name": "入口（建物の北側）",
+    "lat": 35.660775067576175,
+    "lng": 139.72925695451073,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "扉なしの開口",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "TNAjqPz5zbdpPu0INPMaUg",
+    "sv_date": "2013-02",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央の青い通路が奥へ続く、左の飲食スペースと右の木目パネルの間の開口が入口です。／看板では館名を確認できていない（撮影 2013-02・建物まで 36.0m）"
+   },
+   {
+    "name": "入口（建物の西側）",
+    "lat": 35.66044757269808,
+    "lng": 139.72882418806262,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "引き戸",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "3VaS6_b0K-Nr3RikpDwKpg",
+    "sv_date": "2013-04",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面右側のガラスケースの奥に見える、木枠のガラス引き戸が入口です。／看板では館名を確認できていない（撮影 2013-04・建物まで 41.4m）"
+   }
+  ],
+  "azabu-juban-shotengai": [
+   {
+    "name": "入口（永坂更科 の見える側）",
+    "lat": 35.65569509457542,
+    "lng": 139.7357758814319,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南側の通り",
+    "level": null,
+    "step": "yes",
+    "auto_door": "引き戸",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "bZGOO8azS2EsPnhJnphDRw",
+    "sv_date": null,
+    "signs": [
+     "永坂更科"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。建物右側、赤いのれんと看板の下にある茶色の入口。／看板では館名を確認できていない（撮影 不明・建物まで 26.2m）"
+   },
+   {
+    "name": "入口（建物の北東側）",
+    "lat": 35.65618044784374,
+    "lng": 139.73603727084108,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "bxCq-PJD8rnFceODLMkQ1w",
+    "sv_date": "2022-09",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面中央右、茶色いひさしの下にある黒い枠の開口が入口です。／看板では館名を確認できていない（撮影 2022-09・建物まで 38.1m）"
+   },
+   {
+    "name": "入口（建物の南東側）",
+    "lat": 35.65564821202057,
+    "lng": 139.73605021171264,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "hMuW1jRO-fjS5e0vUYHVlg",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央奥の茶色い建物で、人物が立っている黒いひさしの下に入口が見える。／看板では館名を確認できていない（撮影 不明・建物まで 41.4m）"
+   }
+  ],
+  "arisugawa-park": [
+   {
+    "name": "入口（建物の北西側）",
+    "lat": 35.652626106813784,
+    "lng": 139.72694061514719,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "8wG3foCTzvBHJAe6gNpTnw",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面中央の白い小屋の右側にある濃い色の縦長の扉が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 50.8m）"
+   },
+   {
+    "name": "入口（建物の南側）",
+    "lat": 35.65205754833682,
+    "lng": 139.72733104336416,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "no",
+    "panoid": "d7zZB5qRRte5YVzlPE4SVg",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央左の白い塀の脇にある黒い扉が入口として写っています。／看板では館名を確認できていない（撮影 不明・建物まで 45.2m）"
+   }
+  ],
+  "izumi-garden": [
+   {
+    "name": "入口（IZUMI GARDEN・TULLY'S COFFEE の見える側）",
+    "lat": 35.66470738027166,
+    "lng": 139.7392039707415,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "2Y1DtcYm1cXmw2GGEBKZeg",
+    "sv_date": "2017-03",
+    "signs": [
+     "IZUMI GARDEN",
+     "TULLY'S COFFEE"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面左寄り、タリーズコーヒーの左脇にあるガラス扉が入口です。／看板では館名を確認できていない（撮影 2017-03・建物まで 39.1m）"
+   },
+   {
+    "name": "入口（建物の東側）",
+    "lat": 35.66450858018066,
+    "lng": 139.7399327566379,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "unclear",
+    "panoid": "8Ki1A1tOY487QIx0PIwa_Q",
+    "sv_date": "2017-03",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面右側の大きなガラス張り壁面にある縦枠の開口が入口です。／看板では館名を確認できていない（撮影 2017-03・建物まで 37.7m）"
+   },
+   {
+    "name": "入口（建物の北側）",
+    "lat": 35.66482307228543,
+    "lng": 139.73957444358234,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "回転扉",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "cLLgisVsNuM3vENN2Vb3kA",
+    "sv_date": "2017-03",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央奥のガラス張り通路の先、赤いひさしの下に回転扉が見える。／看板では館名を確認できていない（撮影 2017-03・建物まで 40.0m）"
+   }
+  ],
+  "ark-hills": [
+   {
+    "name": "入口（建物の北側）",
+    "lat": 35.667400428611025,
+    "lng": 139.74045073956464,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "qQqqgxDlajZ57fB9c3kWEA",
+    "sv_date": "2016-06",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。中央右の緑がかったガラス張りの通路脇にある入口。／看板では館名を確認できていない（撮影 2016-06・建物まで 40.2m）"
+   },
+   {
+    "name": "入口（MORI BLDG. EAST の見える側）",
+    "lat": 35.66689543359315,
+    "lng": 139.74059660824025,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "0e5p3bwGwIdaqdP8wczVgQ",
+    "sv_date": "2016-06",
+    "signs": [
+     "MORI BLDG. EAST"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。左寄りの黒い柱の間、ガラス張りの開口の奥に入口が見える。／看板では館名を確認できていない（撮影 2016-06・建物まで 20.7m）"
+   },
+   {
+    "name": "入口（建物の東側）",
+    "lat": 35.66704116431136,
+    "lng": 139.74072431184356,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "yzVOTkLj1CyFBvh-YgQfaA",
+    "sv_date": "2016-06",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。左寄りの石造りのアーチ柱の奥に、黒いガラス張りの入口が見える。／看板では館名を確認できていない（撮影 2016-06・建物まで 24.8m）"
+   }
+  ],
+  "azabudai-gallery": [
+   {
+    "name": "入口（建物の南西側）",
+    "lat": 35.66229860561209,
+    "lng": 139.74268870546067,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "自動ドア",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "G7-EgsSmoKFh_ZoK6oEYoA",
+    "sv_date": "2024-08",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。建物中央の黒い縦長ガラス張り部分の、歩道に面した開口が入口です。／看板では館名を確認できていない（撮影 2024-08・建物まで 37.2m）"
+   },
+   {
+    "name": "入口（建物の南東側）",
+    "lat": 35.66229444344028,
+    "lng": 139.74334486921452,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "yes",
+    "panoid": "8dlAcpjBhkcGqIjTj5v5Ig",
+    "sv_date": "2024-08",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面右側の石造りの建物で、歩行者がいる濃い色のガラス張り部分が入口です。／看板では館名を確認できていない（撮影 2024-08・建物まで 40.3m）"
+   },
+   {
+    "name": "入口（PACE の見える側）",
+    "lat": 35.66231688708977,
+    "lng": 139.7430202169442,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "no",
+    "panoid": "EVVuHmV2zk9mxN0MEnjLbQ",
+    "sv_date": "2024-08",
+    "signs": [
+     "PACE"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。画面右下の「PACE」と書かれた黒い看板の下、ガラス張りの区画に入口が見える。／看板では館名を確認できていない（撮影 2024-08・建物まで 22.8m）"
+   }
+  ],
+  "osm-node-1420796489": [
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6578297,
+    "lng": 139.7484998,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/14144424183",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 37m・どの面の入口かは不明）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6573917,
+    "lng": 139.7485899,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/429446830",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 44m・どの面の入口かは不明）"
+   }
+  ],
+  "osm-node-7786715973": [
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6673851,
+    "lng": 139.7479426,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/7598372949",
+    "faces": null,
+    "level": "0",
+    "note": "OSM の入口ノード（重心から 19m・どの面の入口かは不明）"
+   }
+  ],
+  "osm-node-3645488747": [
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6635949,
+    "lng": 139.7451673,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/7626626894",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 53m・どの面の入口かは不明）"
+   }
+  ],
+  "osm-node-14047957874": [
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6612573,
+    "lng": 139.7405769,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/10775903277",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 38m・どの面の入口かは不明）"
+   }
+  ],
+  "azabudai-mori-jp-tower": [
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6620443,
+    "lng": 139.7426671,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/11395669202",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 55m・どの面の入口かは不明）"
+   }
+  ],
+  "osm-node-11512273700": [
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6618385,
+    "lng": 139.7437536,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/11395908883",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 35m・どの面の入口かは不明）"
+   }
+  ],
+  "osm-node-5037841168": [
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6648749,
+    "lng": 139.7434384,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/11809149626",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 44m・どの面の入口かは不明）"
+   },
+   {
+    "name": "入口（OSM）",
+    "lat": 35.6648979,
+    "lng": 139.7433981,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/11811189978",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 46m・どの面の入口かは不明）"
+   }
+  ],
+  "osm-way-207324106": [
+   {
+    "name": "入口（OSM）",
+    "lat": 35.673247,
+    "lng": 139.7366977,
+    "method": "osm-entrance-near",
+    "confidence": "low",
+    "osm": "node/13442231470",
+    "faces": null,
+    "level": null,
+    "note": "OSM の入口ノード（重心から 29m・どの面の入口かは不明）"
+   }
+  ],
+  "osm-way-849471857": [
+   {
+    "name": "入口（建物の北東側）",
+    "lat": 35.67408212774878,
+    "lng": 139.74407261445373,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "yes",
+    "canopy": "yes",
+    "panoid": "qqyOuz7yq62X231FEOVMHw",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面中央のガラス張りの建物、白い壁の間にある開口付近が入口です。／看板では館名を確認できていない（撮影 不明・建物まで 46.9m）"
+   },
+   {
+    "name": "入口（危険 の見える側）",
+    "lat": 35.673697125363255,
+    "lng": 139.7439969859169,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の東側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "unclear",
+    "panoid": "7VBQZ-k8IYs15DmuUA_68A",
+    "sv_date": "2018-07",
+    "signs": [
+     "危険"
+    ],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面中央の木目調の壁と装飾パネルの左脇にある白いガラス張りの開口です。／看板では館名を確認できていない（撮影 2018-07・建物まで 29.1m）"
+   }
+  ],
+  "osm-node-1188381007": [
+   {
+    "name": "入口（建物の北側）",
+    "lat": 35.671896798015496,
+    "lng": 139.73580441359292,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の北側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "引き戸",
+    "tactile": "no",
+    "canopy": "no",
+    "panoid": "COGKNOId4vMgUaQ7pJuiig",
+    "sv_date": null,
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。写真左側のガラス張りの出入口が入口として写っている。／看板では館名を確認できていない（撮影 不明・建物まで 16.6m）"
+   },
+   {
+    "name": "入口（建物の南西側）",
+    "lat": 35.67148625401959,
+    "lng": 139.73550833462295,
+    "method": "streetview+codex",
+    "confidence": "low",
+    "faces": "建物の南西側の通り",
+    "level": null,
+    "step": "no",
+    "auto_door": "不明",
+    "tactile": "no",
+    "canopy": "no",
+    "panoid": "pW9qczV_JiMkzaY3n_cOcQ",
+    "sv_date": "2018-02",
+    "signs": [],
+    "note": "Street View を Codex が読んで決めた**歩道側の地点**（建物の中の点ではない）。ここから入口が見える。正面左寄りの黄色い点字ブロック脇にある灰色の扉です。／看板では館名を確認できていない（撮影 2018-02・建物まで 38.6m）"
    }
   ]
  }

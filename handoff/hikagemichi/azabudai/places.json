@@ -3477,7 +3477,51 @@
       ],
       "confidence": "low",
       "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-way-849472813",
+      "name": "丸ノ内線 国会議事堂前駅",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6746586,
+      "lng": 139.7456121,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM way/849472813",
+        "corridorgen が行き先として追加"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
+    },
+    {
+      "slug": "osm-node-1188381007",
+      "name": "赤坂駅前",
+      "aliases": [],
+      "kind": "public",
+      "lat": 35.6717482,
+      "lng": 139.7357893,
+      "address": null,
+      "status": "open",
+      "exterior": null,
+      "entrances": [],
+      "nearest": {},
+      "landmarks_around": [],
+      "official_access": null,
+      "floors": null,
+      "sources": [
+        "OSM node/1188381007",
+        "corridorgen が行き先として追加"
+      ],
+      "confidence": "low",
+      "notes": "OSM から機械で起こした。外観・入口・階は未調査"
     }
   ],
-  "count": 165
+  "count": 167
 }
