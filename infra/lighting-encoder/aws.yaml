@@ -40,7 +40,7 @@ Resources:
   QueuePolicy:
     Type: AWS::SQS::QueuePolicy
     Properties:
-      Queues: [!Ref Queue, !Ref DeadLetters]
+      Queues: [!Ref Queue]
       PolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -56,7 +56,20 @@ Resources:
             Effect: Deny
             Principal: '*'
             Action: 'sqs:*'
-            Resource: [!GetAtt Queue.Arn, !GetAtt DeadLetters.Arn]
+            Resource: !GetAtt Queue.Arn
+            Condition: {Bool: {aws:SecureTransport: 'false'}}
+  DeadLetterPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref DeadLetters]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: RequireTLS
+            Effect: Deny
+            Principal: '*'
+            Action: 'sqs:*'
+            Resource: !GetAtt DeadLetters.Arn
             Condition: {Bool: {aws:SecureTransport: 'false'}}
   Spool:
     Type: AWS::S3::Bucket
