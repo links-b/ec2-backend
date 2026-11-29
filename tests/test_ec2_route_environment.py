@@ -127,6 +127,35 @@ class RouteEnvironmentTests(unittest.TestCase):
         self.assertIn("solar", coverage)
         self.assertAlmostEqual(penalty["solar"], .44)
 
+    def test_shade_does_not_trade_lower_observed_sun_for_better_coverage(self):
+        baseline = self.service.route(BASE_QUERY)["features"][0]
+        gap_row, gap_col = raster_cell(139.759, 35.68)
+
+        def read(path, groups, count):
+            values = self.raster(sunny=40, shaded=45)(path, groups, count)
+            for (row, col, block_row, block_col), points in groups.items():
+                for i, local_row, local_col in points:
+                    cell_row = row + block_row * BLOCK + local_row
+                    cell_col = col + block_col * BLOCK + local_col
+                    if cell_row == gap_row and abs(cell_col - gap_col) <= 10:
+                        values[i]["solar"] = None
+            return values
+
+        line, props = self.run_profile("shade", DAY, read)
+        report = props["environment"]
+        self.assertEqual(line, baseline["geometry"]["coordinates"])
+        self.assertEqual(report["selection_state"], "compared")
+        self.assertEqual(report["candidate_count_evaluated"], 2)
+        self.assertFalse(report["selected_alternative"])
+        self.assertGreaterEqual(report["shortest_metrics"]["coverage_fraction"]["solar"], .8)
+        self.assertLess(report["shortest_metrics"]["coverage_fraction"]["solar"], 1)
+
+        _, mixed_props = self.run_profile("shade_wind", DAY, read)
+        mixed = mixed_props["environment"]
+        self.assertTrue(mixed["selected_alternative"])
+        self.assertGreater(mixed["metrics"]["mean_direct_solar_w_m2"],
+                           mixed["shortest_metrics"]["mean_direct_solar_w_m2"])
+
     def test_directed_alternative_cannot_be_taken_backwards(self):
         reverse = "from_lon=139.76&from_lat=35.68&to_lon=139.758&to_lat=35.68"
         line, result = self.run_profile("shade", DAY, self.raster(sunny=750, shaded=0), query=reverse)
