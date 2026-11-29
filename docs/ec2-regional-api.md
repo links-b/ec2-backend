@@ -67,6 +67,16 @@ curl --fail --cacert "$server_ca" --cert "$client_cert" --key "$client_key" \
   "https://${alb_dns}/v1/snapshots"
 ```
 
+追加の管理回線は、送信元 IPv4 の `/32` を個別の CloudFormation スタックで許可します。この設定は TCP 443 の到達性を追加し、クライアント証明書の検証は既存の mTLS リスナーが行います。
+
+```sh
+aws cloudformation deploy --stack-name "$client_ingress_stack" \
+  --template-file infra/regional-api/client-ingress.yaml \
+  --parameter-overrides EdgeSecurityGroupId="$edge_sg" ClientCidr="$client_ipv4_cidr"
+```
+
+外部からの疎通確認には `GET /v1/snapshots` を使用します。`/health` は配信ホスト内部のヘルスチェックです。
+
 iOSでは `URLSession` のクライアント証明書チャレンジに端末固有の `SecIdentity` を渡し、サーバー証明書は通常のホスト名・信頼チェーン検証を通します。[URLSessionの認証チャレンジ](https://developer.apple.com/documentation/foundation/urlsessiondelegate/urlsession(_:didreceive:completionhandler:))
 
 ## 照明と任意の集計

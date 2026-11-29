@@ -1,0 +1,19 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Allow one managed IPv4 egress address to reach the Regional API mutual TLS listener.
+Parameters:
+  EdgeSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+  ClientCidr:
+    Type: String
+    AllowedPattern: '([0-9]{1,3}\.){3}[0-9]{1,3}/32'
+    ConstraintDescription: Specify a single IPv4 source address with a /32 prefix.
+Resources:
+  ClientHttpsIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref EdgeSecurityGroupId
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      CidrIp: !Ref ClientCidr
+      Description: Managed Hikagemichi egress to the mutual TLS listener
