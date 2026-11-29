@@ -1,0 +1,72 @@
+{
+ "azabudai.jpg": {
+  "spot": "麻布台ヒルズ 中央広場",
+  "commons_file": "Azabudai Hills, opening day 60.jpg",
+  "artist": "Syced",
+  "license": "CC0",
+  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Azabudai_Hills,_opening_day_60.jpg"
+ },
+ "tokyo-tower.jpg": {
+  "spot": "東京タワー",
+  "commons_file": "Detail of Tokyo Tower 2011 (5649480567).jpg",
+  "artist": "Zengame",
+  "license": "CC BY 2.0",
+  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Detail_of_Tokyo_Tower_2011_(5649480567).jpg"
+ },
+ "zojoji.jpg": {
+  "spot": "増上寺",
+  "commons_file": "Zojoji Temple (53081602655).jpg",
+  "artist": "Dick Thomas Johnson from Tokyo, Japan",
+  "license": "CC BY 2.0",
+  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Zojoji_Temple_(53081602655).jpg"
+ },
+ "shiba-park.jpg": {
+  "spot": "芝公園4号地",
+  "commons_file": "Minato City Shiba Park (53081195606).jpg",
+  "artist": "Dick Thomas Johnson from Tokyo, Japan",
+  "license": "CC BY 2.0",
+  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Minato_City_Shiba_Park_(53081195606).jpg"
+ },
+ "keyakizaka.jpg": {
+  "spot": "けやき坂通り",
+  "commons_file": "Keyakizaka Illuminaton 2022 (52650678244).jpg",
+  "artist": "Dick Thomas Johnson from Tokyo, Japan",
+  "license": "CC BY 2.0",
+  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Keyakizaka_Illuminaton_2022_(52650678244).jpg"
+ },
+ "mohri.jpg": {
+  "spot": "毛利庭園",
+  "commons_file": "Mohri Garden.jpg",
+  "artist": "Syced",
+  "license": "CC BY-SA 3.0",
+  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Mohri_Garden.jpg"
+ },
+ "sakurazaka.jpg": {
+  "spot": "さくら坂公園",
+  "commons_file": "Roppongi Intersection - Tokyo IMG 1131 (13001982775).jpg",
+  "artist": "William J Sisti from Morristown, NJ, USA",
+  "license": "CC BY-SA 2.0",
+  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Roppongi_Intersection_-_Tokyo_IMG_1131_(13001982775).jpg"
+ },
+ "nishikubo.jpg": {
+  "spot": "西久保八幡神社",
+  "commons_file": "Nishikubo Hachiman shrine, visible after building destruction.jpg",
+  "artist": "Syced",
+  "license": "CC0",
+  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Nishikubo_Hachiman_shrine,_visible_after_building_destruction.jpg"
+ },
+ "atago.jpg": {
+  "spot": "愛宕神社",
+  "commons_file": "Cat at Atago Shrine-1.jpg",
+  "artist": "Immanuelle",
+  "license": "CC BY 4.0",
+  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Cat_at_Atago_Shrine-1.jpg"
+ },
+ "nhk-museum.jpg": {
+  "spot": "NHK放送博物館",
+  "commons_file": "NHK Museum of Broadcasting 20201112.jpg",
+  "artist": "Suicasmo",
+  "license": "CC BY-SA 4.0",
+  "descriptionurl": "https://commons.wikimedia.org/wiki/File:NHK_Museum_of_Broadcasting_20201112.jpg"
+ }
+}

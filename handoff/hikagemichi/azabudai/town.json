@@ -1,0 +1,59 @@
+{
+ "center": {
+  "lat": 35.6628,
+  "lng": 139.7405
+ },
+ "slug": "azabudai",
+ "name": "麻布台ヒルズ",
+ "radius_m": 1500,
+ "ledger": {},
+ "resolver_hints": {},
+ "llm_notes": "麻布台ヒルズ（OSM から起こした台帳。人が調べた区間はまだ無い）",
+ "default_origin": "osm-station_exit-389635162",
+ "color": "#1a56ff",
+ "tagline": "麻布台ヒルズと周辺（白ベース・PLATEAU の3D・影）",
+ "map_style": "white",
+ "plateau": true,
+ "route_colors": {
+  "case": "#ffffff",
+  "core": "#1a56ff",
+  "dash": "#ffffff"
+ },
+ "pin_colors": {
+  "fill": "#5a5a5a",
+  "stroke": "#ffffff",
+  "text": "#000000",
+  "halo": "#ffffff"
+ },
+ "indoor_venues": [
+  "azabudai-hills"
+ ],
+ "examples": [
+  {
+   "label": "神谷町5番→森JPタワー",
+   "q": "神谷町駅の5番出口から麻布台ヒルズ 森JPタワーまで"
+  },
+  {
+   "label": "森JPタワー→東京タワー",
+   "q": "麻布台ヒルズ 森JPタワーから東京タワーまで"
+  },
+  {
+   "label": "神谷町→増上寺",
+   "q": "神谷町駅から増上寺まで"
+  },
+  {
+   "label": "六本木一丁目→愛宕神社",
+   "q": "六本木一丁目駅から愛宕神社まで"
+  },
+  {
+   "label": "麻布十番→有栖川宮記念公園",
+   "q": "麻布十番駅から有栖川宮記念公園まで"
+  }
+ ],
+ "placeholders": {
+  "from": "神谷町駅 5番出口",
+  "to": "東京タワー",
+  "ask": "神谷町駅から麻布台ヒルズ 森JPタワーまで"
+ },
+ "hikagemichi_api": "https://2xcwu4bzogooc45evuqbh2yweq0obscl.lambda-url.ap-northeast-1.on.aws/v1/courses"
+}

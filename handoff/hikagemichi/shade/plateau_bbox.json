@@ -1,0 +1,14 @@
+{
+ "note": "shade/fetch_plateau.py --bbox で渡す値。順序は south,west,north,east（緯度が先）。これで 79,998 棟・最高 333.4m・中央値 18.6m が取れる（2026-11-29 実測）。",
+ "bbox_south_west_north_east": [
+  35.647044,
+  139.723766,
+  35.673247,
+  139.756191
+ ],
+ "cli": "python3 -I fetch_plateau.py --bbox 35.647044,139.723766,35.673247,139.756191 -o buildings_plateau.json",
+ "source": "国土交通省 Project PLATEAU 東京23区 LOD2 建築物（indigo-lab/plateau-lod2-mvt が MVT に加工）",
+ "zoom": 16,
+ "buildings_count_fetched": 79998,
+ "output_bytes": 16439556
+}

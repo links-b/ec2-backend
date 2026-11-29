@@ -1,0 +1,456 @@
+{
+ "at": "linkvenue.py",
+ "note": "place slug → _tools/venue/data/<slug>（構内図のある館）",
+ "map": {
+  "osm-node-1420783953": "osm-node-1420783953",
+  "osm-node-1420787831": "osm-node-1420787831",
+  "osm-node-1420789259": "osm-node-1420789259",
+  "osm-node-1420797074": "osm-node-1420797074",
+  "osm-node-1420797393": "osm-node-1420797393",
+  "osm-node-2197819596": "osm-node-2197819596",
+  "osm-node-2401062239": "osm-node-2401062239",
+  "osm-node-3558402073": "osm-node-3558402073",
+  "osm-node-3952711113": "osm-node-3952711113",
+  "osm-node-5037841168": "osm-node-3952711113",
+  "osm-node-6203282789": "osm-node-6203282789",
+  "osm-node-6227812514": "osm-node-6227812514",
+  "osm-node-6511944763": "osm-node-6511944763",
+  "osm-node-7007531447": "osm-node-7007531447",
+  "osm-node-7140328435": "osm-node-6511944763",
+  "osm-node-7777248485": "osm-node-7777248485",
+  "osm-node-7786715973": "osm-node-7786715973",
+  "osm-node-7786715974": "osm-node-7786715974",
+  "osm-node-7786715975": "osm-node-7786715975",
+  "osm-node-7791605893": "osm-node-7791605893",
+  "osm-node-10166670514": "osm-node-10166670514",
+  "osm-node-11736273728": "osm-node-11736273728",
+  "osm-node-12797400719": "osm-node-12797400719",
+  "osm-node-14047630601": "azabudai-hills",
+  "osm-node-14047957874": "azabudai-hills",
+  "osm-way-161726529": "osm-way-161726529",
+  "osm-way-313825516": "osm-way-313825516",
+  "osm-way-754627020": "osm-way-754627020",
+  "azabudai-hills": "azabudai-hills",
+  "azabudai-tower-plaza": "azabudai-hills",
+  "azabudai-garden-plaza-a": "azabudai-hills",
+  "azabudai-garden-plaza-b": "azabudai-hills",
+  "azabudai-garden-plaza-c": "azabudai-hills",
+  "azabudai-garden-plaza-d": "azabudai-garden-plaza-d",
+  "azabudai-central-green": "azabudai-hills",
+  "osm-way-849487789": "osm-way-849487789",
+  "osm-station_exit-172339890": "osm-node-6203282789",
+  "osm-station_exit-389635162": "osm-node-6227812514",
+  "osm-station_exit-1126262362": "osm-node-6203282789",
+  "osm-station_exit-1145077262": "osm-node-6511944763",
+  "osm-station_exit-1145077278": "osm-node-6511944763",
+  "osm-station_exit-1170225994": "osm-node-6203282789",
+  "osm-station_exit-1509629193": "osm-node-6511944763",
+  "osm-station_exit-1509876354": "osm-node-7791605893",
+  "osm-station_exit-2197748582": "osm-node-6511944763",
+  "osm-station_exit-2211307668": "osm-node-6203282789",
+  "osm-station_exit-2281377966": "osm-node-7791605893",
+  "osm-station_exit-2590478010": "osm-node-7786715975",
+  "osm-station_exit-2590478013": "osm-node-7791605893",
+  "osm-station_exit-2590478016": "osm-node-7791605893",
+  "osm-station_exit-2628346258": "osm-node-6511944763",
+  "osm-station_exit-2851848520": "osm-node-7786715974",
+  "osm-station_exit-4685178037": "osm-node-7786715974",
+  "osm-station_exit-5669279270": "osm-node-7786715975",
+  "osm-station_exit-6365175318": "osm-node-7777248485",
+  "osm-station_exit-6365175319": "osm-node-7777248485",
+  "osm-station_exit-7598372944": "osm-node-7786715973",
+  "osm-station_exit-7598372945": "osm-node-7786715973",
+  "osm-station_exit-7599007904": "osm-node-7786715975",
+  "osm-station_exit-7599007905": "osm-node-7786715975",
+  "osm-station_exit-11152661925": "osm-node-6511944763",
+  "osm-station_exit-12756978859": "osm-node-6203282789",
+  "osm-station_exit-12765757918": "osm-node-6203282789",
+  "osm-station_exit-13463012375": "osm-node-6511944763"
+ },
+ "why": {
+  "osm-node-1420783953": {
+   "name": "国際医療福祉大学三田病院",
+   "venue": "osm-node-1420783953",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-1420787831": {
+   "name": "泉屋博古館東京",
+   "venue": "osm-node-1420787831",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-1420789259": {
+   "name": "港区立麻布図書館",
+   "venue": "osm-node-1420789259",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-1420797074": {
+   "name": "菊池寛実記念智美術館",
+   "venue": "osm-node-1420797074",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-1420797393": {
+   "name": "虎の門病院",
+   "venue": "osm-node-1420797393",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-2197819596": {
+   "name": "Shinanoya",
+   "venue": "osm-node-2197819596",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-2401062239": {
+   "name": "明治屋",
+   "venue": "osm-node-2401062239",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-3558402073": {
+   "name": "KOJIMA",
+   "venue": "osm-node-3558402073",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-3952711113": {
+   "name": "マルエツ",
+   "venue": "osm-node-3952711113",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-5037841168": {
+   "name": "マルエツプチ",
+   "venue": "osm-node-3952711113",
+   "m": 14,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-6203282789": {
+   "name": "溜池山王",
+   "venue": "osm-node-6203282789",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-6227812514": {
+   "name": "六本木一丁目",
+   "venue": "osm-node-6227812514",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-6511944763": {
+   "name": "麻布十番",
+   "venue": "osm-node-6511944763",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-7007531447": {
+   "name": "NHK放送博物館",
+   "venue": "osm-node-7007531447",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-7140328435": {
+   "name": "麻布十番",
+   "venue": "osm-node-6511944763",
+   "m": 172,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-7777248485": {
+   "name": "赤羽橋",
+   "venue": "osm-node-7777248485",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-7786715973": {
+   "name": "虎ノ門ヒルズ",
+   "venue": "osm-node-7786715973",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-7786715974": {
+   "name": "神谷町",
+   "venue": "osm-node-7786715974",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-7786715975": {
+   "name": "六本木",
+   "venue": "osm-node-7786715975",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-7791605893": {
+   "name": "六本木",
+   "venue": "osm-node-7791605893",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-10166670514": {
+   "name": "麻布区民センター",
+   "venue": "osm-node-10166670514",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-11736273728": {
+   "name": "港区立みなと科学館",
+   "venue": "osm-node-11736273728",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-12797400719": {
+   "name": "magmabooks",
+   "venue": "osm-node-12797400719",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-14047630601": {
+   "name": "麻布台ヒルズマーケット",
+   "venue": "azabudai-hills",
+   "m": 89,
+   "なぜ": "名前と距離"
+  },
+  "osm-node-14047957874": {
+   "name": "麻布台ヒルズ郵便局",
+   "venue": "azabudai-hills",
+   "m": 103,
+   "なぜ": "名前と距離"
+  },
+  "osm-way-161726529": {
+   "name": "麻布地区総合支所",
+   "venue": "osm-way-161726529",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-way-313825516": {
+   "name": "三康図書館",
+   "venue": "osm-way-313825516",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-way-754627020": {
+   "name": "東京慈恵会医科大学附属病院",
+   "venue": "osm-way-754627020",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "azabudai-hills": {
+   "name": "麻布台ヒルズ",
+   "venue": "azabudai-hills",
+   "m": 86,
+   "なぜ": "名前と距離"
+  },
+  "azabudai-tower-plaza": {
+   "name": "麻布台ヒルズ タワープラザ",
+   "venue": "azabudai-hills",
+   "m": 58,
+   "なぜ": "名前と距離"
+  },
+  "azabudai-garden-plaza-a": {
+   "name": "麻布台ヒルズ ガーデンプラザA",
+   "venue": "azabudai-hills",
+   "m": 91,
+   "なぜ": "名前と距離"
+  },
+  "azabudai-garden-plaza-b": {
+   "name": "麻布台ヒルズ ガーデンプラザB",
+   "venue": "azabudai-hills",
+   "m": 100,
+   "なぜ": "名前と距離"
+  },
+  "azabudai-garden-plaza-c": {
+   "name": "麻布台ヒルズ ガーデンプラザC",
+   "venue": "azabudai-hills",
+   "m": 175,
+   "なぜ": "名前と距離"
+  },
+  "azabudai-garden-plaza-d": {
+   "name": "麻布台ヒルズ ガーデンプラザD",
+   "venue": "azabudai-garden-plaza-d",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "azabudai-central-green": {
+   "name": "麻布台ヒルズ 中央広場",
+   "venue": "azabudai-hills",
+   "m": 80,
+   "なぜ": "名前と距離"
+  },
+  "osm-way-849487789": {
+   "name": "銀座線 溜池山王駅",
+   "venue": "osm-way-849487789",
+   "m": 0,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-172339890": {
+   "name": "溜池山王駅(11)",
+   "venue": "osm-node-6203282789",
+   "m": 98,
+   "なぜ": "いちばん近い駅"
+  },
+  "osm-station_exit-389635162": {
+   "name": "六本木一丁目",
+   "venue": "osm-node-6227812514",
+   "m": 43,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-1126262362": {
+   "name": "溜池山王(13)",
+   "venue": "osm-node-6203282789",
+   "m": 290,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-1145077262": {
+   "name": "麻布十番駅",
+   "venue": "osm-node-6511944763",
+   "m": 151,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-1145077278": {
+   "name": "麻布十番駅(2)",
+   "venue": "osm-node-6511944763",
+   "m": 23,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-1170225994": {
+   "name": "溜池山王(12a)",
+   "venue": "osm-node-6203282789",
+   "m": 180,
+   "なぜ": "いちばん近い駅"
+  },
+  "osm-station_exit-1509629193": {
+   "name": "麻布十番駅(3)",
+   "venue": "osm-node-6511944763",
+   "m": 137,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-1509876354": {
+   "name": "六本木駅",
+   "venue": "osm-node-7791605893",
+   "m": 79,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-2197748582": {
+   "name": "麻布十番駅(4)",
+   "venue": "osm-node-6511944763",
+   "m": 111,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-2211307668": {
+   "name": "溜池山王駅(9)",
+   "venue": "osm-node-6203282789",
+   "m": 56,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-2281377966": {
+   "name": "六本木駅7版出口",
+   "venue": "osm-node-7791605893",
+   "m": 146,
+   "なぜ": "いちばん近い駅"
+  },
+  "osm-station_exit-2590478010": {
+   "name": "六本木駅4b出口",
+   "venue": "osm-node-7786715975",
+   "m": 28,
+   "なぜ": "いちばん近い駅"
+  },
+  "osm-station_exit-2590478013": {
+   "name": "六本木駅4a出口",
+   "venue": "osm-node-7791605893",
+   "m": 40,
+   "なぜ": "いちばん近い駅"
+  },
+  "osm-station_exit-2590478016": {
+   "name": "六本木駅(2)",
+   "venue": "osm-node-7791605893",
+   "m": 73,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-2628346258": {
+   "name": "麻布十番駅7番出入口",
+   "venue": "osm-node-6511944763",
+   "m": 101,
+   "なぜ": "いちばん近い駅"
+  },
+  "osm-station_exit-2851848520": {
+   "name": "神谷町",
+   "venue": "osm-node-7786715974",
+   "m": 52,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-4685178037": {
+   "name": "神谷町駅",
+   "venue": "osm-node-7786715974",
+   "m": 52,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-5669279270": {
+   "name": "六本木駅3番出口",
+   "venue": "osm-node-7786715975",
+   "m": 53,
+   "なぜ": "いちばん近い駅"
+  },
+  "osm-station_exit-6365175318": {
+   "name": "中之橋口",
+   "venue": "osm-node-7777248485",
+   "m": 50,
+   "なぜ": "いちばん近い駅"
+  },
+  "osm-station_exit-6365175319": {
+   "name": "赤羽橋口",
+   "venue": "osm-node-7777248485",
+   "m": 65,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-7598372944": {
+   "name": "駅の出入口",
+   "venue": "osm-node-7786715973",
+   "m": 5,
+   "なぜ": "いちばん近い駅"
+  },
+  "osm-station_exit-7598372945": {
+   "name": "駅の出入口(2)",
+   "venue": "osm-node-7786715973",
+   "m": 20,
+   "なぜ": "いちばん近い駅"
+  },
+  "osm-station_exit-7599007904": {
+   "name": "六本木駅2出口",
+   "venue": "osm-node-7786715975",
+   "m": 114,
+   "なぜ": "いちばん近い駅"
+  },
+  "osm-station_exit-7599007905": {
+   "name": "六本木駅1b出口",
+   "venue": "osm-node-7786715975",
+   "m": 95,
+   "なぜ": "いちばん近い駅"
+  },
+  "osm-station_exit-11152661925": {
+   "name": "麻布十番駅(5)",
+   "venue": "osm-node-6511944763",
+   "m": 92,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-12756978859": {
+   "name": "溜池山王(14)",
+   "venue": "osm-node-6203282789",
+   "m": 218,
+   "なぜ": "名前と距離"
+  },
+  "osm-station_exit-12765757918": {
+   "name": "溜池山王(12b)",
+   "venue": "osm-node-6203282789",
+   "m": 236,
+   "なぜ": "いちばん近い駅"
+  },
+  "osm-station_exit-13463012375": {
+   "name": "麻布十番駅(6)",
+   "venue": "osm-node-6511944763",
+   "m": 135,
+   "なぜ": "名前と距離"
+  }
+ }
+}

@@ -1,0 +1,128 @@
+{
+ "note": "courses.json の spots[].photo の値がキー。画像の実体はこの repo に入れていない（S3 に置いてある）。license は Wikimedia Commons のもので、CC BY / CC BY-SA は author の表示が義務。",
+ "s3_base": "https://hikagemichi-assets-477797644669.s3.ap-northeast-1.amazonaws.com/photos/",
+ "count": 11,
+ "photos": {
+  "tokyo-tower.jpg": {
+   "url": "https://hikagemichi-assets-477797644669.s3.ap-northeast-1.amazonaws.com/photos/tokyo-tower.jpg",
+   "spot_photo_key": "tokyo-tower.jpg",
+   "used_by_spots": 1,
+   "commons_file": "日本電波塔（東京タワー）.jpg",
+   "commons_page": "https://commons.wikimedia.org/wiki/File:%E6%97%A5%E6%9C%AC%E9%9B%BB%E6%B3%A2%E5%A1%94%EF%BC%88%E6%9D%B1%E4%BA%AC%E3%82%BF%E3%83%AF%E3%83%BC%EF%BC%89.jpg",
+   "author": "Mont Blank rich",
+   "license": "CC0",
+   "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "credit": "Own work"
+  },
+  "shiba-park.jpg": {
+   "url": "https://hikagemichi-assets-477797644669.s3.ap-northeast-1.amazonaws.com/photos/shiba-park.jpg",
+   "spot_photo_key": "shiba-park.jpg",
+   "used_by_spots": 1,
+   "commons_file": "Shiba Park Maple Valley 01.jpg",
+   "commons_page": "https://commons.wikimedia.org/wiki/File:Shiba_Park_Maple_Valley_01.jpg",
+   "author": "Souka Kinmei",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0",
+   "credit": "Own work"
+  },
+  "zojoji.jpg": {
+   "url": "https://hikagemichi-assets-477797644669.s3.ap-northeast-1.amazonaws.com/photos/zojoji.jpg",
+   "spot_photo_key": "zojoji.jpg",
+   "used_by_spots": 1,
+   "commons_file": "Zojo-ji_sanmon.jpg",
+   "commons_page": "https://commons.wikimedia.org/wiki/File:Zojo-ji_sanmon.jpg",
+   "author": "KENPEI",
+   "license": "CC BY-SA 3.0",
+   "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "credit": "Own work"
+  },
+  "atago-jinja.jpg": {
+   "url": "https://hikagemichi-assets-477797644669.s3.ap-northeast-1.amazonaws.com/photos/atago-jinja.jpg",
+   "spot_photo_key": "atago-jinja.jpg",
+   "used_by_spots": 1,
+   "commons_file": "Atago-jinja.jpg",
+   "commons_page": "https://commons.wikimedia.org/wiki/File:Atago-jinja.jpg",
+   "author": "Kakidai",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "credit": "Own work"
+  },
+  "toranomon-hills.jpg": {
+   "url": "https://hikagemichi-assets-477797644669.s3.ap-northeast-1.amazonaws.com/photos/toranomon-hills.jpg",
+   "spot_photo_key": "toranomon-hills.jpg",
+   "used_by_spots": 1,
+   "commons_file": "虎ノ門ヒルズ全景2022.jpg",
+   "commons_page": "https://commons.wikimedia.org/wiki/File:%E8%99%8E%E3%83%8E%E9%96%80%E3%83%92%E3%83%AB%E3%82%BA%E5%85%A8%E6%99%AF2022.jpg",
+   "author": "稲妻ノ歯鯨",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "credit": "Own work"
+  },
+  "keyakizaka.jpg": {
+   "url": "https://hikagemichi-assets-477797644669.s3.ap-northeast-1.amazonaws.com/photos/keyakizaka.jpg",
+   "spot_photo_key": "keyakizaka.jpg",
+   "used_by_spots": 1,
+   "commons_file": "Christmas on November 10 in Roppongi Hills.jpg",
+   "commons_page": "https://commons.wikimedia.org/wiki/File:Christmas_on_November_10_in_Roppongi_Hills.jpg",
+   "author": "pocsywe",
+   "license": "CC0",
+   "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "credit": "Own work"
+  },
+  "roppongi-hills.jpg": {
+   "url": "https://hikagemichi-assets-477797644669.s3.ap-northeast-1.amazonaws.com/photos/roppongi-hills.jpg",
+   "spot_photo_key": "roppongi-hills.jpg",
+   "used_by_spots": 1,
+   "commons_file": "Mori_Tower_-_Roppongi,_Tokyo,_Japan_-_DSC06760.JPG",
+   "commons_page": "https://commons.wikimedia.org/wiki/File:Mori_Tower_-_Roppongi%2C_Tokyo%2C_Japan_-_DSC06760.JPG",
+   "author": "Daderot",
+   "license": "CC0",
+   "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "credit": "Own work"
+  },
+  "mohri-garden.jpg": {
+   "url": "https://hikagemichi-assets-477797644669.s3.ap-northeast-1.amazonaws.com/photos/mohri-garden.jpg",
+   "spot_photo_key": "mohri-garden.jpg",
+   "used_by_spots": 1,
+   "commons_file": "Roppongi_Hills_Mori_Garden_2013.JPG",
+   "commons_page": "https://commons.wikimedia.org/wiki/File:Roppongi_Hills_Mori_Garden_2013.JPG",
+   "author": "Wing1990hk",
+   "license": "CC BY 3.0",
+   "license_url": "https://creativecommons.org/licenses/by/3.0",
+   "credit": "Own work"
+  },
+  "azabujuban.jpg": {
+   "url": "https://hikagemichi-assets-477797644669.s3.ap-northeast-1.amazonaws.com/photos/azabujuban.jpg",
+   "spot_photo_key": "azabujuban.jpg",
+   "used_by_spots": 1,
+   "commons_file": "Azabu-Jūban_2018a.jpg",
+   "commons_page": "https://commons.wikimedia.org/wiki/File:Azabu-J%C5%ABban_2018a.jpg",
+   "author": "江戸村のとくぞう",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "credit": "Own work"
+  },
+  "zenpukuji.jpg": {
+   "url": "https://hikagemichi-assets-477797644669.s3.ap-northeast-1.amazonaws.com/photos/zenpukuji.jpg",
+   "spot_photo_key": "zenpukuji.jpg",
+   "used_by_spots": 1,
+   "commons_file": "Zenpukuji-sakasa-ichou.jpg",
+   "commons_page": "https://commons.wikimedia.org/wiki/File:Zenpukuji-sakasa-ichou.jpg",
+   "author": "Paul O'Leary McCann",
+   "license": "CC0",
+   "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "credit": "Own work"
+  },
+  "azabudai-hills.jpg": {
+   "url": "https://hikagemichi-assets-477797644669.s3.ap-northeast-1.amazonaws.com/photos/azabudai-hills.jpg",
+   "spot_photo_key": "azabudai-hills.jpg",
+   "used_by_spots": 8,
+   "commons_file": "Azabudai_Hills_Garden_Plaza_A_and_B_20241021.jpg",
+   "commons_page": "https://commons.wikimedia.org/wiki/File:Azabudai_Hills_Garden_Plaza_A_and_B_20241021.jpg",
+   "author": "This Photo was taken by Supanut Arunoprayote. Feel free to use any of my images, but please mention me as the author and may send me a message. (สามารถใช้ภาพได้อิสระ แต่กรุณาใส่เครดิตผู้ถ่ายและอาจส่งข้อความบอกกล่าวด้วย) Please do not upload an updated image here without consultation with the Author. The author would like to make corrections only at his own source. This ensures that the changes are preserved.Please if you think that any changes should be required, please inform the author.Otherwise you can upload a new image with a new name. Please use one of the templates derivative or extract.",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0",
+   "credit": "Own work"
+  }
+ }
+}
