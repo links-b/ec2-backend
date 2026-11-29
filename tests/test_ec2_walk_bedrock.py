@@ -21,6 +21,7 @@ class BedrockLandmarksTest(unittest.TestCase):
         self.assertEqual(rank_landmarks(CANDIDATES), [1, 0])
         request = runtime.return_value.converse.call_args.kwargs
         self.assertEqual(request["modelId"], MODEL_ID)
+        self.assertEqual(request["inferenceConfig"]["temperature"], 0.01)
         payload = json.loads(request["messages"][0]["content"][0]["text"])
         self.assertEqual(payload, [
             {"id": 0, "name": "東京駅", "category": "historic/building", "distance_from_target_m": 50},

@@ -40,7 +40,7 @@ def rank_landmarks(candidates):
             modelId=MODEL_ID,
             system=[{"text": SYSTEM}],
             messages=[{"role": "user", "content": [{"text": json.dumps(payload, ensure_ascii=False)}]}],
-            inferenceConfig={"maxTokens": 80, "temperature": 0},
+            inferenceConfig={"maxTokens": 80, "temperature": 0.01},
         )
         texts = [part["text"] for part in result["output"]["message"]["content"] if "text" in part]
         if len(texts) != 1 or len(texts[0]) > 256:
