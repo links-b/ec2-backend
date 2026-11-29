@@ -165,6 +165,11 @@ class RouteEnvironment:
         elif len(available) == 1:
             report["selection_state"] = "no_comparable_alternative"
         else:
+            if profile == "shade":
+                # Better data coverage alone must not select a sunnier route.
+                shortest_solar = metrics["mean_direct_solar_w_m2"]
+                eligible = [(index, entry) for index, entry in eligible
+                            if index == 0 or entry[0]["mean_direct_solar_w_m2"] < shortest_solar]
             selected, entry = min(eligible, key=lambda item: (
                 score(available[item[0]], item[1][2], objectives), available[item[0]].length, item[0],
             ))
